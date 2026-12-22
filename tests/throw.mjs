@@ -1,0 +1,14 @@
+// Hand-aimed throws, with no graphics: node tests/throw.mjs
+import { readFileSync } from 'node:fs'; import { Sim } from '../js/sim.js'; import { K } from '../js/data.js';
+const map = JSON.parse(readFileSync(new URL('../assets/map.json', import.meta.url))); let bad = 0; const ok = (n, v, x = '') => { console.log(v ? 'ok  ' : 'FAIL', n, x); if (!v) bad++; };
+const fresh = () => { const s = new Sim(map, { pick: 5, diff: 0, seed: 7, allBots: false, sight: 1.4 }), u = s.player; u.fp = true; u.x = u.px = -20; u.y = u.py = 20; for (const h of s.heroes) if (h !== u) { h.x = h.px = h.team ? 50 : -50; h.y = h.py = h.team ? -50 : 50; } return [s, u]; };
+const foe = (s, x, y) => { const e = s.neutral(4, x, y, -3); e.x = e.px = x; e.y = e.py = y; e.maxhp = e.hp = 900; e.stun = 99; return e; };
+const G = (s, u) => s.hAt(u.x, u.y), hold = (s, u, id, P, n, w = 0) => { const E = []; for (let i = 0; i < n; i++) { s.cmds.push(['fp', id, P[0], P[1], P[2], u.x + .3, u.y, G(s, u) + 1.9, w]); s.step(); E.push(...s.events); s.events.length = 0; } return E; };
+{ const [s, u] = fresh(), a = foe(s, u.x + 6, u.y), b = foe(s, u.x + 8.5, u.y), g = G(s, u), E = hold(s, u, -1, [u.x + 12, u.y, g + 1.4], 20); ok('a free throw leaves the hand', E.some(e => e[0] === 'shot' && e[5] === true)); ok('it hits the first body in line', a.hp < 900, a.hp | 0); ok('and not the one behind it', b.hp === 900, b.hp); }
+{ const [s, u] = fresh(), a = foe(s, u.x + 6, u.y), g = G(s, u); hold(s, u, -1, [u.x + 9, u.y, g + 9], 16); ok('thrown over their head, it misses', a.hp === 900, a.hp); }
+{ const [s, u] = fresh(), a = foe(s, u.x + 6, u.y + 3), g = G(s, u); hold(s, u, -1, [u.x + 12, u.y, g + 1.4], 16); ok('thrown beside them, it misses', a.hp === 900, a.hp); }
+{ const [s, u] = fresh(), g = G(s, u), E = hold(s, u, -1, [u.x + 4, u.y, s.hAt(u.x + 4, u.y)], 16), q = E.find(e => e[0] === 'stick'); ok('thrown at the ground, it sticks there', q && Math.hypot(q[1] - u.x - 4, q[2] - u.y) < .8, q && q.slice(1, 4).map(v => v.toFixed(1)).join()); }
+{ const [s, u] = fresh(), a = foe(s, u.x + 6, u.y); hold(s, u, a.id, [a.x, a.y, 1], 12); ok('with a target it homes in', a.hp < 900, a.hp | 0); }
+{ const [s, u] = fresh(), g = G(s, u), E = hold(s, u, -1, [u.x + 12, u.y, g + 1.4], 200), n = E.filter(e => e[0] === 'shot').length, want = 10 / u.attackTime(); ok('holding the trigger keeps the normal attack rate', Math.abs(n - want) <= 1.2, `${n} in 10 s, attack time ${u.attackTime().toFixed(2)}`); }
+{ const [s, u] = fresh(), t = s.units.find(x => x.kind === K.TOWER && x.team === 1 && x.invuln); if (t) { u.x = u.px = t.x - 7; u.y = u.py = t.y; const hp = t.hp, E = hold(s, u, -1, [t.x, t.y, s.hAt(t.x, t.y) + 2], 16); ok('a protected tower shrugs it off', t.hp === hp && E.some(e => e[0] === 'clink'), t.hp - hp); } }
+console.log(bad ? bad + ' failed' : 'all good'); process.exit(bad ? 1 : 0);
