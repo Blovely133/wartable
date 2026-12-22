@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1">
+<title>Wartable</title>
+<meta name="description" content="A five-a-side hero battle you fight from inside your hero. Play in a VR headset's browser, or on a phone or computer.">
+<meta property="og:title" content="Wartable"><meta property="og:description" content="A first-person hero battle: five a side, three lanes. Open in a Quest browser and press Enter VR."><meta property="og:image" content="assets/share.jpg">
+<link rel="icon" href="assets/icon.png"><meta name="theme-color" content="#0f0d17">
+<style>
+@font-face{font-family:Grenze;src:url(assets/grenze.woff2);font-weight:600;font-display:swap}
+@font-face{font-family:Barlow;src:url(assets/barlow.woff2);font-weight:600;font-display:swap}
+@font-face{font-family:BarlowM;src:url(assets/barlow_m.woff2);font-weight:500;font-display:swap}
+:root{--ink:#0f0d17;--slate:#1d1a2a;--slate2:#2b2740;--brass:#c4913f;--pale:#f1e6cc;--dust:#bdb4ad;--aqua:#7fe8dc;color-scheme:dark}
+*{box-sizing:border-box;margin:0}[hidden]{display:none!important}
+html,body{height:100%;overflow:hidden;background:var(--ink);color:var(--pale);font:500 18px/1.35 BarlowM,"Barlow Condensed",system-ui,sans-serif}
+#stage,#view{position:fixed;inset:0;width:100%;height:100%;touch-action:none;user-select:none;-webkit-user-select:none}
+.pane{position:fixed;left:0;top:0;display:none;pointer-events:none}
+h1{font:600 clamp(44px,7vw,76px)/.95 Grenze,Georgia,serif;letter-spacing:-.01em}
+b{font-family:Barlow,sans-serif;font-weight:600}
+button{font:600 20px/1 Barlow,sans-serif;color:var(--pale);background:var(--slate2);border:2px solid var(--brass);border-radius:8px;padding:0 22px;min-height:52px;cursor:pointer}
+button:hover{background:#3a3454}:focus-visible{outline:3px solid var(--aqua);outline-offset:2px}
+#load{position:fixed;inset:0;display:grid;place-content:center;gap:18px;text-align:center;background:var(--ink)}
+#track{width:min(320px,70vw);height:8px;border-radius:4px;background:var(--slate2);overflow:hidden}#fill{height:100%;background:var(--brass);transform:scaleX(0);transform-origin:left}
+#menu{position:fixed;inset:0;overflow-y:auto;overscroll-behavior:contain;display:flex;background:linear-gradient(90deg,rgba(15,13,23,.96) 0,rgba(15,13,23,.88) 46%,rgba(15,13,23,0) 78%)}
+#menu>div{position:relative;width:min(760px,100%);margin:auto 0;padding:28px clamp(18px,4vw,56px)}
+#menu p{max-width:52ch;color:var(--dust);text-wrap:pretty}
+#heroes{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:8px;margin:20px 0 14px;border:0;padding:0}
+#heroes label{position:relative;display:block;padding:4px 4px 8px;border-radius:9px;background:var(--slate);border:3px solid transparent;cursor:pointer;text-align:center}
+#heroes label:hover{background:var(--slate2)}#heroes label:has(:checked){border-color:var(--brass);background:var(--slate2)}#heroes label:has(:focus-visible){outline:3px solid var(--aqua);outline-offset:2px}
+#heroes input,.seg input{position:absolute;opacity:0;inset:0;width:100%;height:100%;cursor:pointer}
+#heroes i{display:block;aspect-ratio:1;background:url(assets/faces.webp) 0 0/400% 200%}#heroes b{display:block;font:600 21px/1.1 Grenze,serif}#heroes span{font-size:15px;color:var(--dust)}
+#skills{list-style:none;padding:0;display:grid;grid-template-columns:1fr 1fr;gap:12px 22px;margin:14px 0 20px}
+#skills li{display:grid;grid-template-columns:52px 1fr;column-gap:12px}#skills i{grid-row:1/3;width:52px;height:52px;border-radius:6px;background:url(assets/icons.webp) 0 0/800% 500%}#skills span{font-size:16px;line-height:1.25;color:var(--dust)}
+.row{display:flex;flex-wrap:wrap;gap:12px;align-items:center}
+.seg{display:flex;border:2px solid var(--slate2);border-radius:8px;padding:0}.seg label{position:relative;padding:0 16px;line-height:48px;border-radius:6px;cursor:pointer}.seg label:has(:checked){background:var(--slate2)}.seg label:has(:focus-visible){outline:3px solid var(--aqua)}
+.vr{display:none;background:var(--brass);color:var(--ink);font-size:24px;padding:0 34px}.vr:hover{background:#ffd98a}.has-vr .vr{display:inline-block}
+body:not(.has-vr) #play{background:var(--brass);color:var(--ink);font-size:24px;padding:0 34px}
+#keys{margin-top:16px;font-size:16px}.touch{display:none}@media(pointer:coarse){.touch{display:inline}.mouse{display:none}}#note{color:#ffb4a2;margin-top:12px}
+#bar{position:fixed;right:10px;top:10px;display:flex;gap:8px}#bar button{min-height:44px;font-size:17px;padding:0 14px}
+#cross{position:fixed;left:50%;top:50%;width:26px;height:26px;margin:-13px 0 0 -13px;pointer-events:none;border-radius:50%;border:2px solid rgba(241,230,204,.55);transition:transform .12s,border-color .12s}#cross:before{content:"";position:absolute;left:50%;top:50%;width:4px;height:4px;margin:-2px;border-radius:50%;background:var(--pale)}
+#cross.on{border-color:#ff5a3c;transform:scale(1.25)}#cross.ally{border-color:#76cf5a}#cross.aim{border-color:var(--aqua);transform:scale(.7)}#cross.no{border-color:rgba(255,120,90,.5);transform:scale(.7)}
+#pad{position:fixed;inset:0;pointer-events:none}#pad button{position:absolute;pointer-events:auto;touch-action:none;min-height:0;padding:0;border-radius:50%;overflow:hidden;background:rgba(15,13,23,.55);border:2px solid rgba(196,145,63,.8);-webkit-user-select:none;user-select:none}#pad .hit{right:22px;bottom:26px;width:92px;height:92px;border-color:#ff7a4c}#pad .hit i{position:absolute;inset:26%;background:linear-gradient(45deg,transparent 44%,var(--pale) 44% 56%,transparent 56%),linear-gradient(-45deg,transparent 44%,var(--pale) 44% 56%,transparent 56%)}
+#pad .sk{width:62px;height:62px}#pad .sk i{position:absolute;inset:0;background:url(assets/icons.webp) 0 0/800% 500%}#pad .sk span{position:absolute;inset:0;display:grid;place-items:center;font-size:28px;text-shadow:0 0 6px #000,0 0 3px #000}#pad .off i{opacity:.35}#pad .s0{right:130px;bottom:22px}#pad .s1{right:124px;bottom:96px}#pad .s2{right:62px;bottom:134px}#pad .s3{right:2px;bottom:170px}
+#stick{position:fixed;left:0;top:0;width:120px;height:120px;border-radius:50%;border:2px solid rgba(241,230,204,.35);background:rgba(15,13,23,.25);pointer-events:none}#stick i{position:absolute;left:36px;top:36px;width:48px;height:48px;border-radius:50%;background:rgba(241,230,204,.55)}
+@media(max-width:760px){#menu{background:linear-gradient(0deg,rgba(15,13,23,.97) 48%,rgba(15,13,23,.0) 72%)}#menu>div{padding:50vh 16px 26px}#menu>div>*{position:relative}#menu>div{display:flex;flex-direction:column}#menu .row{order:1;margin-bottom:16px}#blurb,#skills,#keys,#novr,#note{order:2}#menu>div:before{content:"";position:absolute;left:0;right:0;top:44vh;height:260vh;background:linear-gradient(180deg,rgba(15,13,23,0),rgba(15,13,23,.96) 60px)}#heroes{grid-template-columns:repeat(4,minmax(0,1fr))}#skills{grid-template-columns:1fr}#bar{top:10px}}
+@media(pointer:coarse) and (min-width:761px){#bar{top:78px}}
+@media(max-height:760px) and (min-width:761px){#menu>div{padding-block:14px}h1{font-size:44px}#heroes{margin:12px 0 8px}#skills{margin:8px 0 12px}#keys{margin-top:8px}}
+</style></head><body>
+<div id="stage"><canvas id="view"></canvas><div id="panes"></div></div>
+<div id="cross" hidden></div><div id="pad" hidden></div><div id="stick" hidden><i></i></div>
+<div id="bar" hidden><button class="vr" type="button">Enter VR</button><button id="mute" type="button">Sound on</button></div>
+<main id="menu" hidden><div>
+  <h1>Wartable</h1>
+  <p>Fight from inside your hero. Five a side, three lanes: push with your creeps, bring down the towers, break the enemy Heart.</p>
+  <fieldset id="heroes" aria-label="Choose a hero"></fieldset>
+  <p id="blurb"></p><ul id="skills"></ul>
+  <div class="row"><button class="vr" type="button">Enter VR</button><button id="play" type="button">Play</button>
+    <fieldset class="seg" aria-label="Enemy skill"><label><input type="radio" name="diff" id="diff0" value="0">Novice</label><label><input type="radio" name="diff" id="diff1" value="1">Veteran</label><label><input type="radio" name="diff" id="diff2" value="2">Warlord</label></fieldset></div>
+  <p id="keys"><span class="mouse">W A S D walk, mouse looks, click attacks. Hold Q E R F to aim, let go to cast. Space blinks. B shop, H recall, M war table.</span><span class="touch">Left thumb walks, right thumb looks. Hold an ability, drag to aim, let go to cast.</span></p>
+  <p id="novr" hidden>For VR, open this page in your headset's browser.</p><p id="note" role="status" hidden></p>
+</div></main>
+<div id="load"><h1>Wartable</h1><div id="track"><div id="fill"></div></div><div id="pct">0%</div></div>
+<script type="module" src="js/main.js"></script>
+</body></html>

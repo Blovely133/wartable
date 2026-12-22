@@ -1,0 +1,77 @@
+// Every number a designer would want to tune lives here.
+export const K = { HERO: 0, MELEE: 1, RANGED: 2, SIEGE: 3, BOAR: 4, BRUTE: 5, BOSS: 6, TOWER: 7, RAX: 8, CORE: 9, FOUNTAIN: 10 };
+export const AIM = { DIR: 0, POINT: 1, SELF: 2, ENEMY: 3, ALLY: 4, PASSIVE: 5 };
+export const TEAM_NAME = ['Sunreach', 'Duskmere', 'The Wilds'];
+export const TEAM_COL = ['#f0b23e', '#8d6cf0', '#a8b86a'];
+const { DIR, POINT, SELF, ENEMY, ALLY, PASSIVE } = AIM;
+
+// ability: aim, range, r (radius/width), mana, cd per rank, v main value, v2 secondary
+export const HEROES = [
+  { key: 'garrun', name: 'Garrun', title: 'the Stone Warden', role: 'Tank · Initiator', blurb: 'Charges in, stuns everyone, refuses to fall over.', lane: 'side', color: [1.2, .9, .5],
+    hp: 690, hpl: 96, mp: 250, mpl: 26, dmg: 56, dl: 3.6, rng: 2.5, bat: 1.6, ms: 5.7, arm: 4, arl: .55, hpr: 2.6, ps: 0, asl: .015, build: [0, 2, 4, 11, 8, 4, 9], skills: [0, 1, 0, 2, 0, 3, 0, 1, 1, 3, 1, 2, 2, 3, 2],
+    ab: [
+      { name: 'Shockwave', aim: DIR, range: 12, r: 1.7, mana: [80, 90, 100, 110], cd: [10, 9, 8, 7], v: [85, 150, 215, 280], desc: 'A ridge of stone tears forward, damaging and slowing everything in line.' },
+      { name: 'Bull Rush', aim: DIR, range: 10, r: 1.8, mana: [90, 95, 100, 105], cd: [15, 13.5, 12, 10.5], v: [60, 110, 160, 210], v2: [1, 1.2, 1.4, 1.6], desc: 'Charge in a straight line, stunning enemies you crash through.' },
+      { name: 'Stoneskin', aim: SELF, range: 0, r: 0, mana: [70, 75, 80, 85], cd: [18, 16, 14, 12], v: [140, 230, 320, 410], desc: 'A shell of rock absorbs damage for 6 seconds.' },
+      { name: 'Worldbreaker', aim: SELF, range: 0, r: 7.5, mana: [150, 200, 250], cd: [90, 75, 60], v: [200, 330, 460], v2: [1.6, 2.1, 2.6], desc: 'Shatter the ground around you, stunning every enemy nearby.' }] },
+  { key: 'wrenna', name: 'Wrenna', title: 'the Longshot', role: 'Carry · Ranged', blurb: 'Fragile early, terrifying late. Stay at the edge of the fight.', lane: 'side', color: [.8, 1.3, .5],
+    hp: 530, hpl: 68, mp: 260, mpl: 28, dmg: 50, dl: 4.4, rng: 10.5, bat: 1.5, ms: 5.7, arm: 2, arl: .42, hpr: 1.6, ps: 28, asl: .045, build: [0, 1, 5, 6, 9, 5, 9], skills: [0, 2, 0, 1, 0, 3, 0, 2, 2, 3, 2, 1, 1, 3, 1],
+    ab: [
+      { name: 'Piercing Shot', aim: DIR, range: 19, r: 1, mana: [70, 80, 90, 100], cd: [9, 8, 7, 6], v: [90, 160, 230, 300], desc: 'One arrow through everything in its path.' },
+      { name: 'Tumble', aim: DIR, range: 6.5, r: 0, mana: [40, 40, 40, 40], cd: [10, 8.5, 7, 5.5], v: [30, 60, 90, 120], desc: 'Roll away. Your next attack hits harder.' },
+      { name: 'Quickdraw', aim: SELF, range: 0, r: 0, mana: [60, 70, 80, 90], cd: [18, 16, 14, 12], v: [.6, .9, 1.2, 1.5], desc: 'Greatly increased attack speed for 5 seconds.' },
+      { name: 'Rain of Arrows', aim: POINT, range: 18, r: 5.5, mana: [150, 200, 250], cd: [80, 65, 50], v: [65, 105, 145], desc: 'Five volleys hammer an area and slow anyone inside.' }] },
+  { key: 'cindra', name: 'Cindra', title: 'the Ashcaller', role: 'Mage · Burst', blurb: 'Aim well and entire teams vanish. Miss and you run.', lane: 'mid', color: [1.6, .6, .2],
+    hp: 510, hpl: 62, mp: 350, mpl: 44, dmg: 46, dl: 2.7, rng: 9.5, bat: 1.6, ms: 5.6, arm: 1.5, arl: .38, hpr: 1.5, ps: 22, asl: .015, build: [0, 3, 7, 10, 7, 2, 11], skills: [0, 1, 0, 2, 0, 3, 0, 1, 1, 3, 1, 2, 2, 3, 2],
+    ab: [
+      { name: 'Fireball', aim: DIR, range: 15, r: 3, mana: [85, 100, 115, 130], cd: [7.5, 7, 6.5, 6], v: [95, 170, 245, 320], desc: 'Explodes on the first enemy it touches.' },
+      { name: 'Cinder Pillar', aim: POINT, range: 13, r: 3, mana: [95, 105, 115, 125], cd: [13, 12, 11, 10], v: [75, 135, 195, 255], v2: [1.2, 1.5, 1.8, 2.1], desc: 'After a short delay a pillar of fire erupts and stuns.' },
+      { name: 'Flicker', aim: DIR, range: 9, r: 2.6, mana: [70, 65, 60, 55], cd: [17, 14, 11, 8], v: [30, 45, 60, 75], desc: 'Blink away and leave burning ground behind.' },
+      { name: 'Starfall', aim: POINT, range: 24, r: 6, mana: [200, 280, 360], cd: [95, 80, 65], v: [320, 490, 660], desc: 'Call down a meteor. It is slow, large and final.' }] },
+  { key: 'maelis', name: 'Maelis', title: 'the Tidemender', role: 'Support · Healer', blurb: 'Keeps the team standing and holds enemies still.', lane: 'side', color: [.3, 1.3, 1.3],
+    hp: 550, hpl: 70, mp: 350, mpl: 42, dmg: 45, dl: 2.5, rng: 9, bat: 1.6, ms: 5.6, arm: 2, arl: .42, hpr: 2, ps: 20, asl: .015, build: [0, 3, 2, 7, 11, 10, 8], skills: [0, 1, 0, 2, 0, 3, 0, 1, 1, 3, 1, 2, 2, 3, 2],
+    ab: [
+      { name: 'Mending Tide', aim: POINT, range: 12, r: 5, mana: [90, 105, 120, 135], cd: [11, 10, 9, 8], v: [110, 185, 260, 335], desc: 'A wave of water heals allies where it lands.' },
+      { name: 'Undertow', aim: DIR, range: 14, r: 1.4, mana: [90, 95, 100, 105], cd: [13, 12, 11, 10], v: [70, 125, 180, 235], v2: [1.4, 1.8, 2.2, 2.6], desc: 'Roots the first enemy caught in the current.' },
+      { name: 'Bubble Ward', aim: ALLY, range: 12, r: 0, mana: [80, 90, 100, 110], cd: [14, 12.5, 11, 9.5], v: [110, 190, 270, 350], desc: 'Shield an ally and speed them up for 5 seconds.' },
+      { name: 'Monsoon', aim: SELF, range: 0, r: 8.5, mana: [180, 240, 300], cd: [95, 80, 65], v: [45, 65, 85], desc: 'A storm follows you for 6 seconds, healing allies and drowning enemies.' }] },
+  { key: 'sable', name: 'Sable', title: 'the Nightblade', role: 'Assassin · Melee', blurb: 'Finds the weakest hero, ends the argument, disappears.', lane: 'side', color: [1, .6, 1.5],
+    hp: 580, hpl: 75, mp: 270, mpl: 27, dmg: 58, dl: 4.3, rng: 2.3, bat: 1.35, ms: 6.1, arm: 3, arl: .5, hpr: 2, ps: 0, asl: .03, build: [0, 1, 6, 5, 9, 9, 8], skills: [0, 2, 0, 1, 0, 3, 0, 2, 2, 3, 2, 1, 1, 3, 1],
+    ab: [
+      { name: 'Shadowstep', aim: ENEMY, range: 9.5, r: 0, mana: [70, 75, 80, 85], cd: [12, 10.5, 9, 7.5], v: [70, 125, 180, 235], desc: 'Appear behind an enemy and strike.' },
+      { name: 'Veil', aim: SELF, range: 0, r: 0, mana: [60, 65, 70, 75], cd: [20, 18, 16, 14], v: [40, 80, 120, 160], v2: [4, 5, 6, 7], desc: 'Turn invisible and quick. Breaking it with an attack hits harder.' },
+      { name: 'Knife Fan', aim: SELF, range: 0, r: 5.2, mana: [65, 75, 85, 95], cd: [9, 8, 7, 6], v: [80, 140, 200, 260], desc: 'Blades in every direction, slowing enemies hit.' },
+      { name: 'Final Cut', aim: ENEMY, range: 4.5, r: 0, mana: [110, 150, 190], cd: [70, 55, 40], v: [180, 280, 380], v2: [.25, .33, .41], desc: "Damage grows with the target's missing health. Resets if it kills." }] },
+  { key: 'solenne', name: 'Solenne', title: 'the Midnight Aria', role: 'Assassin · Caster', blurb: 'Blink in, scream, blink out. One perfect note clears a lane.', lane: 'mid', color: [1.6, .35, .85],
+    hp: 540, hpl: 66, mp: 330, mpl: 40, dmg: 48, dl: 3.0, rng: 9, bat: 1.5, ms: 5.9, arm: 2, arl: .42, hpr: 1.7, ps: 24, asl: .02, build: [0, 3, 7, 2, 10, 11, 7], skills: [2, 1, 2, 0, 2, 3, 2, 0, 0, 3, 0, 1, 1, 3, 1],
+    ab: [
+      { name: 'Thorn Note', aim: ENEMY, range: 10.5, r: 0, mana: [80, 90, 100, 110], cd: [13, 11, 9, 7], v: [50, 80, 110, 140], v2: [22, 36, 50, 64], desc: 'A barbed note that slows, then stings for 6 seconds.' },
+      { name: 'Stage Exit', aim: DIR, range: 12, r: 0, mana: [60, 55, 50, 45], cd: [13, 11, 9, 7], v: [1, 1, 1, 1], desc: 'Vanish and reappear up to 12 paces away.' },
+      { name: 'High C', aim: SELF, range: 0, r: 6.4, mana: [100, 110, 120, 130], cd: [7.5, 7.5, 7.5, 7.5], v: [85, 160, 235, 310], desc: 'A piercing scream hits every enemy around you.' },
+      { name: 'Crescendo', aim: DIR, range: 15, r: 3.4, mana: [200, 300, 400], cd: [100, 85, 70], v: [290, 430, 580], desc: 'A widening wall of sound that hurls enemies back.' }] },
+  { key: 'tamaya', name: 'Tamaya', title: 'the Firework Witch', role: 'Mage · Finisher', blurb: 'Cast fast, attack faster, then point at someone and end the show.', lane: 'mid', color: [1.5, .5, .8],
+    hp: 500, hpl: 61, mp: 340, mpl: 43, dmg: 47, dl: 2.9, rng: 10, bat: 1.6, ms: 5.6, arm: 1.5, arl: .38, hpr: 1.5, ps: 23, asl: .015, build: [0, 3, 7, 10, 2, 7, 11], skills: [0, 1, 0, 2, 0, 3, 0, 1, 1, 3, 1, 2, 2, 3, 2],
+    ab: [
+      { name: 'Sparkler Line', aim: DIR, range: 14, r: 2.1, mana: [90, 105, 120, 135], cd: [8.5, 8, 7.5, 7], v: [90, 165, 240, 315], desc: 'A rolling line of sparks burns everything in front of you.' },
+      { name: 'Ground Shell', aim: POINT, range: 12.5, r: 2.8, mana: [90, 100, 110, 120], cd: [8.5, 8.5, 8.5, 8.5], v: [75, 130, 185, 240], v2: [1.3, 1.6, 1.9, 2.2], desc: 'A buried firework goes off after a beat and stuns.' },
+      { name: 'Festival Fever', aim: PASSIVE, range: 0, r: 0, mana: [0, 0, 0, 0], cd: [0, 0, 0, 0], v: [.25, .4, .55, .7], v2: [.05, .06, .07, .08], desc: 'Always on. Each spell you cast makes you attack and move faster, up to three times.' },
+      { name: 'Grand Finale', aim: ENEMY, range: 11, r: 0, mana: [250, 380, 510], cd: [80, 65, 50], v: [430, 620, 820], desc: 'One rocket, one target, enormous damage.' }] },
+];
+
+export const ITEMS = [
+  { name: 'Swift Boots', cost: 500, s: { ms: 1.1 }, d: '+1.1 move speed' },
+  { name: 'Iron Blade', cost: 450, s: { dmg: 13 }, d: '+13 damage' },
+  { name: 'Vital Stone', cost: 550, s: { hp: 230, hpr: 2 }, d: '+230 health, +2 regen' },
+  { name: "Scholar's Ring", cost: 450, s: { mp: 200, mpr: 2 }, d: '+200 mana, +2 mana regen' },
+  { name: 'Warplate', cost: 1000, s: { arm: 7, hp: 160 }, d: '+7 armour, +160 health' },
+  { name: 'Gale Gauntlet', cost: 1200, s: { as: .4, dmg: 12 }, d: '+40% attack speed, +12 damage' },
+  { name: 'Bloodletter', cost: 1900, s: { dmg: 28, ls: .18 }, d: '+28 damage, 18% lifesteal' },
+  { name: 'Ember Focus', cost: 1700, s: { amp: .22, mp: 260, mpr: 1.5 }, d: '+22% spell power, +260 mana' },
+  { name: "Giant's Heart", cost: 2900, s: { hp: 650, hpr: 14 }, d: '+650 health, +14 regen' },
+  { name: 'Kingsmaul', cost: 3200, s: { dmg: 68, crit: .25 }, d: '+68 damage, 25% chance to hit for 180%' },
+  { name: 'Archmage Crown', cost: 3100, s: { amp: .4, cdr: .2, hp: 200 }, d: '+40% spell power, 20% faster cooldowns' },
+  { name: 'Nullstone', cost: 1500, s: { mr: .25, hp: 250 }, d: '+25% magic resist, +250 health' },
+];
+export const ITEM_ICON0 = 28, MAX_LEVEL = 15, TICK = .05;
+export const rankCap = (slot, level) => slot === 3 ? (level < 6 ? 0 : level < 10 ? 1 : level < 14 ? 2 : 3) : Math.min(4, (level + 1) >> 1);
+export const xpNeed = level => 150 + 72 * level;

@@ -1,0 +1,12 @@
+<!doctype html><meta charset="utf-8"><title>stage</title><style>html,body{margin:0;background:#222;overflow:hidden}canvas{display:block}</style><canvas id="c"></canvas>
+<script type="module">
+import { THREE, grab } from '../../js/gfx.js'; import { W, U } from '../../js/world.js'; import { Field, loadField } from '../../js/field.js'; import { Sim } from '../../js/sim.js';
+try {
+const r = new THREE.WebGLRenderer({ canvas: document.getElementById('c'), antialias: true, preserveDrawingBuffer: true }); r.setPixelRatio(1); r.setClearColor('#08080f'); r.info.autoReset = false;
+const get = async (f, t) => { const b = await grab('../../assets/' + f); return t === 'json' ? JSON.parse(new TextDecoder().decode(b)) : b; }, map = await get('map.json', 'json'), D = await loadField(r, get);
+const dt = new THREE.Texture(await createImageBitmap(await (await fetch('../../assets/detail.png')).blob())); dt.wrapS = dt.wrapT = THREE.RepeatWrapping; dt.needsUpdate = true; const F = new Field(D, r, dt), scene = new THREE.Scene(), cam = new THREE.PerspectiveCamera(65, 1, .05, 300); scene.add(F.root); const sim = new Sim(map, { pick: -1, seed: 5, allBots: true });
+window.T = { THREE, W, U, F, D, r, scene, cam, sim, run(t, live = true) { for (let i = 0; i < t * 20; i++) { sim.step(); sim.events.length = 0; } }, anim(t) { for (let i = 0; i < t * 60; i++) { this.acc = (this.acc || 0) + 1 / 60; while (this.acc >= .05) { this.acc -= .05; sim.step(); sim.events.length = 0; } F.update(1 / 60, sim, this.acc / .05, cam.position, this.fwd || new THREE.Vector3(0, 0, -1), { all: true, focus: this.at }); } },
+  look(eye, at, w, h, fov = 65) { cam.fov = fov; cam.aspect = w / h; cam.position.set(...eye); cam.lookAt(...at); cam.updateProjectionMatrix(); cam.updateMatrixWorld(); this.fwd = new THREE.Vector3(...at).sub(cam.position).normalize(); this.at = new THREE.Vector3(...at); r.setSize(w, h, false); },
+  draw() { r.info.reset(); F.update(0, sim, .5, cam.position, this.fwd, { all: true, focus: this.at }); F.shade(r); r.render(scene, cam); return { tris: r.info.render.triangles, calls: r.info.render.calls }; }, stand(x, z, tx, tz, up = 1.65, dy = 0) { const y = F.hAt(x, z) * U + up; return [[x * U, y, z * U], [tx * U, F.hAt(tx, tz) * U + 1.2 + dy, tz * U]]; } };
+document.title = 'ready'; } catch (e) { console.error(e.stack); document.title = 'ready'; window.T = { err: e.message }; }
+</script>
