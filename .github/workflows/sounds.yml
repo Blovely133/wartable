@@ -1,0 +1,29 @@
+# Makes Wartable's sounds with ElevenLabs and saves them on this branch. The live site (main) is not touched.
+name: Make sounds
+on:
+  push:
+    branches: [sounds]
+    paths: ['tools/sounds/prompts.mjs', 'tools/sounds/make.mjs', '.github/workflows/sounds.yml', 'tools/sounds/go']
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency: sounds
+jobs:
+  make:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - name: Make what is missing or changed
+        env:
+          ELEVENLABS_API_KEY: ${{ secrets.ELEVENLABS_API_KEY }}
+        run: node tools/sounds/make.mjs
+      - name: Save them on this branch
+        if: always()
+        run: |
+          git config user.name "Wartable sounds"
+          git config user.email "actions@users.noreply.github.com"
+          git add tools/sounds/raw || true
+          git diff --cached --quiet || (git commit -q -m "New sounds" && git push)
