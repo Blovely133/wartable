@@ -1,7 +1,7 @@
 """Copies the packed art into the site: binaries gzipped, pictures and lists as they are."""
 import paths as _P
 import glob, gzip, os, shutil
-B = _P.WEB; O = (_P.SITE+'/assets/fp'); os.makedirs(O, exist_ok=True); t = 0
+B = _P.WEB; O = os.environ.get('WARTABLE_ASSETS', _P.SITE+'/assets')+'/fp'; os.makedirs(O, exist_ok=True); t = 0
 for f in sorted(glob.glob(B+'/*')):
     n = os.path.basename(f)
     if n.endswith(('.bin', '.astc')):
