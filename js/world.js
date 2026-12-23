@@ -5,7 +5,7 @@ export { U };
 const col = (r, g, b) => ({ value: new THREE.Vector3(r, g, b) });
 export const W = {
   keyDir: { value: new THREE.Vector3(-.60, .62, .50).normalize() }, keyCol: col(1.62, 1.30, .92), skyCol: col(.52, .60, .84), gndCol: col(.32, .27, .27), time: { value: 0 }, eye: { value: new THREE.Vector3() },
-  fogSun: col(.36, .45, .40), fogDusk: col(.27, .20, .36), fogAmt: { value: .021 }, shMap: { value: null }, shMat: { value: new THREE.Matrix4() }, shOn: { value: 0 }, lightMap: { value: null }, wind: { value: new THREE.Vector3(.8, 0, .35) }, hurt: { value: 0 } };
+  fogSun: col(.36, .45, .40), fogDusk: col(.27, .20, .36), fogAmt: { value: .021 }, shMap: { value: null }, shMat: { value: new THREE.Matrix4() }, shOn: { value: 0 }, lightMap: { value: null }, wind: { value: new THREE.Vector3(.8, 0, .35) }, /** 1 while you move, 0 while you stand: evens out the light on the ground, see TERRAIN */ calm: { value: 0 } };
 export const AIR = /* glsl */`
 uniform vec3 keyDir, keyCol, skyCol, gndCol, eye, fogSun, fogDusk, wind; uniform float time, fogAmt, shOn; uniform mat4 shMat; uniform sampler2D lightMap;
 const float U = .7;

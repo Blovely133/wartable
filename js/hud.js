@@ -1,6 +1,7 @@
 // The panels, drawn on 2D canvases. In VR each becomes a texture in the room; on a flat screen the canvas sits on the page.
-import { HEROES, ITEMS, ITEM_ICON0, AIM, K, rankCap, xpNeed, MAX_LEVEL } from './data.js';
+import { HEROES, ITEMS, ITEM_ICON0, AIM, K, DASH, rankCap, xpNeed, MAX_LEVEL } from './data.js';
 import * as Ab from './abilities.js';
+import { SET, BUTTONS, ACTIONS, slotOf, buttonFor } from './settings.js';
 export const C = { ink: '#0f0d17', slate: '#1d1a2a', slate2: '#2b2740', brass: '#c4913f', pale: '#f1e6cc', dust: '#a79f9a', aqua: '#7fe8dc', red: '#e2553f', green: '#76cf5a', sun: '#ffd061', dusk: '#b08cff', gold: '#ffdc7a' };
 const B = 'Barlow, "Barlow Condensed", sans-serif', M = 'BarlowM, "Barlow Condensed", sans-serif', G = 'Grenze, Georgia, serif', mmss = t => `${t / 60 | 0}:${String((t | 0) % 60).padStart(2, '0')}`;
 /** where an ability's picture sits on the icon sheet. Items (28 to 39) sit between hero 6 and hero 7 */
@@ -20,12 +21,15 @@ export class Pane {
   wrap(s, x, y, w, size, lh, color, lines = 9) { const g = this.x; g.font = `500 ${size}px ${M}`; g.fillStyle = color; g.textAlign = 'left'; let l = ''; for (const q of s.split(' ')) { if (g.measureText(l + q).width > w && l) { g.fillText(l, x, y); y += lh; l = ''; if (--lines <= 0) return; } l += q + ' '; } g.fillText(l, x, y); }
   icon(i, x, y, s, a = 1) { this.x.globalAlpha = a; this.x.drawImage(this.D.icons, i % 8 * 128, (i >> 3) * 128, 128, 128, x, y, s, s); this.x.globalAlpha = 1; }
   face(h, x, y, s, a = 1, full = false) { const c = full ? [0, 0, 256, 256] : [[34, 48, 186, 186], [34, 52, 178, 178], [38, 40, 184, 184], [36, 34, 190, 190], [34, 44, 184, 184], [30, 30, 194, 194], [34, 36, 184, 184], [34, 40, 184, 184]][h] || [34, 40, 184, 184]; this.x.globalAlpha = a; this.x.drawImage(this.D.faces, h % 4 * 256 + c[0], (h >> 2) * 256 + c[1], c[2], c[3], x, y, s, s); this.x.globalAlpha = 1; }
+  /** what to press for a power: its key on a keyboard, its button in a headset (keys 0), nothing on a touch screen (3), where you press the power itself. inside: out on the field, not at the war table */
+  keyOf(hero, i, keys = 0, inside = true) { return HEROES[hero].ab[i].aim === AIM.PASSIVE || keys > 2 ? '' : keys ? 'QERFQWER'[keys * 4 - 4 + i] : buttonFor(i, DASH[hero], !inside); }
+  wide(s, size, font = B) { this.x.font = `${font === G || font === B ? 600 : 500} ${size}px ${font}`; return this.x.measureText(s).width; }
   button(s, x, y, w, h, id, a = 0, size = 28, on = false) { const k = this.zone(x, y, w, h, id, a) || on; this.card(x, y, w, h, k ? C.brass : C.slate2, C.brass, 2, 7); this.mid(s, x, y, w, h, size, k ? C.ink : C.pale); }
   bar(x, y, w, h, v, c, s, size) { this.card(x, y, w, h, '#0b0912', null, 0, 5); if (v > .01) this.card(x + 2, y + 2, (w - 4) * Math.min(1, v), h - 4, c, null, 0, 4); this.mid(s, x, y, w, h, size, C.pale); }
   ability(u, i, x, y, s, aim) {
     const a = Ab.info(u, i), g = this.x, rank = u.ranks[i], cd = u.cds[i], pass = a.aim === AIM.PASSIVE, mana = Ab.val(u, i, 'mana'), ok = rank > 0 && u.mp >= mana; const h = this.zone(x, y, s, s, 'cast', i); this.card(x - 3, y - 3, s + 6, s + 6, i === aim || h ? C.brass : pass && u.fever ? C.aqua : C.slate2, null, 0, 8); this.icon(ICON(u.hero, i), x, y, s, ok && cd <= 0 ? 1 : .4); if (rank > 0 && !ok) { g.fillStyle = 'rgba(40,70,200,.35)'; g.fillRect(x, y, s, s); }
     if (cd > 0) { const f = Math.min(1, cd / Math.max(.1, Ab.val(u, i, 'cd') * (1 - u.cdr))); g.fillStyle = 'rgba(5,5,15,.62)'; g.fillRect(x, y + s * (1 - f), s, s * f); this.mid(String(Math.ceil(cd)), x, y, s, s, s * .52, C.pale); } if (pass && u.fever) this.mid('×' + u.fever, x, y, s, s, s * .5, C.pale);
-    if (!pass) { this.card(x - 2, y - 2, 34, 34, 'rgba(15,13,23,.9)', null, 0, 6); this.mid([['A', 'B', 'X', 'Y'], ['Q', 'E', 'R', 'F'], ['Q', 'W', 'E', 'R']][this.keys || 0][i], x - 2, y - 2, 34, 34, 26, C.aqua); if (rank > 0) this.txt(String(mana), x + s - 5, y + s - 6, 21, '#9cc2ff', B, 'right'); } const n = i === 3 ? 3 : 4, w = (s - (n - 1) * 4) / n; for (let k = 0; k < n; k++) { g.fillStyle = k < rank ? C.brass : C.slate2; g.fillRect(x + k * (w + 4), y + s + 8, w, 7); }
+    if (!pass) { const key = this.keyOf(u.hero, i, this.keys, this.inside), z = key.length > 1 ? 21 : 26, kw = Math.max(34, this.wide(key, z) + 14); if (key) { this.card(x - 2, y - 2, kw, 34, 'rgba(15,13,23,.9)', null, 0, 6); this.mid(key, x - 2, y - 2, kw, 34, z, C.aqua); } if (rank > 0) this.txt(String(mana), x + s - 5, y + s - 6, 21, '#9cc2ff', B, 'right'); } const n = i === 3 ? 3 : 4, w = (s - (n - 1) * 4) / n; for (let k = 0; k < n; k++) { g.fillStyle = k < rank ? C.brass : C.slate2; g.fillRect(x + k * (w + 4), y + s + 8, w, 7); }
     if (u.points > 0 && rank < rankCap(i, u.level)) this.button('+', x + s / 2 - 32, y + s + 22, 64, 44, 'rank', i, 40);
   }
 }
@@ -53,7 +57,12 @@ export class Score extends Pane {
   draw() {
     const S = this.sim; if (!S) return; this.card(0, 0, 1200, 116, 'rgba(15,13,23,.9)', C.brass, 3, 12); this.mid(mmss(S.time), 530, 58, 140, 50, 40, C.pale); this.mid(String(S.score[0]), 480, 4, 100, 62, 58, C.sun); this.mid(String(S.score[1]), 620, 4, 100, 62, 58, C.dusk); this.mid('–', 580, 8, 40, 50, 36, C.dust, M); const n = [0, 0], g = this.x;
     for (const h of S.heroes) { const i = n[h.team]++, x = h.team ? 1200 - 98 - i * 92 : 14 + i * 92; this.card(x, 12, 84, 84, h.team ? '#33285c' : '#4a3a1c', h.player ? C.green : null, 3, 6); this.face(h.hero, x + 3, 15, 78, h.alive ? 1 : .28); if (h.alive) { g.fillStyle = C.ink; g.fillRect(x, 99, 84, 7); g.fillStyle = h.team ? C.red : '#5fc04a'; g.fillRect(x, 99, 84 * h.hpf, 7); } else this.mid(String(Math.ceil(h.respawn)), x, 12, 84, 84, 46, C.pale); this.card(x + 56, 66, 30, 30, C.ink, null, 0, 5); this.mid(String(h.level), x + 56, 66, 30, 30, 22, C.pale); }
-    const s = this.msgT > 0 ? this.msg : this.hint; if (!s) return; const m = this.msgT > 0, f = m ? G : B, z = m ? 40 : 34, c = m ? this.msgC : C.aqua; g.font = `600 ${z}px ${f}`; const w = Math.min(1190, g.measureText(s).width + 60), x = (1200 - w) / 2; this.card(x, 124, w, 60, 'rgba(15,13,23,.88)', c, 2, 10); this.mid(s, x, 124, w, 60, z, c, f);
+    if (this.pick && !(this.msgT > 0) && S.player) { this.picks(S.player); return; } const s = this.msgT > 0 ? this.msg : this.hint; if (!s) return; const m = this.msgT > 0, f = m ? G : B, z = m ? 40 : 34, c = m ? this.msgC : C.aqua; g.font = `600 ${z}px ${f}`; const w = Math.min(1190, g.measureText(s).width + 60), x = (1200 - w) / 2; this.card(x, 124, w, 60, 'rgba(15,13,23,.88)', c, 2, 10); this.mid(s, x, 124, w, 60, z, c, f);
+  }
+  /** a level-up waits for you: which button picks which power. Dim ones are as high as they can be for now */
+  picks(u) {
+    const w = 218, x0 = 1200 - 4 * w; this.card(0, 122, 1200, 68, 'rgba(15,13,23,.9)', C.sun, 2, 10); this.txt('Level ' + u.level, 20, 150, 30, C.sun, G); this.txt(u.points > 1 ? `pick ${u.points} powers` : 'pick a power', 20, 179, 26, C.pale, B, 'left', 290);
+    for (let i = 0; i < 4; i++) { const x = x0 + i * w, a = HEROES[u.hero].ab[i], on = u.ranks[i] < rankCap(i, u.level), k = this.keyOf(u.hero, i, this.keys, this.inside); this.icon(ICON(u.hero, i), x, 129, 54, on ? 1 : .3); if (k) this.txt(k, x + 62, 150, k.length > 1 ? 23 : 28, on ? C.aqua : '#5f6a6c', B, 'left', 148); this.txt(a.name, x + 62, k ? 177 : 165, 22, on ? C.pale : '#6e685f', B, 'left', 148); }
   }
 }
 export class Shop extends Pane {
@@ -65,13 +74,14 @@ export class Shop extends Pane {
   }
 }
 export class Pick extends Pane {
-  constructor(D) { super(1500, 930, D); this.sel = 5; this.diff = 1; }
+  constructor(D) { super(1500, 930, D); this.sel = 5; this.diff = 0; }
   draw() {
     this.card(0, 0, 1500, 930, 'rgba(15,13,23,.95)', C.brass, 4, 16); this.txt('Wartable', 44, 82, 78, C.pale, G); this.txt('Break the enemy Heart. Five heroes a side, three lanes.', 356, 78, 30, C.dust, M);
     HEROES.forEach((H, i) => { const x = 40 + i % 4 * 357, y = 106 + (i >> 2) * 126, h = this.zone(x, y, 349, 120, 'hero', i), on = i === this.sel; this.card(x, y, 349, 120, h || on ? C.slate2 : C.slate, on ? C.brass : h ? 'rgba(196,145,63,.5)' : null, 4, 10); this.face(i, x + 6, y + 6, 108, on || h ? 1 : .78, true); this.txt(H.name, x + 126, y + 44, 40, C.pale, G, 'left', 214); this.txt(H.title, x + 126, y + 73, 24, C.brass, M, 'left', 214); this.txt(H.role, x + 126, y + 102, 23, C.dust, B, 'left', 214); });
-    const S = HEROES[this.sel]; this.txt(S.blurb, 44, 520, 32, C.pale, M); S.ab.forEach((a, i) => { const x = 44 + i * 356; this.icon(ICON(this.sel, i), x, 546, 84); const k = a.aim === AIM.PASSIVE ? '' : ['A', 'B', 'X', 'Y'][i]; if (k) this.txt(k, x + 96, 572, 28, C.aqua); this.txt(a.name, x + (k ? 122 : 96), 572, 28, C.pale); this.wrap(a.desc, x + 96, 598, 250, 20, 23, C.dust, 4); }); this.x.fillStyle = 'rgba(196,145,63,.5)'; this.x.fillRect(44, 704, 1412, 2);
-    [['Left stick', 'walk'], ['Right stick', 'turn'], ['Right trigger', 'attack, press'], ['A  B  X  Y', 'hold to aim, let go to cast'], ['Left trigger', 'hold to dash, blink or leap'], ['Stick clicks', 'left: war table, right: look at yourself']].forEach((c, i) => { const x = 44 + (i / 3 | 0) * 470, y = 750 + i % 3 * 42; this.txt(c[0], x, y, 26, C.aqua); this.txt(c[1], x + 142, y, 24, C.dust, M, 'left', 320); });
-    this.txt('Enemy skill', 1010, 752, 26, C.dust); ['Novice', 'Veteran', 'Warlord'].forEach((d, i) => this.button(d, 1010 + i * 150, 768, 140, 52, 'diff', i, 28, i === this.diff)); const h = this.zone(1010, 836, 440, 66, 'start'); this.card(1010, 836, 440, 66, h ? '#ffd98a' : C.brass, null, 0, 9); this.mid('Enter as ' + S.name, 1010, 836, 440, 66, 40, C.ink, G); this.txt('Last-hit creeps for gold, push with your creeps, and never fight under a tower alone.', 44, 890, 23, C.dust, M);
+    const S = HEROES[this.sel]; this.txt(S.blurb, 44, 520, 32, C.pale, M); S.ab.forEach((a, i) => { const x = 44 + i * 356; this.icon(ICON(this.sel, i), x, 546, 84); const k = this.keyOf(this.sel, i), z = k.length > 1 ? 22 : 28, kw = k ? this.wide(k, z) + 10 : 0; if (k) this.txt(k, x + 96, 572, z, C.aqua); this.txt(a.name, x + 96 + kw, 572, 28, C.pale, B, 'left', 252 - kw); this.wrap(a.desc, x + 96, 598, 250, 20, 23, C.dust, 4); }); this.x.fillStyle = 'rgba(196,145,63,.5)'; this.x.fillRect(44, 704, 1412, 2);
+    const job = k => { const j = SET.keys[k], i = slotOf(j, DASH[this.sel]); return i >= 0 ? S.ab[i].name : ACTIONS[j].toLowerCase(); };
+    [['Left stick', 'walk'], ['Right stick', 'turn'], ...['rt', 'rg', 'lt', 'lg'].map(k => [BUTTONS[k][2], job(k) + (k === 'rt' ? ', press' : '')]), ['A  B  X  Y', 'hold to aim, let go to cast'], ['Stick clicks', `left: ${job('ls')}, right: ${job('rs')}`]].forEach((c, i) => { const x = 44 + (i >> 2) * 470, y = 742 + i % 4 * 36; this.txt(c[0], x, y, 26, C.aqua); this.txt(c[1], x + 158, y, 24, C.dust, M, 'left', 304); });
+    this.txt('Enemy skill', 1010, 752, 26, C.dust); ['Novice', 'Veteran', 'Warlord'].forEach((d, i) => this.button(d, 1010 + i * 150, 768, 140, 52, 'diff', i, 28, i === this.diff)); const h = this.zone(1010, 836, 440, 66, 'start'); this.card(1010, 836, 440, 66, h ? '#ffd98a' : C.brass, null, 0, 9); this.mid('Enter as ' + S.name, 1010, 836, 440, 66, 40, C.ink, G); this.txt('After each level-up the next power button you press picks that power. The fountain at home heals you. The last hit on a creep pays gold.', 44, 892, 22, C.dust, M, 'left', 940);
   }
 }
 export class Over extends Pane {
