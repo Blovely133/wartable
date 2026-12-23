@@ -21,12 +21,12 @@ A five-a-side, three-lane hero battle played in first person in the Quest browse
 | Sounds | Done with ElevenLabs: 129 effects, 5 pieces of music, 88 spoken lines. Measured and checked, but nobody has listened to them yet |
 | New sculpted models | **Solenne, Claudia, Marina and Gigi are in the game.** Zeus and Garrun are being built |
 | Gentle light | Done, see section 3 |
-| Real headset | Nobody has reported playing on one. Frame rate, comfort and feel are only known from an emulated Quest 3 |
+| Real headset | Nobody has reported playing on one. Frame rate, comfort and feel are only known from an emulated Quest 3. The pause menu shows, bottom left, how many pictures a second you got (it asks for 72) and how much detail was left (100% is everything, 50% the least): ask a player for those two numbers |
 
 ### Next
 
 1. **Bodies for the others.** The sculpts are made, each needs a recipe (section 4): zeus and garrun first, then the creeps badger, goblin, fox and hexer (they replace footman, acolyte, husk and priest), then wrenna, cindra, maelis and sable. Fourteen sculpted weapons are ready too. Tamaya has no new sculpt.
-2. **Small things the artists left:** Marina's attack swings push the shaft 10 to 15 cm through her body, and from more than 11 m away she has a pale patch on the face.
+2. **A small thing the artists left:** from more than 17 m away Marina's face is a little blotchy.
 3. **Balance.** Over 260 matches between bots Tamaya wins 65% and Maelis 40%; everybody else is between 43 and 59.
 4. Trees, rocks and bushes are still from a free pack.
 
@@ -46,12 +46,13 @@ npx http-server . -a 127.0.0.1 -p 8099 -c-1        # then http://127.0.0.1:8099
 | `node tests/zeus.mjs` | his four powers, and that no lightning flickers | 46 of 46 |
 | `node tests/trio.mjs` | the twelve powers of Claudia, Marina and Gigi, and bots that use them | all good |
 | `node tests/sound.mjs` | every sound the code asks for exists and has a level | 9 of 9 |
+| `node tests/paint.mjs` | every figure's shape and paint come from the same model | all 19 |
 | `node tests/flat.mjs` | mouse, keys and touch | 34 of 34 |
 | `node tests/headset.mjs` | every control in an emulated Quest 3 | 68 of 68 |
 | `node tests/heroes.mjs` | every hero through every power, seen from inside and above | 11 of 11 |
 | `node tests/light.mjs` | nothing flashes or whites out (section 3) | 11 of 11 |
 
-The browser tests need `playwright-core`, Chrome and a local server (`GAME`, port 8099 if you say nothing). Run all of them before anything goes to `main`, and `heroes` and `light` whenever a hero or an effect changes. Run `headset` by itself: it works in real time and misses things when the computer is busy. `node tools/dev/soak.mjs 8` plays a long match with one hero and says whether anything keeps growing.
+The browser tests need `playwright-core`, Chrome and a local server (`GAME`, port 8099 if you say nothing). Run all of them before anything goes to `main`, and `heroes` and `light` whenever a hero or an effect changes. Run `headset` by itself: it works in real time and misses things when the computer is busy. `node tools/dev/soak.mjs 8` plays a long match with one hero and says whether anything keeps growing. `node tools/dev/crowd.mjs 9,10,8,0,1 10,8,9,2,5` counts what one eye has to draw when ten chosen heroes fight in front of you: about 650,000 triangles at worst, and only the nearest four or five heroes get their finest version (`ration` in `field.js`).
 
 ## 3. Light: the one rule that is not up for discussion
 
@@ -71,9 +72,9 @@ No flashing above 3 a second, no strobe, no forced camera motion. The measure is
 Read `tools/art/FIGURE_GUIDE.md` first; it has the whole road from an idea to a hero you can stand inside, and `tools/art/figures/solenne.py` is the finished example. `tools/art/ART_BRIEF.md` has the look and the budgets.
 
 - A recipe ends with `far(F.finish(...))`. `far.py` cuts the farthest version again when it came out torn, and `python tools/art/far.py <name>:<triangles>` repairs a finished one.
-- `pack.py <name>` puts a model into the shared files, `squash.py` compresses them. `WARTABLE_SKIP="claudia marina gigi"` leaves unfinished characters out, so nobody downloads a draft. Packing needs ARM's `astcenc`.
+- `pack.py <name>` packs the shapes of all figures and the paint of those you name, `squash.py` compresses them. Point `WARTABLE_ART` at a folder that holds finished models only (`wartable-art/finished` on this computer, which `ship.sh` in `wartable-tools` fills for you), never at the folder somebody is still working in: a draft of Garrun once went live that way, new shape in old paint. `tests/paint.mjs` notices it now. Afterwards look at everybody with `node tools/dev/look.mjs all line`. Packing needs ARM's `astcenc`.
 - In `actors.js`, `CASTS` says which motions a hero uses for the four powers and `SETS` which set goes with the weapon.
-- What a recipe says about its figure (`meta`) goes into the game as it is: `eye` height, `weapon` set, `throw`, `lift` (degrees the left arm hangs further out at rest, for wide hips), `solid` (closed everywhere, cloth with a lining: drawn from the front only, so a coat never shows through its own lining). Set `solid` only after looking at the figure from all sides, also running.
+- What a recipe says about its figure (`meta`) goes into the game as it is: `eye` height, `weapon` set, `throw`, `lift` (degrees the left arm hangs further out at rest, for wide hips), `solid` (closed everywhere, cloth with a lining: drawn from the front only, so a coat never shows through its own lining), `slide` (metres a long shaft slides forward through the hand in a blow and on the run, so that its end does not go through the body). Set `solid` only after looking at the figure from all sides, also running.
 - `node tools/dev/stretch.mjs <name>` counts skin and cloth that tears in motion. Fewer than 150 torn triangles and none longer than 20 cm is good; more needs a look.
 - War table figures: `node tools/dev/pieces.mjs <name>` makes one from the packed model.
 - Portraits: `node tools/dev/portraits.mjs <name>` takes one from the packed model. `<name>=picture.png` uses a painted head instead, as for Zeus. The sheet (`assets/faces.webp`) is four in a row and grows by itself; `main.js` counts the rows, `index.html` has their number in `0 0/400% 300%`.

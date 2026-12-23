@@ -47,6 +47,7 @@ tests/match.mjs                          whole bot matches with no graphics: nod
 tests/throw.mjs tests/zeus.mjs           hand-aimed throws, and Zeus's powers, also with no graphics
 tests/trio.mjs                           the twelve powers of Claudia, Marina and Gigi, also with no graphics
 tests/sound.mjs                          every sound the game asks for is there and has a level
+tests/paint.mjs                          every figure wears the paint that belongs to its shape
 tests/headset.mjs tests/flat.mjs         plays through an emulated Quest 3, then mouse, keys and touch
 tests/heroes.mjs tests/light.mjs         every hero through every power, and how much each one flashes
 ```
