@@ -3,7 +3,7 @@ const KEEP = 'wartable-settings', own = (o, k) => Object.prototype.hasOwnPropert
 /** every button: the hand it is on, its name there (see readHands in main.js), what it is called, and a short form for small labels. The handiest come first */
 export const BUTTONS = {
   rt: ['right', 'trigger', 'Right trigger', 'R trigger'], rg: ['right', 'grip', 'Right squeeze', 'R squeeze'], lt: ['left', 'trigger', 'Left trigger', 'L trigger'], lg: ['left', 'grip', 'Left squeeze', 'L squeeze'],
-  ra: ['right', 'a', 'A', 'A'], rb: ['right', 'b', 'B', 'B'], la: ['left', 'a', 'X', 'X'], lb: ['left', 'b', 'Y', 'Y'], rs: ['right', 'click', 'Right stick click', 'R stick'], ls: ['left', 'click', 'Left stick click', 'L stick']
+  ra: ['right', 'a', 'A', 'A'], rb: ['right', 'b', 'B', 'B'], la: ['left', 'a', 'X', 'X'], lb: ['left', 'b', 'Y', 'Y'], rs: ['right', 'click', 'Right stick click', 'R click'], ls: ['left', 'click', 'Left stick click', 'L click']
 };
 /** everything a button can do. dash is whichever power moves your hero: a blink, a charge, a roll or a leap. For the few who only walk it is their second power */
 export const ACTIONS = { attack: 'Attack', p0: 'First power', p1: 'Second power', p2: 'Third power', p3: 'Fourth power', dash: 'Dash, blink or leap', cancel: 'Stop aiming', self: 'Look at yourself', table: 'War table', shop: 'Shop', recall: 'Recall', none: 'Nothing' };
