@@ -122,4 +122,4 @@ def levels(rec, tris=(21000, 7600, 1900)):
 # the baker looks for each texel's place on the sculpt by nearness alone. On a thin petal that is now and then the lining, and leaves dark specks and wedges: here it asks for the side that faces the same way
 src, old = inspect.getsource(figure.bake), "tm = cKDTree(p.S); _, j = tm.query(Ps[ix], workers=-1)"
 if old in src: exec(src.replace(old, "tm = cKDTree(np.concatenate([p.P, p.N*.012], 1)); _, j = tm.query(np.concatenate([Pt[ix], Nt[ix]*.012], 1), workers=-1)"), figure.__dict__)
-levels(F.finish(meta=dict(eye=1.49, weapon='knife', throw=1, grip=gp.tolist(), tip=(gp+[0, 0, .27]).tolist())))
+levels(F.finish(meta=dict(solid=1, eye=1.49, weapon='knife', throw=1, lift=(8, 12), grip=gp.tolist(), tip=(gp+[0, 0, .27]).tolist())))

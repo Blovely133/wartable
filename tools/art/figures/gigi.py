@@ -288,4 +288,4 @@ def crisp(c, q):
     base = q['col']; hi, lo = base.max(1), base.min(1); sat = (hi-lo)/np.maximum(hi, 1e-6); rn = hyp(x-NECK[0], z-NECK[1]); own_ = np.isin(q['part'], [nm.index('collar'), nm.index('collarF')]); i = np.nonzero(own_ | (me & (y > 1.236) & (rn < .130) & ((z < .070) | (np.abs(x) > .030))))[0]; other = ((sat > .36) & (base[:, 0] > base[:, 1]) & (base[:, 1] > base[:, 2]*1.25)) | ((base[:, 1] > base[:, 0]*1.25) & (sat > .3)) | (q['met'][:, 0] > .45)
     if len(i): at_ = np.stack([x[i], y[i], z[i], 9.*own_[i]], 1); w = 1-step(other[i][cKDTree(at_).query(at_, k=48, workers=-1)[1]].mean(1), .35, .62); w = np.where(own_[i], w, w*step(y[i], 1.236, 1.246)*step(rn[i], .130, .120)); k = interp(y[i], [1.236, 1.262, 1.298, 1.36], [.76, .71, .83, .80]); c[i] = c[i]*(1-w[:, None])+(w*k)[:, None]*v3(.86, .825, .775)
     return c.astype(np.float32)
-F.finish(light=crisp, meta=dict(eye=1.507, weapon='staff', grip=gp.tolist(), tip=(gp+[0, 0, .46]).tolist()))
+F.finish(light=crisp, meta=dict(solid=1, eye=1.507, weapon='staff', grip=gp.tolist(), tip=(gp+[0, 0, .46]).tolist()))

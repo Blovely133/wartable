@@ -100,7 +100,7 @@ export async function grab(url, bump = () => 0) {
   const h = new Uint8Array(b, 0, Math.min(2, b.byteLength)); if (!z || h[0] !== 31 || h[1] !== 139) return b; if (typeof DecompressionStream === 'undefined') throw Error('this browser is too old, please update it'); return new Response(new Blob([b]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer();
 }
 export async function load(renderer, onProgress, more) {
-  const A = new URL('../assets/', import.meta.url).href, astc = astcWorks(renderer); let got = 0; const total = astc ? 25.6e6 : 19.4e6, bump = n => { got += n; onProgress(Math.min(1, got / total)); };
+  const A = new URL('../assets/', import.meta.url).href, astc = astcWorks(renderer); let got = 0; const total = astc ? 31.5e6 : 23.5e6, bump = n => { got += n; onProgress(Math.min(1, got / total)); };
   const get = async (f, type) => { const b = await grab(A + f, bump); return type === 'json' ? JSON.parse(new TextDecoder().decode(b)) : b; };
   const img = async (f, opt = {}) => { const i = await createImageBitmap(new Blob([await get(f)]), { premultiplyAlpha: 'none', colorSpaceConversion: 'none' }), t = new THREE.Texture(i); t.flipY = false; t.colorSpace = opt.linear ? THREE.NoColorSpace : THREE.SRGBColorSpace; if (opt.repeat) t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = opt.aniso || 1; t.generateMipmaps = opt.mips !== false; if (opt.mips === false) t.minFilter = THREE.LinearFilter; t.needsUpdate = true; return t; };
   const groundTex = async () => {

@@ -16,9 +16,11 @@ QUICK=1 $PY tools/art/figures/<name>.py      # rough and fast: check shape, fit,
 $PY tools/art/figures/<name>.py              # the real one, about a minute
 bash ../wartable-tools/show.sh <name> turn poses eyes lods
 LOOK="play staff_atkA 0 .8 10 quarter" bash ../wartable-tools/show.sh <name>     # one motion, frame by frame
+GAME=http://127.0.0.1:8098/ node tools/dev/stretch.mjs <name>                    # counts torn skin and cloth in every motion
+GAME=http://127.0.0.1:8098/ node tools/dev/stretch.mjs <name> kneel .1           # the worst triangles at that moment, and the bones that hold them
 ```
 
-`figure.py` lets two builds run at once and makes the rest wait; `show.sh` runs one at a time. Both are shared with other artists, so do not bypass them, and never run anything else that needs more than about 3 GB. The generator (port 8199) belongs to the production line: do not send it work unless your task says so.
+`figure.py` lets one build run at a time and makes the rest wait (`FIGURE_SLOTS=2` for a PC nobody is using); `show.sh` runs one at a time. Both are shared with other artists, so do not bypass them, and never run anything else that needs more than about 3 GB. The generator (port 8199) belongs to the production line: do not send it work unless your task says so.
 
 ## Space and places
 
@@ -42,7 +44,7 @@ Metres, +Y up, +Z forward, +X the character's **left** (image right in a front v
 - `part.glow` (0 to 1 per point) lights things up; `.10` for eyes, `.5` to `1` for flames, lava, lanterns, crystals.
 - `far(F.finish(meta=...))`, with `from far import far`. Far away a hero is only 1,900 triangles, and the usual way of getting there can leave shreds that reach across the whole picture. `far` finds those, cuts that version again and gives what is left one honest colour. A finished model is repaired with `$PY tools/art/far.py <name>:<triangles>`.
 
-`meta` needs: `eye` (eye height in the T-pose), `weapon` (motion set), `grip`, `tip`; `throw=1` if the trigger throws the weapon; bow: `side='l'` and the bone parented to `hand_l` with `grip` in the left hand; twin daggers: also bone `weapon2` on `hand_l` and `grip2`, `tip2`. Creeps have no `eye`.
+`meta` needs: `eye` (eye height in the T-pose), `weapon` (motion set), `grip`, `tip`; `throw=1` if the trigger throws the weapon; bow: `side='l'` and the bone parented to `hand_l` with `grip` in the left hand; twin daggers: also bone `weapon2` on `hand_l` and `grip2`, `tip2`. `solid=1` draws every layer from its own side only, so a coat never shows through its lining: set it once you have looked at the figure from all sides, running too, and found no holes. `lift=(8, 12)` holds the left arm further out at rest (degrees at shoulder and elbow) when the hand would sink into a wide hip or skirt. Creeps have no `eye`.
 
 | Motion set | Held | Weapon runs from the grip, along Z |
 |---|---|---|
@@ -79,7 +81,7 @@ Compare `turn` with the concept side by side, then go through this list and fix 
 
 1. It is clearly the character in `turn.jpg`, and the face is as good as the close-up picture.
 2. Both hands look like hands; the right one closes round the handle, and the handle goes through the fist, not beside it.
-3. Every pose in `poses`: no stretched skin, no spikes, no planks, no cloth through the whole body, feet on the ground, elbows and knees keep their thickness.
+3. Every pose in `poses`: `stretch.mjs` counts fewer than 150 torn triangles near and none longer than .20 m (Solenne: 123), no stretched skin, no spikes, no planks, no cloth through the whole body, feet on the ground, elbows and knees keep their thickness.
 4. `eyes`: a clear view ahead; looking down you see a believable body, both hands and the weapon.
 5. No holes, no floating scraps, no see-through cloth, no visible join at the neck.
 6. `lods`: the middle one still looks right at 4 m, the far one keeps its silhouette and colours.

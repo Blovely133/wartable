@@ -1,0 +1,181 @@
+// What Claudia, Marina and Gigi conjure up that sparks alone cannot show: fire that pours and rolls, a rope of water, ghostly whales, and lines of writing that hang in the air.
+// Everything is in paces, like the rest of the board, so the same spells work at life size and on the war table. They are drawn anew every frame from what is going on; nothing here changes the match.
+// Kind to the eyes: each of them comes and goes softly and keeps one brightness in between. What flickers inside is small and never pulses as a whole, and it thins out before it could fill your view.
+import { THREE, G, SOFT } from './gfx.js';
+import { TICK } from './data.js';
+import { U } from './world.js';
+const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), clamp = (v, a, b) => v < a ? a : v > b ? b : v, sm = (v, a, b) => { v = clamp((v - a) / (b - a), 0, 1); return v * v * (3 - 2 * v); }, mix = (a, b, k) => a + (b - a) * k, rnd = (a, b) => a + Math.random() * (b - a), PI = Math.PI;
+const v1 = V(), v2 = V(), v3 = V();
+
+/** a small cloudy picture that repeats without a seam: all the fire and all the water is made of it */
+function clouds(n = 128) {
+  const R = new Float32Array(n * n), A = new Uint8Array(n * n); let s = 9, lo = 9, hi = -9; const q = () => (s = s * 16807 % 2147483647) / 2147483647;
+  for (let c = 4, a = 1; c <= 32; c *= 2, a *= .55) {
+    const g = Float32Array.from({ length: c * c }, q);
+    for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) { const X = x / n * c, Y = y / n * c, i = X | 0, j = Y | 0, u = sm(X - i, 0, 1), v = sm(Y - j, 0, 1), I = (i + 1) % c, J = (j + 1) % c; R[y * n + x] += a * mix(mix(g[j * c + i], g[j * c + I], u), mix(g[J * c + i], g[J * c + I], u), v); }
+  }
+  for (const v of R) { lo = Math.min(lo, v); hi = Math.max(hi, v); } for (let i = 0; i < A.length; i++) A[i] = (R[i] - lo) / (hi - lo) * 255;
+  const t = new THREE.DataTexture(A, n, n, THREE.RedFormat); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true; t.needsUpdate = true; return t;
+}
+const HEAD = /* glsl */`
+uniform vec4 clip; uniform float time, near; uniform sampler2D map;
+/** thins out between a and b metres from your eyes, in the haze far away, and at the rim of the war table */
+float fair(vec3 w, float a, float b){ float d = distance(w, cameraPosition), k = near > .5 ? smoothstep(a, b, d) * exp(-d * .007) : 1.; return clip.w > 0. ? k * (1. - smoothstep(clip.w - .03, clip.w, distance(w.xz, clip.xz))) : k; }
+/** c: the colour as it should look on the screen. a: how much of it. cover: how much it hides what is behind it */
+vec4 lit(vec3 c, float a, float cover){ return vec4(pow(max(c * a, 0.), vec3(2.2)), a * cover); }
+/** from the red rim of a flame to its pale heart */
+vec3 ember(float f){ vec3 c = mix(vec3(.70,.10,.03), vec3(1.,.44,.08), smoothstep(.12, .5, f)); return mix(c, vec3(1.,.86,.50), smoothstep(.55, 1.05, f)); }
+`;
+// ---------------------------------------------------------------- a stream from a hand: her Solar Flare, or the rope of Riptide. Drawn three times: the core, ragged flames (or a skin of water) round it, and a faint glow
+const STREAM = [`uniform vec3 A, B; uniform vec4 k; varying vec3 vN; varying vec3 vW; varying vec3 vT; flat varying float vH; flat varying vec3 vA;
+void main(){ // k: how visible, fire 0 or water 1, half its width at the hand, and further on
+  vec3 ax = B - A; float L = max(length(ax), .01), t = position.z, wet = k.y; ax /= L; vec3 sx = normalize(cross(ax, vec3(.01, 1., .02))), sy = cross(sx, ax); vH = float(gl_InstanceID);
+  float R = mix(k.z, k.w, smoothstep(0., min(.95, 4. / L), t)) * (1. + mix(.07, .20, wet) * sin(t * L * 2.4 - time * 10. + uv.x * 6.28318 * 2.)); R *= vH > 1.5 ? 2.3 : vH > .5 ? 1.45 : 1.;
+  vec2 o = wet * .20 * sin(t * 3.1416) * vec2(sin(t * L * 1.1 - time * 8.), cos(t * L * .8 - time * 6.5)); vec3 n = sx * position.x + sy * position.y; vec4 w = modelMatrix * vec4(A + ax * t * L + sx * o.x + sy * o.y + n * R, 1.);
+  vW = w.xyz; vN = mat3(modelMatrix) * n; vA = normalize(mat3(modelMatrix) * ax); vT = vec3(t * L, uv.x, L); gl_Position = projectionMatrix * viewMatrix * w; }`, `uniform vec4 k; uniform float mine; varying vec3 vN; varying vec3 vW; varying vec3 vT; flat varying float vH; flat varying vec3 vA;
+void main(){          // how near the middle you look, also when you look along it from the hand it comes from
+  vec3 V = normalize(cameraPosition - vW), O = V - vA * dot(V, vA); float along = length(O), nv = abs(dot(normalize(vN), O / max(along, .001))), s = vT.x, n = texture2D(map, vec2(s * .085 - time * 1.15 + vH * .31, vT.y + s * .02)).r * .6 + texture2D(map, vec2(s * .2 - time * 1.9, vT.y * 2. + vH * .43)).r * .4, a, q; n = mix(n, texture2D(map, vec2(s * .62 - time * 4.2, vT.y * 3. + n * .25)).r, .34); vec3 c;
+  if (vH > 1.5) { a = pow(nv, 3.) * .22 * smoothstep(.05, .5, along); c = mix(vec3(1.,.46,.14), vec3(.10,.45,.75), k.y); }
+  else if (vH > .5) { q = nv * .75 + (n - .5) * 1.5; a = smoothstep(.30, .80, q) * mix(.62, .30, k.y) * smoothstep(.02, .20, along); c = mix(ember(q * .62), vec3(.55,.90,1.), k.y); }
+  else if (k.y > .5) { q = pow(1. - nv, 2.2); a = .55 + .35 * q; c = mix(vec3(.05,.34,.52), vec3(.72,.97,1.), clamp(smoothstep(.50, .72, n) * .8 + q * .7, 0., 1.)); }
+  else { q = nv * .92 + (n - .5) * 1.25; a = smoothstep(.10, .55, q) * .95; c = ember(q); }
+  a *= k.x * fair(vW, .3, mix(2.4, 1.1, mine)) * smoothstep(0., .3, s) * smoothstep(vT.z, vT.z * mix(.62, .97, k.y), s); gl_FragColor = lit(c, a, .8);
+#include <colorspace_fragment>
+}`];
+// ---------------------------------------------------------------- fire on the ground: the crest of Ember Wave, or the tongues of a campfire
+const FLAME = [`uniform vec3 at, dir; uniform vec4 k; varying vec2 vT; varying vec3 vW; flat varying float vI;
+void main(){ // k: how visible, wave 0 or campfire 1, half its width, and its height
+  float i = float(gl_InstanceID), u = position.x, v = position.y; vI = i; vT = vec2(u, v); vec4 w;
+  if (k.y < .5) { float b = 1. - u * u; w = modelMatrix * vec4(at + vec3(-dir.z, 0., dir.x) * u * k.z * (1. + v * .08) + dir * (b * (1. + v * v * .9) - i * .6) + vec3(0., v * k.w * (.4 + .6 * b) * (1. - i * .3), 0.), 1.); }
+  else { float a = i * 2.1 + .4, s = i < .5 ? 1. : .56; vec3 o = at + (i < .5 ? vec3(0.) : vec3(cos(a), 0., sin(a)) * .55); w = modelMatrix * vec4(o, 1.); vec3 f = cameraPosition - w.xyz; float z = length(modelMatrix[0].xyz); w.xyz += (normalize(vec3(f.z, 0., -f.x)) * u * k.z + vec3(0., v * k.w, 0.)) * s * z; }
+  vW = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }`, `uniform vec4 k; varying vec2 vT; varying vec3 vW; flat varying float vI;
+void main(){
+  bool wave = k.y < .5; vec2 p = wave ? vec2(vT.x * .50, vT.y * .34) : vec2(vT.x * .22, vT.y * .40); float n = texture2D(map, p + vec2(vI * .37, -time * .55)).r * .6 + texture2D(map, p * 2.1 + vec2(vI * -.23, -time * .95)).r * .4, x = abs(vT.x), f;
+  if (wave) f = 1.10 - vT.y * 1.35 + (n - .5) * 1.7; else { float q = x * (1.05 + .9 * vT.y); f = 1.12 - vT.y * .95 - q * q * 1.3 + (n - .5) * 1.25 * (.25 + vT.y); }
+  float a = smoothstep(.10, .42, f) * smoothstep(1., wave ? .72 : .85, x) * smoothstep(0., .08, vT.y) * smoothstep(1., .72, vT.y) * k.x * fair(vW, .5, 1.6) * (wave && vI > .5 ? .7 : 1.); if (a < .004) discard; gl_FragColor = lit(ember(f * .92), a * .92, .75);
+#include <colorspace_fragment>
+}`];
+// ---------------------------------------------------------------- ghostly whales. Each follows a way through the air with its whole body, like a train on a track: a leap out of the ground and back into it, or a round
+const WHALE = [`attribute vec4 iA, iB, iC; attribute float aF; varying vec3 vN; varying vec3 vW; varying vec4 vB; varying float vU; flat varying float vS;
+vec3 way(float s, out vec3 T){
+  if (iA.w < .5) { vec3 d = iB.xyz - iA.xyz, p = iA.xyz + d * s; p.y += 4. * iB.w * s * (1. - s); T = d + vec3(0., 4. * iB.w * (1. - 2. * s), 0.); return p; }
+  float a = iB.y + s * iB.z; T = vec3(-sin(a) * iB.x, .5 * cos(a * 2. + iB.y * 3.), cos(a) * iB.x) * iB.z; return iA.xyz + vec3(cos(a) * iB.x, iB.w * s + .25 * sin(a * 2. + iB.y * 3.), sin(a) * iB.x); }
+void main(){ // iA: where the way begins (or its middle), and leap 0 or round 1. iB: where a leap ends, and how high it goes; or how wide the round is, where it starts, which way, and how far it climbs. iC: where the nose is on that way, how long the whale is, how visible, and a number of its own
+  float z = position.z, L = iC.y; vec3 T; way(iC.x, T); way(iC.x - z * L * .6 / max(length(T), .01), T); vec3 c = way(iC.x - z * L / max(length(T), .01), T); T = normalize(T); vec3 S = normalize(cross(vec3(0., 1., 0.), T)), N = cross(T, S), p = position;
+  p.y += sin(z * 4.6 - time * 5.2 + iC.w) * z * z * .075; if (aF > .5 && aF < 1.5) p.y += (abs(p.x) - .08) * .55 * sin(time * 2.3 + iC.w); c += (S * p.x + N * p.y) * L; vec4 w = modelMatrix * vec4(c, 1.);
+  vW = w.xyz; vN = mat3(modelMatrix) * (S * normal.x + N * normal.y - T * normal.z); vB = vec4(position, aF); vU = normal.y; vS = iC.z; gl_Position = projectionMatrix * viewMatrix * w; }`, `varying vec3 vN; varying vec3 vW; varying vec4 vB; varying float vU; flat varying float vS;
+void main(){
+  float nv = dot(normalize(vN), normalize(cameraPosition - vW)); bool fin = vB.w > .5; if (!fin && nv < 0.) discard; nv = abs(nv); float rim = pow(1. - nv, 2.4), belly = fin ? .25 : smoothstep(.15, -.55, vU), z = vB.z; vec3 c = mix(vec3(.045,.19,.33), vec3(.34,.62,.76), belly);
+  c *= 1. - .35 * smoothstep(.30, .46, abs(fract(vB.x * 58.) - .5)) * belly * smoothstep(.52, .40, z) * smoothstep(.02, .08, z); c += vec3(.35,.62,.70) * smoothstep(.62, .74, texture2D(map, vB.xz * vec2(2.6, 1.5) + .3).r) * (1. - belly) * .55;
+  if (!fin) { float m = abs(vB.y + .004 + z * z * 1.15); c = mix(c, vec3(.02,.09,.17), smoothstep(.0035, .0012, m) * step(z, .165) * .8); float e = length(vec2(z - .178, vB.y + .014)); c = mix(c, vec3(.60,.92,1.), smoothstep(.0125, .0105, e)); c = mix(c, vec3(.01,.04,.09), smoothstep(.0085, .0065, e)); }
+  c += vec3(.26,.66,.86) * rim; gl_FragColor = lit(c, (.62 + .33 * rim) * vS * fair(vW, .45, 1.7), .92);
+#include <colorspace_fragment>
+}`];
+// ---------------------------------------------------------------- lines of writing wound round somebody
+const WRITING = [`attribute vec4 iA, iB; varying vec2 vT; varying vec3 vW; flat varying vec3 vK;
+void main(){ // iA: where, and how wide. iB: how tall, how far turned, how visible, and gold 1 or green 0
+  float a = uv.x * 6.28318 + iB.y; vec4 w = modelMatrix * vec4(iA.xyz + vec3(cos(a) * iA.w, position.y * iB.x, sin(a) * iA.w), 1.); vT = vec2(uv.x, position.y); vW = w.xyz; vK = vec3(iB.z, iB.w, iA.w); gl_Position = projectionMatrix * viewMatrix * w; }`, `varying vec2 vT; varying vec3 vW; flat varying vec3 vK; float h(vec2 p){ return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
+void main(){
+  vec2 g = vT * vec2(floor(vK.z * 40.), 3.), i = floor(g), f = fract(g); float gap = step(h(floor(i / vec2(5., 1.)) + 3.) * 4.2 + .6, mod(i.x, 5.)) , fine = clamp(fwidth(g.x) * 2.2 - .35, 0., 1.); vec2 q = (f - vec2(.14, .22)) / vec2(.72, .56), d = floor(q * vec2(3., 4.));
+  float ink = step(0., min(q.x, q.y)) * step(max(q.x, q.y), .999) * step(.40, h(d + i * 7.31)) * (1. - gap), a = mix(ink, .26, fine) * .85 + smoothstep(.035, .012, min(vT.y, 1. - vT.y)) * .55 + .07; vec3 c = mix(vec3(.42,1.,.55), vec3(1.,.84,.40), vK.y); gl_FragColor = lit(c, a * vK.x * fair(vW, .35, .9) * (gl_FrontFacing ? 1. : .55), .55);
+#include <colorspace_fragment>
+}`];
+// ---------------------------------------------------------------- the open page over somebody whose fate is written: the ring round it closes as the moment draws near
+const PAGE = [`attribute vec4 iA, iB; varying vec2 vT; flat varying vec2 vK;
+void main(){ vec3 o = (modelMatrix * vec4(iA.xyz, 1.)).xyz, f = normalize(cameraPosition - o), r = normalize(cross(vec3(0., 1., 0.), f)), u = cross(f, r); float s = length(modelMatrix[0].xyz) * iA.w; vT = uv * 2. - 1.; vK = vec2(iB.x, iB.y * fair(o, .6, 1.5)); gl_Position = projectionMatrix * viewMatrix * vec4(o + (r * vT.x + u * vT.y) * s, 1.); }`, `varying vec2 vT; flat varying vec2 vK;
+void main(){
+  float r = length(vT), w = fwidth(r) * 1.2, x = abs(vT.x), t = .30 - .10 * cos(x * 6.) + .06 * x, y = vT.y + .02, page = smoothstep(w, -w, max(x - .50, max(y - t, t - .52 - y))), line = smoothstep(.055, .03, abs(fract((y - t) * 9.) - .5) - .12) * step(.07, x) * step(x, .43) * step(y, t - .07) * step(t - .46, y);
+  float an = fract(atan(vT.x, vT.y) / 6.28318 + 1.), ring = smoothstep(w, -w, abs(r - .84) - .045), done = step(an, vK.x); vec3 c = mix(vec3(.30,.95,.48), vec3(1.,.92,.62), page * (1. - line * .75)); c = mix(c, vec3(.10,.40,.20), smoothstep(.022, .008, x) * page);
+  float a = max(page * .92, ring * mix(.22, .95, done)) + smoothstep(1., .3, r) * .10; if (a < .01) discard; gl_FragColor = lit(c, a * vK.y, .9);
+#include <colorspace_fragment>
+}`];
+
+/** a whale one pace long, nose at 0 and tail at 1: its body in rings, then the fins as single leaves (aF 1: the long arms, 2: tail and back) */
+function whaleShape() {
+  const Z = [0, .018, .05, .10, .16, .23, .31, .40, .49, .58, .67, .75, .83, .90, .95, 1], W = [.010, .033, .053, .073, .089, .099, .102, .098, .089, .075, .058, .043, .029, .019, .014, .009], T = [.006, .018, .030, .043, .055, .065, .072, .073, .068, .059, .048, .038, .028, .021, .017, .011], D = [.010, .035, .057, .078, .093, .099, .096, .086, .073, .059, .045, .034, .025, .019, .015, .010], N = 18, P = [], F = [], I = [];
+  Z.forEach((z, i) => { for (let j = 0; j < N; j++) { const a = j / N * 2 * PI, y = Math.cos(a); P.push(Math.sin(a) * W[i], y * (y > 0 ? T[i] : D[i]), z); F.push(0); if (i) { const k = (j + 1) % N, o = (i - 1) * N, n = i * N; I.push(o + j, n + j, o + k, o + k, n + j, n + k); } } });
+  for (const [z, i] of [[0, 0], [1.004, (Z.length - 1) * N]]) { const c = P.length / 3; P.push(0, 0, z); F.push(0); for (let j = 0; j < N; j++) i ? I.push(i + j, c, i + (j + 1) % N) : I.push(c, i + j, i + (j + 1) % N); }
+  const body = I.length, leaf = (f, S) => { const o = P.length / 3; for (const s of S) { P.push(...s[0], ...s[1]); F.push(f, f); } for (let i = 0; i + 1 < S.length; i++) { const a = o + i * 2; I.push(a, a + 1, a + 2, a + 2, a + 1, a + 3); } };
+  for (const s of [1, -1]) {
+    leaf(1, [0, .22, .45, .68, .88, 1].map((t, i) => { const c = [.046, .046, .040, .031, .018, .002][i], x = s * (.078 + .23 * t), y = -.046 - .055 * t, z = .30 + .10 * t + .11 * t * t; return [[x, y, z - c], [x, y, z + c]]; }));
+    leaf(2, [0, .2, .45, .7, .9, 1].map((t, i) => { const c = [.030, .038, .034, .025, .013, .002][i], x = s * .185 * t; return [[x, .012 * t, .955 + .075 * t * t - c + .02], [x, .012 * t, .955 + .085 * t * t + c + .012]]; }));
+  }
+  leaf(2, [[[0, .050, .60], [0, .046, .70]], [[0, .072, .655], [0, .066, .712]], [[0, .088, .70], [0, .087, .715]]]);
+  const g = new THREE.InstancedBufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setIndex(I); g.computeVertexNormals(); const n = g.attributes.normal; for (let i = 0; i < F.length; i++) if (F[i]) Math.abs(P[i * 3]) < 1e-6 && P[i * 3 + 1] > .04 ? n.setXYZ(i, 1, 0, 0) : n.setXYZ(i, 0, 1, 0); else { const x = P[i * 3], y = P[i * 3 + 1]; if (n.getX(i) * x + n.getY(i) * y < 0) n.setXYZ(i, -n.getX(i), -n.getY(i), -n.getZ(i)); }
+  g.setAttribute('aF', new THREE.Float32BufferAttribute(F, 1)); g.userData.body = body; return g;
+}
+/** five charred logs leaning together, with embers in their cracks */
+function logs() {
+  const P = [], C = [], I = [], N = 7, a = V(), b = V(), d = V(), x = V(), y = V(), p = V();
+  for (let l = 0; l < 5; l++) { const q = l * 2 * PI / 5 + .3; a.set(Math.cos(q) * .78, .05, Math.sin(q) * .78); b.set(Math.cos(q + 2.9) * .12, .52 + l * .03, Math.sin(q + 2.9) * .12); d.copy(b).sub(a).normalize(); x.set(0, 1, 0).cross(d).normalize(); y.crossVectors(d, x); const o = P.length / 3; for (const [c, r, g] of [[a, .10, .5], [b, .085, 1]]) for (let j = 0; j < N; j++) { const w = j / N * 2 * PI, h = (j * 7 + l) % 3 ? 0 : g; p.copy(c).addScaledVector(x, Math.cos(w) * r).addScaledVector(y, Math.sin(w) * r); P.push(p.x, p.y, p.z); C.push(.045 + h * .55, .028 + h * .13, .020 + h * .02); } for (let j = 0; j < N; j++) { const k = (j + 1) % N; I.push(o + j, o + k, o + N + j, o + k, o + N + k, o + N + j); } }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(C, 3)); g.setIndex(I); return g;
+}
+
+export class Spells {
+  constructor(board) {
+    this.board = board; this.near = { value: 0 }; this.map = { value: clouds() }; this.on = []; this.t = 0; this.warm = 2;
+    const mat = (name, [vs, fs], u = {}) => new THREE.ShaderMaterial({ name, uniforms: { clip: G.clip, time: G.time, near: this.near, map: this.map, ...u }, vertexShader: HEAD + vs, fragmentShader: HEAD + fs, transparent: true, depthWrite: false, side: THREE.DoubleSide, ...SOFT }), add = (g, m, order) => { const o = new THREE.Mesh(g, m); o.frustumCulled = false; o.matrixAutoUpdate = false; o.renderOrder = order; board.add(o); return o; };
+    /** n meshes that share a program but have numbers of their own; and one mesh drawn n times */
+    const pool = (n, g, name, src, own, order) => ({ n: 0, all: Array.from({ length: n }, () => add(g, mat(name, src, own()), order)) }), crowd = (n, g, name, src, slots, order) => { const b = new THREE.InstancedInterleavedBuffer(new Float32Array(n * slots.length * 4), slots.length * 4).setUsage(THREE.DynamicDrawUsage); slots.forEach((s, i) => g.setAttribute(s, new THREE.InterleavedBufferAttribute(b, 4, i * 4))); g.instanceCount = 0; return { n: 0, cap: n, w: slots.length * 4, b, g, m: add(g, mat(name, src), order) }; };
+    const inst = (g, n) => { const o = new THREE.InstancedBufferGeometry(); o.index = g.index; for (const k of ['position', 'uv']) if (g.attributes[k]) o.setAttribute(k, g.attributes[k]); o.instanceCount = n; return o; };
+    const sheet = (nx, ny) => { const P = [], I = [], n = nx + 1; for (let y = 0; y <= ny; y++) for (let x = 0; x <= nx; x++) { P.push(x / nx * 2 - 1, y / ny, 0); if (x < nx && y < ny) { const a = y * n + x; I.push(a, a + 1, a + n, a + 1, a + n + 1, a + n); } } const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setIndex(I); return g; };
+    const pipe = (() => { const P = [], T = [], I = [], N = 12, S = 30; for (let i = 0; i <= S; i++) for (let j = 0; j <= N; j++) { const a = j / N * 2 * PI; P.push(Math.cos(a), Math.sin(a), i / S); T.push(j / N, i / S); if (i < S && j < N) { const q = i * (N + 1) + j; I.push(q, q + 1, q + N + 1, q + 1, q + N + 2, q + N + 1); } } const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(T, 2)); g.setIndex(I); return g; })(), hoop = (() => { const P = [], T = [], I = [], N = 40; for (let i = 0; i <= N; i++) for (const y of [0, 1]) { P.push(0, y, 0); T.push(i / N, y); if (i < N && y) { const a = i * 2; I.push(a, a + 1, a + 2, a + 2, a + 1, a + 3); } } const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(T, 2)); g.setIndex(I); return g; })();
+    this.streams = pool(6, inst(pipe, 3), 'stream', STREAM, () => ({ A: { value: V() }, B: { value: V() }, k: { value: new THREE.Vector4() }, mine: { value: 0 } }), 6); const fl = () => ({ at: { value: V() }, dir: { value: V() }, k: { value: new THREE.Vector4() } }); this.waves = pool(4, inst(sheet(20, 7), 2), 'flame', FLAME, fl, 6); this.fires = pool(3, inst(sheet(6, 6), 4), 'flame', FLAME, fl, 6); const lm = new THREE.MeshBasicMaterial({ vertexColors: true }), lg = logs(); this.logs = this.fires.all.map(() => add(lg, lm, 0));
+    this.whales = crowd(12, whaleShape(), 'whale', WHALE, ['iA', 'iB', 'iC'], 6); this.lines = crowd(16, inst(hoop, 0), 'writing', WRITING, ['iA', 'iB'], 7); this.pages = crowd(8, inst(new THREE.PlaneGeometry(1, 1), 0), 'page', PAGE, ['iA', 'iB'], 9);
+  }
+  clear() { this.on.length = 0; this.warm = 2; }
+  // ---------------------------------------------------------------- one of each, for this frame
+  put(c, ...v) { if (c.n >= c.cap) return; c.b.array.set(v, c.n++ * c.w); }
+  /** a stream from (a) to (b): r0 wide at the hand, r1 further on. mine: it leaves your own hand. Anybody else's thins out well before it could fill your view */
+  stream(a, b, wet, r0, r1, vis, mine) { const s = this.streams, m = s.all[s.n]; if (!m || vis < .01) return; s.n++; const u = m.material.uniforms; u.A.value.copy(a); u.B.value.copy(b); u.k.value.set(vis, wet, r0, r1); u.mine.value = +!!mine; }
+  /** a crest of fire r wide on both sides that rolls along (dx, dz) */
+  crest(x, y, z, dx, dz, r, vis) { const s = this.waves, m = s.all[s.n]; if (!m) return; s.n++; const u = m.material.uniforms; u.at.value.set(x, y, z); u.dir.value.set(dx, 0, dz); u.k.value.set(vis, 0, r, 2.3); }
+  campfire(x, y, z, vis, grow) { const s = this.fires, m = s.all[s.n]; if (!m) return; const l = this.logs[s.n++], u = m.material.uniforms; u.at.value.set(x, y + .12, z); u.k.value.set(vis, 1, .78 * grow, 2.5 * grow); const q = .6 + .4 * grow; l.matrix.makeScale(q, q, q).setPosition(x, y, z); l.matrixWorldNeedsUpdate = true; l.visible = true; }
+  writing(x, y, z, r, h, turn, vis, gold = 0) { this.put(this.lines, x, y, z, r, h, turn, vis, gold); }
+  // ---------------------------------------------------------------- things that go on for a while. f(age) draws one and says whether it goes on
+  start(f) { this.on.push({ t: 0, f }); }
+  /** the end of somebody's weapon: your own hand, the drawn body, or a point over the piece on the war table */
+  hand(u, out) { const b = this.board, own = this.tip && this.tip(u.x, u.y); if (own) return out.copy(own); const a = b.fp && b.live.get(u.id); if (a) return a.tip(out).multiplyScalar(1 / U); const p = b.pos.get(u.id) || u, x = p.x, z = p.z ?? u.y; return out.set(x + Math.sin(u.face) * .7, b.hAt(x, z) + 1.9, z + Math.cos(u.face) * .7); }
+  /** Solar Flare. It lies where the rules say it burns, at the height you point */
+  beam(sim, id) {
+    let out = 0, last = 0, mine = false; const A = V(), B = V(), b = this.board; this.start(t => {
+      const u = sim.byId(id), q = u && u.alive && u.beam; if (!q) { out += t - last; last = t; if (out > .32) return false; this.stream(A, B, 0, .07, .42, (1 - out / .32) ** 1.5 * .9, mine); return true; } mine = u.player && b.fp && !!this.tip && !!this.tip(u.x, u.y); last = t; const al = b.alpha; let d = q.a - q.pa; if (d > PI) d -= 2 * PI; if (d < -PI) d += 2 * PI; const a = q.pa + d * al, x = u.px + (u.x - u.px) * al + Math.cos(a) * q.len, z = u.py + (u.y - u.py) * al + Math.sin(a) * q.len, g = b.hAt(x, z);
+      this.hand(u, A); B.set(x, clamp(A.y + (this.slope && u.player && b.fp ? this.slope() : 0) * q.len, g + .7, g + 2.6), z); this.stream(A, B, 0, .07, .42, sm(t, 0, .25), mine); const n = b.fp ? .5 : .3; if (Math.random() < n) { const k = rnd(.15, .95); b.spark(mix(A.x, B.x, k), mix(A.y, B.y, k), mix(A.z, B.z, k), rnd(-1, 1), rnd(.5, 2.5), rnd(-1, 1), rnd(.3, .6), rnd(.16, .34), [1.5, .6, .15], -1); } if (!(u.player && b.fp && b.real)) b.glow(A.x, A.y, A.z, .7, [1.4, .7, .25, .5]);
+      let m = 0; const cx = Math.cos(a), cz = Math.sin(a); for (const e of sim.units) { if (!e.alive || e.team === u.team || m > 5) continue; const p = b.pos.get(e.id) || { x: e.x, z: e.y }, dx = p.x - x + cx * q.len, dz = p.z - z + cz * q.len, l = dx * cx + dz * cz; if (l > .5 && l < q.len && Math.abs(dx * cz - dz * cx) < q.r + e.radius) { m++; const f = l / q.len; b.glow(p.x - cx * .6, mix(A.y, B.y, f), p.z - cz * .6, 1.5, [1.5, .78, .25, .85 * sm(t, .1, .4)]); } }
+      const v = sm(t, 0, .3); for (let i = 0, d = 1.2 + t * 9 % 1.5; i < 9 && d < q.len * .9; i++, d += 1.5) { const f = d / q.len; b.glow(mix(A.x, B.x, f), mix(A.y, B.y, f), mix(A.z, B.z, f), mix(.3, .62, sm(d, 0, 4)), [1.5, 1.05, .5, .42 * v * sm(d, 1, 2.6)]); }          // light inside it, or you look down an empty pipe from your own hand
+      return true;
+    });
+  }
+  /** the rope that reels somebody in. Afterwards it falls apart */
+  rope(sim, id, from, sec) { const A = V(), B = V(), b = this.board; this.start(t => { const e = sim.byId(id), u = sim.byId(from); if (!e || !u) return false; const k = t < sec ? 1 : 1 - (t - sec) / .3; if (k <= 0) return false; this.hand(u, A); const x = e.px + (e.x - e.px) * b.alpha, z = e.py + (e.y - e.py) * b.alpha; B.set(x, b.hAt(x, z) + 1.5, z); this.stream(A, B, 1, .06, .15, k, u.player && b.fp && !!this.tip && !!this.tip(u.x, u.y)); if (t < sec && Math.random() < .6) b.spark(x + rnd(-.4, .4), B.y + rnd(-.5, .5), z + rnd(-.4, .4), rnd(-1, 1), rnd(0, 2), rnd(-1, 1), .4, .3, [.4, .95, 1.2], 9); return true; }); }
+  hearth(x, z, life) { const b = this.board; let n = 0; this.start(t => { if (t > life + .4) return false; const y = b.hAt(x, z), k = sm(t, 0, .45) * (1 - sm(t, life - .5, life + .35)); this.campfire(x, y, z, k, .55 + .45 * k); b.glow(x, y + .9, z, 2.4, [1.2, .55, .18, .20 * k]); if ((n += .16) > 1) { n = 0; b.spark(x + rnd(-.5, .5), y + rnd(.6, 1.6), z + rnd(-.5, .5), rnd(-.4, .4), rnd(1.6, 3), rnd(-.4, .4), rnd(.7, 1.3), rnd(.12, .24), [1.6, .7, .2], -.6); } return true; }); }
+  /** three small whales that swim round her as long as the rules let them (z: the zone) */
+  pod(sim, id, r, life) { const b = this.board, a0 = rnd(0, 6); this.start(t => { const u = sim.byId(id); if (t > life || !u || !u.alive) return false; const p = b.pos.get(id); if (!p) return true; const k = sm(t, 0, .5) * (1 - sm(t, life - .6, life)); for (let i = 0; i < 3; i++) this.put(this.whales, p.x, p.y + 1.55 + .35 * (i - 1), p.z, 1, r * .80, a0 + i * 2 * PI / 3, 1, 0, t * 1.7, 2.1, k * .95, i * 2.1); return true; }); }
+  /** one whale swims once round everybody who hears her, and climbs away */
+  song(x, z) { const b = this.board, y = b.hAt(x, z), a0 = rnd(0, 6), T = 2.2; this.start(t => { if (t > T) return false; this.put(this.whales, x, y + .8, z, 1, 4.6, a0, 1, .55, t * 2.1, 5, sm(t, 0, .5) * (1 - sm(t, T - .8, T)) * .85, 1); return true; }); }
+  /** Leviathan: out of the ground behind her, over her head, and down on (x, z) when the rules say so */
+  leap(fx, fz, x, z, sec) {
+    const b = this.board; let dx = x - fx, dz = z - fz, d = Math.hypot(dx, dz); if (d < .5) { dx = 1; dz = 0; d = 1; } const D = Math.max(15, d + 7), sx = x - dx / d * D, sz = z - dz / d * D, y0 = b.hAt(sx, sz) - 1.2, y1 = b.hAt(x, z) - .6, H = 7.5, L = 10.5; let up = false;
+    this.start(t => { const k = t / sec * 1.02; if (k > 1.75) return false; if (!up && k > .08) { up = true; b.burst(b.at(sx, sz, .2), 16, 7, .8, .7, [.4, .9, 1.2], 12, 1); b.mark(b.at(sx, sz), 3.4, .7, 4, [.4, .85, 1]); } this.put(this.whales, sx, y0, sz, 0, x, y1, z, H, k, L, sm(t, 0, .2) * (1 - sm(k, 1.45, 1.75)), 0); if (Math.random() < .7 && k < 1) { const q = clamp(k - rnd(0, .5), 0, 1); b.spark(mix(sx, x, q) + rnd(-1, 1), mix(y0, y1, q) + 4 * H * q * (1 - q) + rnd(-1, .4), mix(sz, z, q) + rnd(-1, 1), 0, -1, 0, .7, .34, [.35, .8, 1.1], 8); } return true; });
+  }
+  /** a page over somebody's head, until what is written on it comes true */
+  fate(sim, id, sec) { const b = this.board; this.start(t => { const e = sim.byId(id); if (!e || !e.alive || !e.fate) return false; const p = b.pos.get(id); if (!p) return true; const h = b.tall(e) + (b.fp ? .75 : 2.2), s = b.fp ? clamp(Math.hypot(p.x - b.eye.x, p.y + h - b.eye.y, p.z - b.eye.z) * .045, .42, 1.3) : 1.3; this.put(this.pages, p.x, p.y + h + s * .6 + .08 * Math.sin(t * 2.4), p.z, s, clamp(t / sec, 0, 1), sm(t, 0, .3), 0, 0); return true; }); }
+  /** what she leaves behind when she turns the page: lines that wind faster and faster round the place, until they fly apart */
+  still(x, z, sec) { const b = this.board, y = b.hAt(x, z); this.start(t => { const k = t / sec; if (k > 1.22) return false; const v = sm(t, 0, .2) * (1 - sm(k, 1, 1.22)), g = 1 + Math.max(0, k - 1) * 9; for (let i = 0; i < 3; i++) this.writing(x, y + .35 + i * .72, z, (1.05 + .12 * i) * g, .34, (i & 1 ? -1 : 1) * (t * 1.2 + k * k * 2.4) + i * 2, v * .95); return true; }); }
+  // ---------------------------------------------------------------- once a frame, after the board has placed everybody
+  frame(dt, sim, fp, inside) {
+    this.near.value = +fp; const b = this.board, al = b.alpha; for (const p of [this.streams, this.waves, this.fires]) p.n = 0; for (const c of [this.whales, this.lines, this.pages]) c.n = 0; for (const l of this.logs) l.visible = false;
+    this.on = this.on.filter(e => { const r = e.f(e.t); e.t += dt; return r; });
+    for (const q of sim.projs) if (q.vis === 27 || q.vis === 28) {
+      const x = q.px + (q.x - q.px) * al, z = q.py + (q.y - q.py) * al; q.age = (q.age || 0) + dt; if (q.vis === 27) { this.crest(x, b.hAt(x, z), z, q.dx, q.dy, q.r * 1.05, sm(q.age, 0, .18) * sm(q.left, 0, 2.5)); if (Math.random() < .8) { const k = rnd(-1, 1); b.spark(x - q.dy * k * q.r, b.hAt(x, z) + rnd(.3, 1.5), z + q.dx * k * q.r, q.dx * 5, rnd(1.5, 4), q.dy * 5, rnd(.35, .7), rnd(.18, .4), [1.6, .62, .16], 1); } }
+      else { this.hand(q.src, v1); v2.set(x, b.hAt(x, z) + 1.5, z); this.stream(v1, v2, 1, .06, .16, 1); b.glow(x, v2.y, z, .75, [.3, .85, 1.15, .6]); if (Math.random() < .7) b.spark(x, v2.y, z, rnd(-1, 1), rnd(0, 1.5), rnd(-1, 1), .4, .3, [.45, 1, 1.25], 8); }
+    }
+    for (const h of sim.heroes) {
+      if (!h.alive) continue; const p = b.pos.get(h.id), own = h.player && inside; if (!p) continue;
+      if (h.graceT > 0) { h.graceA = Math.min(1, (h.graceA || 0) + dt * 3); const v = h.graceA * Math.min(1, h.graceT * 2.5); this.writing(p.x, p.y + (own ? 1.22 : 1.35), p.z, own ? 1.3 : 1.05, own ? .28 : .36, b.t * (own ? .35 : .7), v * (own ? .7 : 1), 1); this.writing(p.x, p.y + .5, p.z, own ? 1.5 : 1.25, .30, -b.t * .55 + 2, v * .8, 1); } else h.graceA = 0;
+      if (h.dashT > 0 && h.dashFx === 'singe') { const x = p.x, y = p.y + 1.25, z = p.z; if (!own) { b.glow(x, y, z, 1.25, [1.5, .95, .3, .85]); b.glow(x, y, z, .5, [1.5, 1.3, .8, .9]); } for (let i = 0; i < 3; i++) b.spark(x + rnd(-.4, .4), y + rnd(-.5, .4), z + rnd(-.4, .4), rnd(-1, 1), rnd(-.3, 1.2), rnd(-1, 1), rnd(.4, .8), rnd(.16, .3), [1.5, .9, .25], 1); }
+    }
+    for (const p of [this.streams, this.waves, this.fires]) p.all.forEach((m, i) => { m.visible = i < p.n || this.warm > 0; if (i >= p.n) m.material.uniforms.k.value.x = 0; });          // in a match's first frames everything is drawn once, unseen, so that the first spell finds its shader ready and does not halt the picture
+    for (const c of [this.whales, this.lines, this.pages]) { if (!c.n && this.warm > 0) { c.b.array.fill(0); c.b.array[c.w - 3] = 1e-4; c.n = 1; } c.g.instanceCount = c.n; c.m.visible = c.n > 0; if (c.n) { c.b.clearUpdateRanges(); c.b.addUpdateRange(0, c.n * c.w); c.b.needsUpdate = true; } } if (this.warm > 0) this.warm--;
+  }
+}

@@ -26,4 +26,4 @@ for sd, sg in (('L', 1), ('R', -1)):
 # ---- the dagger in her fist
 gp = F.at(g, 'hand_r'); F.bone('weapon', 'hand_r', gp); L = .42
 if os.path.exists(f'{F.lib}/dagger.glb'): d = F.add('dagger', 'dagger.glb', 760, texel=1.7, bone='weapon', scale=L, turn_=[[1, 0, 0], [0, 0, -1], [0, 1, 0]], at=gp, centre=(.5, .20, .5)); d.views(F.lib, prefix='d_')
-far(F.finish(meta=dict(eye=1.665, weapon='knife', throw=1, grip=gp.tolist(), tip=(gp+[0, 0, L*.78]).tolist())))
+far(F.finish(meta=dict(solid=1, eye=1.665, weapon='knife', throw=1, lift=(8, 12), grip=gp.tolist(), tip=(gp+[0, 0, L*.78]).tolist())))
