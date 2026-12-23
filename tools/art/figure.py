@@ -18,8 +18,8 @@ def room():
         class M(ctypes.Structure): _fields_ = [('n', ctypes.c_ulong), ('load', ctypes.c_ulong)]+[(k, ctypes.c_ulonglong) for k in ('tp', 'ap', 'tpf', 'apf', 'tv', 'av', 'ae')]
         m = M(); m.n = ctypes.sizeof(M); ctypes.windll.kernel32.GlobalMemoryStatusEx(ctypes.byref(m)); return m.apf/2**30
     except Exception: return 99
-def queue(slots=2):
-    """at most two of these run at once on this PC, the rest wait their turn (they need about 4 GB each)"""
+def queue(slots=int(os.environ.get('FIGURE_SLOTS', 1))):
+    """one at a time, so the PC stays usable, and the rest wait their turn (each needs about 4 GB). FIGURE_SLOTS=2 when nobody is using it"""
     import atexit; d = TOOLS+'/locks'; os.makedirs(d, exist_ok=True); told = False
     while True:
         for i in range(slots):

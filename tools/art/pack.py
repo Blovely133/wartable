@@ -3,7 +3,7 @@ import paths as _P
 import pickle, numpy as np, json, os, sys, cv2, subprocess, struct
 sys.path.insert(0, _P.ART)
 OUT = _P.OUT; WEB = _P.WEB; os.makedirs(WEB, exist_ok=True); ASTC = _P.ASTC
-CHARS = ['garrun', 'wrenna', 'cindra', 'maelis', 'sable', 'solenne', 'tamaya', 'zeus', 'claudia', 'marina', 'gigi', 'footman', 'acolyte', 'husk', 'priest', 'boar', 'brute', 'fenmaw', 'siege_sun', 'siege_dusk']
+CHARS = ['garrun', 'wrenna', 'cindra', 'maelis', 'sable', 'solenne', 'tamaya', 'zeus', 'claudia', 'marina', 'gigi', 'footman', 'acolyte', 'husk', 'priest', 'badger', 'fox', 'goblin', 'hexer', 'boar', 'brute', 'fenmaw', 'siege_sun', 'siege_dusk']
 TIPB = dict(boar='head', fenmaw='head', siege_sun='arm', siege_dusk='arm')
 class Bin:
     def __init__(s): s.b = bytearray()
