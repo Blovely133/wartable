@@ -1,7 +1,7 @@
 // Draws the match. Everything that moves goes through a handful of instanced draws so a standalone headset can keep up.
 import { THREE, G, unitMat, propMat, groundMat, waterMat, solidMat, barMat, glowMat, textMat, decalMat, SOFT } from './gfx.js';
 import { K, AIM, HEROES, TEAM_COL, TICK } from './data.js';
-import { O } from './sim.js';
+import { O, SPRING } from './sim.js';
 import { U } from './world.js';
 import { CAST, TALL, HOP } from './field.js';
 import { Bolts } from './bolts.js';
@@ -86,7 +86,7 @@ export class Board extends THREE.Group {
       }
       if (u.dots && rnd() < .25) this.spark(x + rnd(-.5, .5), y + rnd(.4, 2), z + rnd(-.5, .5), 0, .8, 0, .6, .35, [.5, 1.3, .3]); if (u.shield > 0) this.glow(x, y + 1.3, z, 2.3 + Math.sin(this.t * 6) * .08, [.25, .55, .75, .55]); if (u.stun > 0) for (let s = 0; s < 3; s++) this.glow(x + Math.cos(this.t * 5 + s * 2.1) * .7, y + HEIGHT[M] + .35, z + Math.sin(this.t * 5 + s * 2.1) * .7, .38, [1.6, 1.3, .4], 1);
       if (u.id === this.hover || S.player && S.player.order === O.ATTACK && S.player.target === u) this.decal(x, y0, z, r * 1.75, T ? [1, .35, .2, 1] : [.5, 1, .5, 1], 5, 0, .16);
-      if (u.kind === K.FOUNTAIN) continue; const hp = u.hpf, H = u.kind === K.HERO; if (!H && hp > .999 && u.id !== this.hover) continue; const c = u.invuln ? [.35, .35, .42] : u.player ? [.2, .72, .16] : T === 0 ? [.12, .5, .72] : T === 1 ? [.8, .1, .06] : [.7, .42, .06];
+      if (u.kind === K.FOUNTAIN) continue; if (u.bath && u.alive) this.mend(u, x, y0, z, .5, 1.1, .4, dt); const hp = u.hpf, H = u.kind === K.HERO; if (!H && hp > .999 && u.id !== this.hover) continue; const c = u.invuln ? [.35, .35, .42] : u.player ? [.2, .72, .16] : T === 0 ? [.12, .5, .72] : T === 1 ? [.8, .1, .06] : [.7, .42, .06];
       let w = H ? 2.7 : u.kind >= K.RAX ? 4.2 : u.kind >= K.BOSS ? 3.2 : 1.45, hh = H ? .5 : u.kind >= K.BOSS ? .34 : .21; if (this.ground) { const s = Math.min(1.5, Math.max(.22, p.distanceTo(this.eye) / 17)); w *= s; hh *= s; } this.bars.add(x, y + BAR_Y[M], z, w, hp, H ? u.mp / u.maxmp : -1, Math.min(1, u.shield / u.maxhp), H ? u.maxhp / 250 : 1, c[0], c[1], c[2], hh);
     }
     for (const g of this.groups) { g.m.count = g.n; g.m.visible = g.n > 0; if (g.n) for (const [b, k] of [[g.m.instanceMatrix, 16], [g.a, 4], [g.t, 3]]) { b.clearUpdateRanges(); b.addUpdateRange(0, g.n * k); b.needsUpdate = true; } }
@@ -106,13 +106,16 @@ export class Board extends THREE.Group {
         if (u.chan > 0) { this.decal(x, y, z, 2.1, [.5, 1, .95, 1], 4, (this.t * .9) % 1, .08); this.decal(x, y, z, 1.7, [.4, 1, .95, .8], 6, 0, .07); for (let i = 0; i < 2; i++) { const q = this.t * 7 + i * 3.14; this.spark(x + Math.cos(q) * 1.6, y + .1, z + Math.sin(q) * 1.6, 0, 3.6, 0, .9, .34, [.4, 1.3, 1.2]); } }
       }
       if (u.dots && rnd() < .25) this.spark(x + rnd(-.5, .5), y + rnd(.4, 1.6), z + rnd(-.5, .5), 0, .8, 0, .6, .3, [.5, 1.3, .3]); if (u.shield > 0 && !own) this.glow(x, y + tall * .5, z, tall * .72 + Math.sin(this.t * 6) * .08, [.25, .55, .75, .5]); if (u.stun > 0 && !own) for (let s = 0; s < 3; s++) this.glow(x + Math.cos(this.t * 2.6 + s * 2.094) * .6, y + tall + .15, z + Math.sin(this.t * 2.6 + s * 2.094) * .6, .28, [1.5, 1.2, .4, .72], 1); if (u.root > 0) this.decal(x, y, z, r * 1.6, [.3, .95, 1, .9], 6, 0, .08);
-      if (hot) this.decal(x, y, z, r * 1.7 + .1 * Math.sin(this.t * 5), T ? [1, .32, .16, 1] : [.5, 1, .5, 1], 5, 0, .09);
+      if (hot) this.decal(x, y, z, r * 1.7 + .1 * Math.sin(this.t * 5), T ? [1, .32, .16, 1] : [.5, 1, .5, 1], 5, 0, .09); if (u.bath) this.mend(u, x, y, z, own ? 1.1 : .3, own ? 2.4 : .9, .2, dt);
+      if (u.kind === K.FOUNTAIN && d < 42) for (let n = dt * 8; rnd() < n; n--) { const q = rnd(6.283), k = rnd(3.6, SPRING - .2), X = x + Math.cos(q) * k, Z = z + Math.sin(q) * k; if (this.hAt(X, Z) < 2.4) this.spark(X, 2.5, Z, 0, rnd(.35, .8), 0, rnd(1.6, 2.6), .13, T ? [.9, .4, 1.4] : [.35, 1.2, 1]); }
       if (u.kind === K.FOUNTAIN || own || all) continue; const hp = u.hpf; if (!H && hp > .999 && !hot) continue; if (d > (H ? 58 : u.isBuilding ? 60 : 34)) continue; const c = u.invuln ? [.22, .22, .28] : mine ? [.10, .50, .07] : T === 0 ? [.05, .34, .58] : T === 1 ? [.60, .03, .02] : [.50, .27, .03], far = Math.min(3.4, Math.max(.17, d / 13)), w = (H ? 2.5 : u.isBuilding ? 3.4 : u.kind === K.BOSS ? 3 : 1.35) * far, hh = (H ? .42 : u.isBuilding || u.kind === K.BOSS ? .30 : .17) * far, top = y + (u.isBuilding ? Math.min(tall, 3.4 + d * .12) : tall + .16 + .22 * far + (H ? S.lift(u, al) * HOP : 0));
       this.bars.add(x, top, z, w, hp, H ? u.mp / u.maxmp : -1, Math.min(1, u.shield / u.maxhp), H ? u.maxhp / 250 : 1, c[0], c[1], c[2], hh); if (H && d < 40) this.label(V(x, top + hh * .5 + .17 * far, z), `${u.name}  ${u.level}`, .34 * far * U, T === 0 ? [.72, .92, 1] : [1, .62, .5], 1);
     }
     this.shots(S, me, all, al, dt); this.drawMarks(dt); this.drawAim(); this.drawSparks(dt); this.drawText(dt); this.drawRunes(S); this.drawDomes(dt); this.bolts.frame(this.t, true); this.spells.frame(dt, S, true, inside); this.thrown.end();
     this.dec.count = this.dn; this.dec.visible = this.dn > 0; if (this.dn) for (const [b, k] of [[this.dec.instanceMatrix, 16], [this.dA, 4], [this.dC, 4]]) { b.clearUpdateRanges(); b.addUpdateRange(0, this.dn * k); b.needsUpdate = true; } this.fx.flush(); this.bars.flush(); this.glyphs.flush();
   }
+  /** what the water of the fountain does to somebody who needs it: light climbs up round them, from a ring between `from` and `to` paces out */
+  mend(u, x, y, z, from, to, size, dt) { if (u.hpf > .995 && u.mp > u.maxmp * .995) return; for (let n = dt * 26; rnd() < n; n--) { const q = rnd(6.283), k = rnd(from, to); this.spark(x + Math.cos(q) * k, y + rnd(.1, .5), z + Math.sin(q) * k, 0, rnd(1.1, 2), 0, rnd(.9, 1.5), size, u.team ? [1.1, .5, 1.5] : [.45, 1.4, 1.1]); } }
   label(p, s, k, c, al = 1) { let w = 0; for (const q of s) w += this.gw[q.charCodeAt(0) - 32] || .4; let o = -w / 2; for (const q of s) { const i = q.charCodeAt(0) - 32, g = this.gw[i] || .4; o += g / 2; if (i > 0) this.glyphs.add(p.x, p.y, p.z, 0, (i % 16) / 16, (i >> 4) / 6, o, k, c[0], c[1], c[2], al); o += g / 2; } }
   /** a shell of light that swells and fades: screams, slams, wards */
   dome(p, r, life, c, kind = 0, from = .15) { (this.domes ||= []).push({ p: { x: p.x, y: p.y, z: p.z }, r, life, c, kind, t: 0, from }); if (this.domes.length > 8) this.domes.shift(); }

@@ -5,6 +5,7 @@ import { U } from './world.js';
 import { HOP } from './field.js';
 import { HOP_T } from './bolts.js';
 import { AIR } from './abilities.js';
+import { HOME, SPRING } from './sim.js';
 const rnd = (a = 1, b) => b === undefined ? Math.random() * a : a + Math.random() * (b - a), HUE = { 2: [1.6, .6, .2], 4: [.8, .5, 1.6], 5: [1.7, .3, .75], 10: [.4, 1.5, .7] }, ZAP = [.4, .7, 1.4], PALE = [.75, .95, 1.25], DUST = [.33, .30, .27], FIRE = [1.6, .62, .16], SEA = [.4, .95, 1.25], INK = [.45, 1.4, .65], GILT = [1.5, 1.2, .5], WAY = new Float32Array(24);
 // ---------------------------------------------------------------- which sound belongs to what. How loud each one is stands in sfx.js
 /** by hero: what leaves the hand, and what lands. A blade only tells you what it struck */
@@ -22,19 +23,19 @@ const WARN = { pillar: ['ember_shot', 2, 0, .6], burn: ['ember_hit', 2, -4, .8],
 /** what sounds for as long as it goes on: [sound, whose] */
 const LASTS = { beam: ['solar_flare', 8], hearth: ['hearth', 8] };
 export const HEARD = { LETS, LANDS, KIND, CAST, FX, WARN, LASTS };
-/** hook: { moved(fadeFirst), tip(x, y), own(x, y), hueAt(x, y), held() } tells the effects about the hero you are standing in */
+/** hook: { moved(fadeFirst), tip(x, y), own(x, y), hueAt(x, y), held(), blow() } tells the effects about the hero you are standing in */
 export function makeVfx({ board, S, say, buzz, sfx, refuse, hook }) {
-const nameOf = id => { const u = S.sim.heroes.find(h => h.id === id); return u ? u.name : 'A tower'; };
+const FELLER = { [K.TOWER]: 'a tower', [K.CORE]: 'the Heart', [K.FOUNTAIN]: 'the fountain', [K.BOAR]: 'a Thicket Boar', [K.BRUTE]: 'a Mossback', [K.BOSS]: 'Old Fenmaw' }, nameOf = (id, first) => { const u = S.sim.units.find(h => h.id === id), n = u && (u.kind === K.HERO ? u.name : FELLER[u.kind]) || 'creeps'; return first ? n[0].toUpperCase() + n.slice(1) : n; };
 function events(ev) {
   heard(ev); for (const e of ev) switch (e[0]) {
-    case 'hit': { const p = board.at(e[1], e[2], 1.3); if (board.inView(p, 0)) { if (e[6] === K.HERO && e[7] === 7) zap(p, e[4] ? 5 : 3, 5); board.burst(p, e[4] ? 7 : 3, 4, .28, e[4] ? .5 : .3, e[4] ? [1.8, .5, .2] : [1.5, 1.1, .6]); } if (e[5]) buzz('right', .25, 20); break; }
-    case 'shot': if (e[5]) { S.learnt.shot = 1; buzz('right', .6, 40); } break;
+    case 'hit': { const p = board.at(e[1], e[2], 1.3); if (board.inView(p, 0)) { if (e[6] === K.HERO && e[7] === 7) zap(p, e[4] ? 5 : 3, 5); board.burst(p, e[4] ? 7 : 3, 4, .28, e[4] ? .5 : .3, e[4] ? [1.8, .5, .2] : [1.5, 1.1, .6]); } if (e[5]) me.ps ? buzz('right', .25, 20) : buzz(hook.blow(), .9, 70); break; }
+    case 'swing': if (e[5]) { S.learnt.shot = 1; buzz(hook.blow(), .35, 45); } break; case 'shot': if (e[5]) { S.learnt.shot = 1; buzz('right', .6, 40); } break;
     case 'stick': { const p = board.at(e[1], e[2]); p.y = e[3]; if (e[4] === 7) zap(p, 3, 3); board.burst(p, 5, 1.6, .35, .16, [.75, .58, .36], 7, .8); board.fp && board.thrown.stick(HEROES[e[4]].key, p.clone().multiplyScalar(U), e[5], e[7], e[6]); break; }
     case 'clink': { const p = board.at(e[1], e[2]); p.y = e[3]; board.burst(p, 8, 3.4, .3, .18, [1.4, 1.2, .8], 9, .5, 1); if (live) say('Something still protects it', C.dust, 1.2); break; }
     case 'num': if (live && !hook.own(e[1], e[2])) board.text(board.at(e[1], e[2]), e[3], [[1, .9, .7], [.6, .45, 1], [1, .25, .15]][e[4]], e[3] < 150 ? 1 : 1.35); break;
     case 'gold': board.text(board.at(e[1], e[2], .8), '+' + e[3], [1, .75, .2], 1.1); buzz('left', .2, 20); break; case 'heal': board.text(board.at(e[1], e[2]), '+' + e[3], [.3, 1, .5]); break; case 'deny': board.text(board.at(e[1], e[2]), 'Denied', [.7, .6, 1]); break;
     case 'level': { const p = board.at(e[1], e[2]); board.mark(p, 2.6, .8, 4, [1, .85, .35]); board.burst(p, 10, 3, .8, .45, [1.5, 1.2, .4], 1, 1.6); if (e[4] && live) buzz('left', .5, 120); break; }
-    case 'hero_death': { const p = board.at(e[1], e[2], 1.2); board.burst(p, 22, 6, .9, .7, e[5] === 0 ? [1.4, .35, .25] : [.9, .5, 1.5]); board.mark(board.at(e[1], e[2]), 4, .8, 4, [1, .3, .2]); if (!live) break; if (e[3] === me.id) { say('You were slain by ' + nameOf(e[4]), C.red); buzz('right', 1, 350); buzz('left', 1, 350); S.aim = -1; } else if (e[4] === me.id) { say('You defeated ' + nameOf(e[3]), C.green); buzz('right', 1, 200); } else say(`${nameOf(e[4])} defeated ${nameOf(e[3])}`, e[5] === 0 ? C.sun : C.dusk, 2.4); break; }
+    case 'hero_death': { const p = board.at(e[1], e[2], 1.2), by = e[4] < 0 ? e[6] : e[4]; board.burst(p, 22, 6, .9, .7, e[5] === 0 ? [1.4, .35, .25] : [.9, .5, 1.5]); board.mark(board.at(e[1], e[2]), 4, .8, 4, [1, .3, .2]); if (!live) break; if (e[3] === me.id) { say('You were slain by ' + nameOf(by), C.red); buzz('right', 1, 350); buzz('left', 1, 350); S.aim = -1; } else if (e[4] === me.id) { say('You defeated ' + nameOf(e[3]), C.green); buzz('right', 1, 200); } else say(`${nameOf(by, true)} defeated ${nameOf(e[3])}`, e[5] === 0 ? C.sun : C.dusk, 2.4); break; }
     case 'fall': { board.burst(board.at(e[1], e[2], 1.5), 40, 9, 1.3, 1.1, e[4] === 0 ? [1.3, .8, .4] : [.5, 1.2, 1.2]); board.mark(board.at(e[1], e[2]), 7, 1.2, 4, [1, .8, .5]); if (live && e[3] !== K.CORE) say(`${e[4] === 0 ? 'Your' : 'An enemy'} ${e[3] === K.TOWER ? 'tower has' : 'barracks has'} fallen`, e[4] === 0 ? C.red : C.sun, 4); break; }
     case 'wave': if (live && e[1] === 1) say('The battle begins'); break; case 'boss_up': if (live) say('Old Fenmaw stirs in the river', '#c8e86a', 4); break; case 'boss': if (live) say(TEAM_NAME[e[3]] + ' slew Old Fenmaw', '#c8e86a', 4); break; case 'runes': if (live) say('Runes glow in the river', C.aqua); break;
     case 'rune': board.burst(board.at(e[1], e[2], 1), 16, 4, .8, .5, [[.4, .8, 1.6], [1.7, .4, .2], [.4, 1.5, .5]][e[3]], 2); if (e[4]) say(['Haste: run', 'Fury: double damage', 'Renewal: health and mana'][e[3]], C.aqua); break; case 'plan': if (live) say(e[1], C.sun, 4); break;
@@ -115,11 +116,11 @@ function gather(p, first, team, mine) {
   L.gather(p.x, p.y, p.z, first + 1.5, board.fp ? 25 : 12); const a = hook.tip(p.x, p.z) || board.at(p.x, p.z, 2.6); L.call(a.x, a.y, a.z, board.fp ? 34 : 14, first - .1);
 }
 // ---------------------------------------------------------------- what you hear
-let me = null, head = null, live = false, inside = false, lift = 0, sim = null, who = -1, beat = 0, mineT = -9, kills = [], blood = false, danger = 0, quip = 0, empty = 0; const walk = new Float32Array(16);
+let me = null, head = null, live = false, inside = false, lift = 0, sim = null, who = -1, beat = 0, mineT = -9, kills = [], blood = false, danger = 0, quip = 0, empty = 0, soak = false, bathed = 0; const walk = new Float32Array(16);
 const to = (x, y, h = 1) => board.at(x, y, h).applyMatrix4(board.matrixWorld), here = (x, y) => !!me && Math.hypot(me.x - x, me.y - y) < .8, far = (x, y) => Math.hypot(x * U - sfx.ear.x, y * U - sfx.ear.z), close = (x, y, r) => board.fp ? far(x, y) < r : board.inView({ x, z: y }, 0), after = (s, f) => { const m = S.sim; setTimeout(() => S.sim === m && f(), s * 1000); };
 const herald = (line, late) => sfx.say('herald', line, null, { late }), says = (line, o) => sfx.say(HEROES[me.hero].key, line, null, o), nearby = (h, line) => { if (h && h !== me && close(h.x, h.y, 22)) sfx.say(HEROES[h.hero].key, line, to(h.x, h.y, 1.7)); };
-/** what is underfoot: the river bed, the paving of the two bases, or grass and packed earth */
-const ground = (x, y) => board.hAt(x, y) < -.7 ? 'water' : Math.min(Math.hypot(x + 50, y - 50), Math.hypot(x - 50, y + 50)) < 17 ? 'stone' : 'grass';
+/** what is underfoot: the river bed or a fountain, the paving of the two bases, or grass and packed earth */
+const ground = (x, y) => board.hAt(x, y) < -.7 || HOME.some(q => { const d = Math.hypot(x - q.x, y - q.y); return d < SPRING && d > 3.3; }) ? 'water' : Math.min(Math.hypot(x + 50, y - 50), Math.hypot(x - 50, y + 50)) < 17 ? 'stone' : 'grass';
 /** my: yours, so a little louder and never dropped. While you look out of your own eyes, what happens where you stand has no direction. o.wide: heard on the war table even when it is out of sight */
 function put(n, x, y, db = 0, my = false, o) {
   if (!n) return; if (my) { o = { ...o, own: true }; db += 4; if (inside && Math.hypot(me.x - x, me.y - y) < 1.9) { sfx.play(n, db, null, o); return; } } if (!board.fp && !board.inView({ x, z: y }, 1)) { if (!o || !o.wide) return; db -= 8; } sfx.play(n, db + lift, to(x, y), o);
@@ -149,15 +150,17 @@ function heard(ev) {
     case 'wave': if (live && e[1] === 1) { sfx.play('war_horn', -2); after(1.1, () => herald('begin')); } break;
     case 'boss_up': { const b = S.sim.boss; if (b) put('boss_roar', b.x, b.y, 0, false, { own: true, wide: true }); if (live) after(1.4, () => herald('boss', 5)); break; } case 'boss': if (live && e[3] === 0) sfx.play('war_horn', -3); break;
     case 'runes': for (const r of S.sim.runes) put('rune', r.x, r.y, -5, false, { rate: .8, gap: 0 }); break; case 'rune': put('rune', x, y, 0, e[4]); break; case 'respawn': me && e[3] === me.id ? sfx.play('respawn', 3, null, { land: .35 }) : put('respawn', x, y, -5); break;
-    case 'level': if (e[4] && live) sfx.play('level_up'); break; case 'gold': sfx.play('gold', Math.min(5, (e[3] - 50) / 45), null, { rate: e[3] > 150 ? .86 : 1 }); break; case 'ui': sfx.ui({ error: 'denied', level: 'learn' }[e[1]] || e[1]); break;
+    case 'level': if (e[4] && live) sfx.play('level_up'); break; case 'gold': sfx.play('gold', Math.min(5, (e[3] - 80) / 70), null, { rate: e[3] > 240 ? .86 : 1 }); break; case 'ui': sfx.ui({ error: 'denied', level: 'learn' }[e[1]] || e[1]); break;
     // the Heart breaks first, then the music, then the words
     case 'win': { if (S.state === 'menu') break; const w = e[1] === 0; sfx.tune('', 1.5); after(1.8, () => sfx.tune(w ? 'victory' : 'defeat')); after(2.6, () => { herald(w ? 'victory' : 'defeat', 5); if (w) says('win', { must: true, late: 9 }); }); }
   } }
+  // the fountain at home: you feel, hear and read that it heals you, and when it is done
+  if (me && live) { const well = me.hpf > .995; if (!me.alive || !me.bath) soak = false; else if (soak && well) { soak = false; say('Healed', C.green, 1.4); } else if (!soak && me.hpf < .97) { soak = true; S.learnt.bath = 1; if (now > bathed) { bathed = now + 12; sfx.play('mend', -6); say('The fountain heals you', C.aqua, 2); buzz('right', .25, 220); buzz('left', .25, 220); } } }
   // other heroes' feet: a soft step for every stride they really take. Somebody you cannot see gives nothing away
   if (board.fp) S.sim.heroes.forEach((h, i) => { const d = Math.hypot(h.x - h.px, h.y - h.py); if (h === me || !h.alive || h.invis > 0 || d > 1.5 || (walk[i] += d) < 1.35) return; walk[i] = 0; if (far(h.x, h.y) < 9.5) sfx.foot(to(h.x, h.y, .1), ground(h.x, h.y), false); });
 }
 /** a new match: nothing of the old one goes on */
-function fresh() { sim = S.sim; me = sim.player; sfx.hush(); kills = []; blood = false; danger = quip = empty = 0; mineT = -9; walk.fill(0); if (S.state !== 'play') return; sfx.play('war_horn', 0, null, { wait: 1.5 }); after(1.5, () => says('start', { must: true, late: 5 })); }
+function fresh() { sim = S.sim; me = sim.player; sfx.hush(); kills = []; blood = soak = false; danger = quip = empty = bathed = 0; mineT = -9; walk.fill(0); if (S.state !== 'play') return; sfx.play('war_horn', 0, null, { wait: 1.5 }); after(1.5, () => says('start', { must: true, late: 5 })); }
 /** once a frame, paused or not: where your ears are, and everything that lasts longer than a moment. m: the head */
 function hear(m) {
   head = m; sfx.listen(m); if (S.sim !== sim) fresh(); if (empty) { const h = hook.held(); if (empty === 1 && h < .5) empty = 2; else if (empty === 2 && h >= .5) { empty = 0; if (me && me.hero === 5) sfx.play('dagger_draw'); } }          // the next dagger comes to hand

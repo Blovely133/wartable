@@ -63,12 +63,12 @@ vec3 way(float s, out vec3 T){
 void main(){ // iA: where the way begins (or its middle), and leap 0 or round 1. iB: where a leap ends, and how high it goes; or how wide the round is, where it starts, which way, and how far it climbs. iC: where the nose is on that way, how long the whale is, how visible, and a number of its own
   float z = position.z, L = iC.y; vec3 T; way(iC.x, T); way(iC.x - z * L * .6 / max(length(T), .01), T); vec3 c = way(iC.x - z * L / max(length(T), .01), T); T = normalize(T); vec3 S = normalize(cross(vec3(0., 1., 0.), T)), N = cross(T, S), p = position;
   p.y += sin(z * 4.6 - time * 5.2 + iC.w) * z * z * .075; if (aF > .5 && aF < 1.5) p.y += (abs(p.x) - .08) * .55 * sin(time * 2.3 + iC.w); c += (S * p.x + N * p.y) * L; vec4 w = modelMatrix * vec4(c, 1.);
-  vW = w.xyz; vN = mat3(modelMatrix) * (S * normal.x + N * normal.y - T * normal.z); vB = vec4(position, aF); vU = normal.y; vS = iC.z; gl_Position = projectionMatrix * viewMatrix * w; }`, `varying vec3 vN; varying vec3 vW; varying vec4 vB; varying float vU; flat varying float vS;
+  vW = w.xyz; vN = mat3(modelMatrix) * (S * normal.x + N * normal.y - T * normal.z); vB = vec4(position, aF); vU = normal.y; vS = iA.w < .5 ? -iC.z : iC.z; gl_Position = projectionMatrix * viewMatrix * w; }`, `varying vec3 vN; varying vec3 vW; varying vec4 vB; varying float vU; flat varying float vS;
 void main(){
   float nv = dot(normalize(vN), normalize(cameraPosition - vW)); bool fin = vB.w > .5; if (!fin && nv < 0.) discard; nv = abs(nv); float rim = pow(1. - nv, 2.4), belly = fin ? .25 : smoothstep(.15, -.55, vU), z = vB.z; vec3 c = mix(vec3(.045,.19,.33), vec3(.34,.62,.76), belly);
   c *= 1. - .35 * smoothstep(.30, .46, abs(fract(vB.x * 58.) - .5)) * belly * smoothstep(.52, .40, z) * smoothstep(.02, .08, z); c += vec3(.35,.62,.70) * smoothstep(.62, .74, texture2D(map, vB.xz * vec2(2.6, 1.5) + .3).r) * (1. - belly) * .55;
   if (!fin) { float m = abs(vB.y + .004 + z * z * 1.15); c = mix(c, vec3(.02,.09,.17), smoothstep(.0035, .0012, m) * step(z, .165) * .8); float e = length(vec2(z - .178, vB.y + .014)); c = mix(c, vec3(.60,.92,1.), smoothstep(.0125, .0105, e)); c = mix(c, vec3(.01,.04,.09), smoothstep(.0085, .0065, e)); }
-  c += vec3(.26,.66,.86) * rim; gl_FragColor = lit(c, (.62 + .33 * rim) * vS * fair(vW, .45, 1.7), .92);
+  c += vec3(.26,.66,.86) * rim; gl_FragColor = lit(c, (.62 + .33 * rim) * abs(vS) * (vS < 0. ? fair(vW, .8, 3.4) : fair(vW, .45, 1.7)), .92);          // the great one comes down right on you: it thins out in time, or its body and tail would flicker over the ground
 #include <colorspace_fragment>
 }`];
 // ---------------------------------------------------------------- lines of writing wound round somebody

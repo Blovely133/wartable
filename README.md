@@ -4,18 +4,19 @@ A five-a-side hero battle you fight from inside your hero, in a VR headset's bro
 
 **Play it:** open the site in the Quest browser and press **Enter VR**.
 
-Three lanes, two towers each, creeps every 26 seconds, last-hit gold, a shop with 12 items, a river boss, and eleven heroes. Break the enemy Heart to win. The other nine heroes are bots with three skill levels.
+Three lanes, two towers each, creeps every 26 seconds, gold for last hits, a shop with 12 items, a river boss, and eleven heroes. You start in the fountain at home, come back to life in it, and its water heals you. Break the enemy Heart to win. The other nine heroes are bots with three skill levels, the easiest unless you choose otherwise.
 
 ## Controls
 
 | | Headset | Keyboard and mouse | Phone |
 |---|---|---|---|
 | Walk | left stick, or really walk | W A S D | left thumb |
-| Look | your head, right stick turns | mouse | right thumb |
+| Look | your head, right stick turns smoothly | mouse | right thumb |
 | Attack | point with your right hand, hold the trigger | hold left click | hold the big button |
-| Abilities | hold A B X Y to aim, let go to cast | hold Q E R F (or 1 to 4) | hold, drag, let go |
+| Abilities | hold A B X Y to aim, let go to cast; the right squeeze is the third one as well | hold Q E R F (or 1 to 4) | hold, drag, let go |
+| Pick an ability after a level-up | press its button | press its key | tap it |
 | Blink, dash, roll or leap | hold left trigger, let go | hold Space or right click | hold its button |
-| Cancel an aim | either grip | click | |
+| Cancel an aim | left squeeze | right click | |
 | Shop, recall | point at your belt | B, H | top left |
 | War table | click left stick | M or Tab | War table button |
 | See yourself | click right stick | V or mouse wheel | |
@@ -28,7 +29,7 @@ Garrun the Stone Warden, Wrenna the Longshot, Cindra the Ashcaller, Maelis the T
 
 ## Comfort
 
-The view darkens at the edges while you move or something carries you off, turning is in 30 degree steps, nothing shakes a headset's view, and dying or recalling fades through black. A blink closes in colour and opens where the arc landed. Nobody else moves your eyes: your own creeps walk around you, and if an enemy reels you in it is dark until you have arrived.
+Turning is smooth, and as long as you live nothing darkens, tints or narrows what you see. The view goes black for a moment when you die, come back or recall, when you change to the war table or look at yourself from outside, and while an enemy Marina reels you in, because nobody else moves your eyes. Your own creeps walk around you. A blink closes in colour and opens where the arc landed.
 
 Nothing strobes. Lightning brightens the view at most twice a second however many bolts fall, and big spells dim as they fill your view. A test measures every ability of every hero against the web's flashing limit (three a second). That is a measurement and not a medical promise, so take care if flashing light affects you.
 
@@ -43,11 +44,12 @@ js/fps.js reticle.js thrown.js           eyes, hands, where you point, the blink
 js/board.js                              the war table, plus sparks, marks and bars for both views
 js/bolts.js js/spells.js                 lightning, then fire, water and pages: everything Claudia, Marina and Gigi cast
 js/vfx.js hud.js sfx.js main.js          effects, panels, sound, and what ties it together
+js/settings.js                           how the stick turns you and what each button does, kept between visits
 tests/match.mjs                          whole bot matches with no graphics: node tests/match.mjs 20
 tests/throw.mjs tests/zeus.mjs           hand-aimed throws, and Zeus's powers, also with no graphics
 tests/trio.mjs                           the twelve powers of Claudia, Marina and Gigi, also with no graphics
 tests/sound.mjs                          every sound the game asks for is there and has a level
-tests/paint.mjs                          every figure wears the paint that belongs to its shape
+tests/paint.mjs                          every figure wears its own paint and keeps its head far away
 tests/net.mjs                            the game starts although the Wi-Fi drops out for a moment
 tests/headset.mjs tests/flat.mjs         plays through an emulated Quest 3, then mouse, keys and touch
 tests/heroes.mjs tests/light.mjs         every hero through every power, and how much each one flashes
@@ -58,6 +60,6 @@ The browser tests need `playwright-core` and Chrome; the headset one uses `iwer.
 ## Credits
 
 - Base bodies, outfits, hair, motion library, trees and rocks: **Quaternius** (quaternius.com), CC0. Weapons, armour, creatures, buildings, painting and hero designs on top are made for this game.
-- The new bodies of Solenne, Claudia, Marina and Gigi: original designs. The concept pictures and the rough sculpts come from image and 3D generators; the skeletons, cloth, painting and motions are the work of `tools/art`. The other heroes will follow.
+- The new bodies of Solenne, Claudia, Marina, Gigi, Garrun and Zeus: original designs. The concept pictures and the rough sculpts come from image and 3D generators; the skeletons, cloth, painting and motions are the work of `tools/art`. The other heroes will follow.
 - Sounds, music and voices: made with **ElevenLabs** from the descriptions in `tools/sounds/prompts.mjs`. The voices are invented, not copies of real people.
 - three.js (MIT). Fonts: Grenze and Barlow (SIL Open Font License).

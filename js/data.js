@@ -103,6 +103,8 @@ export const ITEMS = [
 export const ITEM_ICON0 = 28, MAX_LEVEL = 15, TICK = .05;
 export const rankCap = (slot, level) => slot === 3 ? (level < 6 ? 0 : level < 10 ? 1 : level < 14 ? 2 : 3) : Math.min(4, (level + 1) >> 1);
 export const xpNeed = level => 150 + 72 * level;
+/** the power that moves each hero: a charge, a roll, a blink or a leap. -1: this one walks */
+export const DASH = [1, 1, 2, -1, 0, 1, -1, 2, 2, -1, 2];
 
 /** Metres in one pace. The rules count in paces, everything you see is in metres */
 export const U = .7;

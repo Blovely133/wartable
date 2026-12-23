@@ -4,12 +4,14 @@ import { W, U, mat, Shadows, texture } from './world.js';
 import { Actors, readActors, CASTS } from './actors.js';
 import { Thrown } from './thrown.js';
 import { K, TICK, HEROES, CAST, TALL, tall } from './data.js';
-import { O } from './sim.js';
+import { O, HOME, SPRING } from './sim.js';
 /** how high the middle of a leap is, in paces */
 export const HOP = 2.2;
 export { CAST, TALL, tall };
 const V3 = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), clamp = (v, a, b) => v < a ? a : v > b ? b : v, lerpA = (a, b, t) => { let d = (b - a) % 6.28319; if (d > Math.PI) d -= 6.28319; if (d < -Math.PI) d += 6.28319; return a + d * t; };
 const BUILD = { 13: 'tower_sun', 14: 'tower_dusk', 15: 'rax_sun', 16: 'rax_dusk', 17: 'core_sun', 18: 'core_dusk', 19: 'fountain_sun', 20: 'fountain_dusk' }, WATER = -.56, HALF = 75;
+/** each side's fountain is a round pool, as wide as it heals. How high its water stands and how high its floor lies, in paces */
+const POOL = 2.45, FLOOR = 2.29, smooth = (v, a, b) => { const t = clamp((v - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
 
 /** heroes nobody has modelled yet: they borrow Maelis's body, and he needs room to draw them too */
 const bare = chars => HEROES.map(h => h.key).filter(k => !chars[k]);
@@ -21,11 +23,14 @@ export async function loadField(renderer, get) {
 }
 // ---------------------------------------------------------------- shaders
 const TERRAIN = [`attribute vec3 nrm; varying vec3 vW; varying vec3 vN; void main(){ vW = position; vN = nrm; gl_Position = projectionMatrix * viewMatrix * vec4(position, 1.); }`, `
-uniform sampler2DArray tiles; uniform sampler2D macro, splat; varying vec3 vW; varying vec3 vN; vec2 gx, gy; vec4 T(float l, float k){ return textureGrad(tiles, vec3(vW.xz * k, l), gx * k, gy * k); }
+uniform sampler2DArray tiles; uniform sampler2D macro, splat; uniform float calm; float lum(vec3 c){ return dot(c, vec3(.2126,.7152,.0722)); } varying vec3 vW; varying vec3 vN; vec2 gx, gy; vec4 T(float l, float k){ return textureGrad(tiles, vec3(vW.xz * k, l), gx * k, gy * k); }
 void main(){
   vec2 m = mapUv(vW); vec4 w = texture2D(splat, m); vec3 li = texture2D(lightMap, m).rgb, mc = texture2D(macro, m).rgb, N = normalize(vN); float sd = (vW.x - vW.z) * .7071; gx = dFdx(vW.xz); gy = dFdy(vW.xz); bool dusk = sd > 0.;
   vec4 a = vec4(.2,.2,.2,.3), b = a, c = a, d = a; if (w.r > .03) a = T(dusk ? 5. : 0., .44); if (w.g > .03) b = T(1., .36); if (w.b > .03) c = T(dusk ? 3. : 2., .40); if (w.a > .03) d = T(4., .42);
-  vec4 h = vec4(a.a, b.a, c.a, d.a), k = w * (h * .85 + .12); float mx = max(max(k.x, k.y), max(k.z, k.w)); k = max(k - mx * .55, 0.); k /= dot(k, vec4(1.)) + 1e-4; vec3 tl = a.rgb * k.x + b.rgb * k.y + c.rgb * k.z + d.rgb * k.w; float ht = dot(h, k); vec3 col = mc * mix(vec3(1.), tl * 4.67, .86);
+  vec4 h = vec4(a.a, b.a, c.a, d.a), k = w * (h * .85 + .12); float mx = max(max(k.x, k.y), max(k.z, k.w)); k = max(k - mx * .55, 0.); k /= dot(k, vec4(1.)) + 1e-4; vec3 tl = a.rgb * k.x + b.rgb * k.y + c.rgb * k.z + d.rgb * k.w; float ht = dot(h, k); 
+  // Bright and dark stones that pass under you one after the other are a flicker to the eye. While you move, neighbours become equally bright, about as bright as the ground around them was (so nothing gets darker). Every crack and pebble stays as sharp as it is
+  float ev = calm * smoothstep(18., 7., distance(vW, eye)); if (ev > .01) { vec3 lo = vec3(0.); vec2 p = vW.xz; if (w.r > .03) lo += textureLod(tiles, vec3(p * .44, dusk ? 5. : 0.), 5.).rgb * k.x; if (w.g > .03) lo += textureLod(tiles, vec3(p * .36, 1.), 5.).rgb * k.y; if (w.b > .03) lo += textureLod(tiles, vec3(p * .40, dusk ? 3. : 2.), 4.).rgb * k.z; if (w.a > .03) lo += textureLod(tiles, vec3(p * .42, 4.), 5.).rgb * k.w; tl *= mix(1., clamp(.236 / max(lum(lo), .02), .4, 2.5), ev); mc *= mix(1., clamp(lum(textureLod(macro, m, 5.).rgb) / max(lum(textureLod(macro, m, 2.).rgb), .01), .5, 2.), ev); li.r = mix(li.r, textureLod(lightMap, m, 5.).r, ev * .5); }
+  vec3 col = mc * mix(vec3(1.), tl * 4.67, .86);
   float cl = smoothstep(.84, .66, N.y); if (cl > .01) { vec2 q = abs(N.x) > abs(N.z) ? vW.zy : vW.xy; vec4 r = textureGrad(tiles, vec3(q * .30, 6.), dFdx(q) * .30, dFdy(q) * .30); col = mix(col, (dusk ? vec3(.105,.095,.15) : vec3(.20,.17,.115)) * r.rgb * 4.6, cl); ht = mix(ht, r.a, cl); }
   vec3 px = dFdx(vW), py = dFdy(vW), r1 = cross(py, N), r2 = cross(N, px); float det = dot(px, r1), nearK = smoothstep(26., 5., distance(vW, eye)); vec3 gr = sign(det) * (dFdx(ht) * r1 + dFdy(ht) * r2); vec3 B = normalize(abs(det) * N - gr * .016 * nearK);
   float wet = smoothstep(${(WATER + .22).toFixed(2)}, ${(WATER + .02).toFixed(2)}, vW.y); col *= 1. - .38 * wet; float nl = max(dot(B, keyDir), 0.), sh = li.r * dyn(vW, .0007); vec3 amb = mix(gndCol, skyCol, B.y * .5 + .5) * li.g * (.72 + .45 * ht);
@@ -37,6 +42,22 @@ uniform sampler2D heights, detail; varying vec3 vW; void main(){
   vec3 N = normalize(vec3((a - .5) * .34 + (c - .5) * .22, 1., (b - .5) * .34 + (c - .5) * .2)), V = normalize(eye - vW), R = reflect(-V, N); R.y = abs(R.y); float fr = .04 + .96 * pow(1. - max(dot(N, V), 0.), 5.), sd = sideOf(vW + R * 14.), sh = texture2D(lightMap, mapUv(vW)).r * dyn(vW, .001); vec3 sk = mix(mix(vec3(.66,.44,.28), vec3(.20,.34,.46), smoothstep(0., .5, R.y)), mix(vec3(.30,.15,.32), vec3(.07,.07,.20), smoothstep(0., .5, R.y)), sd);
   vec3 bt = mix(vec3(.10,.24,.22), vec3(.018,.075,.092), smoothstep(.02, .55, dep)) * mix(vec3(1.), vec3(.72,.70,1.2), sideOf(vW)) * (.55 + .75 * sh); vec3 o = mix(bt, sk, fr); o += keyCol * pow(max(dot(N, normalize(keyDir + V)), 0.), 210.) * 2.6 * sh; float e = dep + (a + b - 1.) * .16, foam = smoothstep(.10, .015, e) * smoothstep(.35, .62, c) + smoothstep(.69, .80, a * .5 + b * .3 + c * .3) * .35; o = mix(o, vec3(.72,.82,.80) * (.45 + .65 * sh), clamp(foam, 0., 1.) * .75);
   gl_FragColor = vec4(finish(air(o, vW)), clamp(smoothstep(-.03, .14, dep) * (.62 + .3 * smoothstep(0., .5, dep)) + fr * .4 + foam * .5, 0., .97));
+}`];
+/** the water that heals: clear and shallow over the paving, lit from within, rings running out from the altar */
+const SPRINGS = [WATERS[0], `
+uniform sampler2D heights, detail; varying vec3 vW; void main(){
+  float du = step(0., vW.x), dep = vW.y - texture2D(heights, (vW.xz / ${U} + ${HALF}. + .5) / 151.).r; if (dep < -.02) discard; vec2 q = vW.xz - vec2(-1., 1.) * (1. - 2. * du) * ${(55 * U).toFixed(2)}; float r = length(q) + .001, a = texture2D(detail, q * .17 + time * vec2(.017, -.013)).r, b = texture2D(detail, q * .21 - time * vec2(.015, .019)).r, c = texture2D(detail, q * .52 + time * vec2(-.030, .024)).r, w = sin(r * 6. - time * 1.5) * exp(-r * .38);
+  vec3 N = normalize(vec3((a - .5) * .26 + (c - .5) * .16 + q.x / r * w * .08, 1., (b - .5) * .26 + (c - .5) * .16 + q.y / r * w * .08)), V = normalize(eye - vW), R = reflect(-V, N); R.y = abs(R.y); float fr = .03 + .9 * pow(1. - max(dot(N, V), 0.), 5.), sh = texture2D(lightMap, mapUv(vW)).r * dyn(vW, .001), vein = pow(clamp(1. - abs(a - b) * 4.5, 0., 1.), 4.), near = exp(-r * .30);
+  vec3 sk = mix(mix(vec3(.66,.44,.28), vec3(.20,.34,.46), smoothstep(0., .5, R.y)), mix(vec3(.30,.15,.32), vec3(.07,.07,.20), smoothstep(0., .5, R.y)), du), lit = mix(vec3(.16,.95,.80), vec3(.66,.24,1.05), du), o = mix(vec3(.045,.30,.31), vec3(.10,.04,.20), du) * (.55 + .75 * sh) + lit * (.07 + .28 * vein + .38 * near) * (.92 + .08 * sin(time * .8 - r));
+  o = mix(o, sk, fr) + keyCol * pow(max(dot(N, normalize(keyDir + V)), 0.), 210.) * 2. * sh; float foam = smoothstep(.06, .012, dep + (a + b - 1.) * .08) * smoothstep(.35, .62, c); o = mix(o, vec3(.80,.92,.90) * (.45 + .65 * sh), foam * .7);
+  gl_FragColor = vec4(finish(air(o, vW)), clamp(smoothstep(-.02, .06, dep) * (.42 + .30 * vein + .24 * near) + fr * .45 + foam * .4, 0., .95));
+}`];
+/** the stones round the pool: pale on the sunny side, violet on the other, wet up to the water line and lit by it from within */
+const KERB = [`attribute vec3 nrm; varying vec3 vW; varying vec3 vN; void main(){ vW = position; vN = nrm; gl_Position = projectionMatrix * viewMatrix * vec4(position, 1.); }`, `
+uniform sampler2DArray tiles; varying vec3 vW; varying vec3 vN; void main(){
+  vec3 N = normalize(vN), A = abs(N); float du = step(0., vW.x); vec2 q = A.y > .55 ? vW.xz : A.x > A.z ? vW.zy : vW.xy; vec4 t = texture(tiles, vec3(q * .62, 6.)); vec3 c = mix(vec3(.72,.64,.50), vec3(.19,.16,.27), du) * mix(vec3(1.), t.rgb * 4.2, .35); c *= 1. - .35 * smoothstep(${(2.45 * .7 + .035).toFixed(3)}, ${(2.45 * .7 - .01).toFixed(3)}, vW.y);
+  float li = texture2D(lightMap, mapUv(vW)).r, sh = dyn(vW + N * .03, .002) * (.35 + .65 * li), nl = max(dot(N, keyDir), 0.); vec2 m = normalize(vec2(-1., 1.) * (1. - 2. * du) * ${(55 * U).toFixed(2)} - vW.xz);
+  vec3 o = c * (mix(gndCol, skyCol, N.y * .5 + .5) * (.65 + .6 * t.a) + keyCol * nl * sh + mix(vec3(.16,.95,.80), vec3(.66,.24,1.05), du) * (.15 + .6 * max(dot(N.xz, m), 0.))); gl_FragColor = vec4(finish(air(o, vW)), 1.);
 }`];
 const PROPV = `attribute vec4 aX, iA, iB; attribute vec3 nrm; uniform float uS, uT; uniform vec3 uC; varying vec3 vW; varying vec3 vN; varying vec2 vU; flat varying float vL; varying float vAo; flat varying vec4 vI; vec3 turn(vec3 p, float a){ float s = sin(a), c = cos(a); return vec3(c * p.x + s * p.z, p.y, -s * p.x + c * p.z); }\n`;
 const NATURE = [PROPV + `uniform float flatOut; void main(){ vec3 p = position * uS + uC, o = iA.xyz; p = turn(p, iA.w) * iB.x; vN = turn(nrm, iA.w); float w = aX.z / 255.; if (flatOut < .5) { float g = sin(time * .9 + o.x * .21 + o.z * .17) * .5 + sin(time * 2.3 + o.x + p.y * 1.7) * .22; p.xz += wind.xz * g * w * w * .16; p += vec3(sin(time * 3.1 + p.x * 5. + o.x), cos(time * 2.7 + p.z * 5.), sin(time * 2.9 + p.y * 6.)) * w * .018 * step(2.5, aX.x) * step(aX.x, 6.5); } vW = o + p; vU = uv * uT; vL = aX.x; vAo = aX.y / 255.; vI = vec4(iB.yzw, texture2D(lightMap, mapUv(o)).r); gl_Position = projectionMatrix * viewMatrix * vec4(vW, 1.); }`, `
@@ -63,13 +84,30 @@ class Pool {
 }
 export class Field {
   constructor(D, renderer, detail) {
-    this.D = D; this.root = new THREE.Group(); this.root.matrixAutoUpdate = false; this.quality = 1; this.close = []; this.fineD = 99; const { json: J, bin } = D, R = this.root; W.lightMap.value = D.light; this.H = Float32Array.from(new Int16Array(bin, J.height[0], 151 * 151), v => v / 1500);
+    this.D = D; this.root = new THREE.Group(); this.root.matrixAutoUpdate = false; this.quality = 1; this.close = []; this.fineD = 99; const { json: J, bin } = D, R = this.root; W.lightMap.value = D.light; this.H = Float32Array.from(new Int16Array(bin, J.height[0], 151 * 151), v => v / 1500); this.dig();
     const hd = new Uint16Array(151 * 151); for (let i = 0; i < hd.length; i++) hd[i] = THREE.DataUtils.toHalfFloat(this.H[i] * U); const ht = new THREE.DataTexture(hd, 151, 151, THREE.RedFormat, THREE.HalfFloatType); ht.minFilter = ht.magFilter = THREE.LinearFilter; ht.needsUpdate = true; this.heights = ht;
-    this.terrain(); const wg = new THREE.PlaneGeometry(14 * U, 212 * U, 1, 1); wg.rotateX(-Math.PI / 2); wg.rotateY(Math.PI / 4); const wp = wg.attributes.position; for (let i = 0; i < wp.count; i++) wp.setY(i, WATER); const wm = new THREE.Mesh(wg, mat('river', ...WATERS, { heights: { value: ht }, detail: { value: detail } }, { transparent: true, depthWrite: false })); wm.renderOrder = 1; wm.frustumCulled = false; R.add(wm);
+    this.terrain(); const wg = new THREE.PlaneGeometry(14 * U, 212 * U, 1, 1); wg.rotateX(-Math.PI / 2); wg.rotateY(Math.PI / 4); const wp = wg.attributes.position; for (let i = 0; i < wp.count; i++) wp.setY(i, WATER); const wm = new THREE.Mesh(wg, mat('river', ...WATERS, { heights: { value: ht }, detail: { value: detail } }, { transparent: true, depthWrite: false })); wm.renderOrder = 1; wm.frustumCulled = false; R.add(wm); this.springs(detail);
     const sg = new THREE.SphereGeometry(1, 32, 24); const sk = new THREE.Mesh(sg, mat('sky', ...SKY, { map: { value: D.sky } }, { side: THREE.BackSide, depthWrite: false, depthTest: false })); sk.renderOrder = -10; sk.frustumCulled = false; R.add(sk); D.sky.wrapS = THREE.RepeatWrapping;
     this.shadows = new Shadows(1024, 12); this.actors = new Actors(D, R, this.shadows); this.thrown = new Thrown(D.chars, R); for (const k of bare(D.chars)) { D.chars[k] = { ...D.chars.maelis, name: k }; console.warn(`${k} has no packed model yet and borrows Maelis's`); } renderer.setRenderTarget(this.shadows.rt); renderer.clear(); renderer.setRenderTarget(null); this.nature(renderer); this.buildings(); this.grass(); this.live = new Map(); this.ghosts = []; this.me = null; this.extra = []; this.eye = V3(); this.fwd = V3(0, 0, -1); this.tmp = V3(); this.hot = -1;
   }
   hAt(X, Z) { const x = clamp(X + HALF, 0, 149.99), z = clamp(Z + HALF, 0, 149.99), i = x | 0, j = z | 0, fx = x - i, fz = z - j, k = j * 151 + i, h = this.H; return (h[k] * (1 - fx) + h[k + 1] * fx) * (1 - fz) + (h[k + 151] * (1 - fx) + h[k + 152] * fx) * fz; }
+  /** levels the floor of both fountains. The rock behind them stays, only right behind the altar it steps back */
+  dig() { const H = this.H; for (const h of HOME) for (let z = -10; z <= 10; z++) for (let x = -10; x <= 10; x++) { const i = (z + h.y + HALF) * 151 + x + h.x + HALF, r = Math.hypot(x, z), k = Math.max((1 - smooth(r, SPRING + .2, SPRING + 1.5)) * (1 - smooth(H[i], POOL + .3, POOL + 1.1)), 1 - smooth(r, 3.4, 4.6)); H[i] += (FLOOR - H[i]) * k; } }
+  /** how deep the water stands here, in paces: river or fountain. 0: dry */
+  wet(X, Z) { const h = this.hAt(X, Z); return Math.max(0, WATER / U - h, HOME.some(q => Math.hypot(X - q.x, Z - q.y) < SPRING) ? POOL - h : 0); }
+  /** both pools, and a kerb of stones wherever neither rock nor the steps of the Heart hold the water */
+  springs(detail) {
+    const wet = mat('spring', ...SPRINGS, { heights: { value: this.heights }, detail: { value: detail } }, { transparent: true, depthWrite: false }), dry = mat('kerb', ...KERB, { tiles: { value: this.D.tiles } }, { side: THREE.DoubleSide }), R = SPRING * U, n = 50, cut = [[-.17, -.45], [-.17, .035], [-.12, .085], [.12, .095], [.18, .04], [.18, -.45]]; let seed = 5; const q = () => (seed = seed * 16807 % 2147483647) / 2147483647, put = (g, m, o) => { const w = new THREE.Mesh(g, m); w.renderOrder = o; w.matrixAutoUpdate = false; this.root.add(w); };
+    for (const h of HOME) {
+      const cx = h.x * U, cz = h.y * U, y = POOL * U, g = new THREE.CircleGeometry(R, 56); g.rotateX(-Math.PI / 2); g.translate(cx, y, cz); put(g, wet, 1); const P = [], N = [], s = Math.sign(h.x);
+      for (let i = 0; i < n; i++) {
+        const a = i / n * 6.28319, up = (q() - .5) * .03, out = (q() - .5) * .05, half = Math.PI / n - .0012 - q() * .0014, X = h.x + Math.cos(a) * SPRING, Z = h.y + Math.sin(a) * SPRING; if (this.hAt(X, Z) > POOL + .35 || Math.hypot(X - 47.5 * s, Z + 47.5 * s) < 4.9) continue;
+        const at = (e, [r, v]) => V3(cx + Math.cos(a + e * half) * (R + r + out), y + v + up, cz + Math.sin(a + e * half) * (R + r + out)), mid = at(0, [0, -.2]), face = p => { const m = p[1].clone().sub(p[0]).cross(p[2].clone().sub(p[0])).normalize(); if (m.dot(p[0].clone().sub(mid)) < 0) m.negate(); for (let k = 2; k < p.length; k++) for (const v of [p[0], p[k - 1], p[k]]) { P.push(v.x, v.y, v.z); N.push(m.x, m.y, m.z); } };
+        for (let k = 1; k < cut.length; k++) face([at(-1, cut[k - 1]), at(1, cut[k - 1]), at(1, cut[k]), at(-1, cut[k])]); for (const e of [-1, 1]) face(cut.map(c => at(e, c)));
+      }
+      const k = new THREE.BufferGeometry(); k.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); k.setAttribute('nrm', new THREE.Float32BufferAttribute(N, 3)); put(k, dry, 0);
+    }
+  }
   /** the part of the height map the simulation knows about */
   simHeights() { const o = new Float32Array(14641); for (let z = 0; z < 121; z++) for (let x = 0; x < 121; x++) o[z * 121 + x] = this.H[(z + 15) * 151 + x + 15]; return o; }
   terrain() {
@@ -80,6 +118,11 @@ export class Field {
   nature(renderer) {
     const { json: J, bin, nature } = this.D, P = new Float32Array(bin, J.place[0], J.place[1] * 6), un = d => ({ uS: { value: d.s }, uC: { value: V3(...d.c) }, uT: { value: d.us }, nature: { value: nature }, flatOut: { value: 0 } }), cap = new Array(J.kinds.length).fill(0); this.trees = [];
     for (let i = 0; i < J.place[1]; i++) { const o = i * 6, k = P[o + 4]; cap[k]++; const nm = J.kinds[k].name, tree = k < 12, rock = nm.startsWith('rock'); const hc = this.hAt(P[o], P[o + 1]) * U; let y = hc - .06; if (rock) { const d = J.kinds[k], R = d.s * .78 * P[o + 3] / U, top = (d.c[1] + d.s * .6) * P[o + 3]; let lo = hc; for (let a = 0; a < 12; a++) lo = Math.min(lo, this.hAt(P[o] + Math.cos(a * .5236) * R, P[o + 1] + Math.sin(a * .5236) * R) * U); y = hc - Math.min(hc - lo, top * .72) - .14 * P[o + 3]; } this.trees.push({ x: P[o] * U, z: P[o + 1] * U, y, r: P[o + 2], s: P[o + 3] * (nm === 'fern' ? 1 : 1), k, t: P[o + 5], side: rock ? P[o + 5] : +(P[o] > P[o + 1]), tree, rock }); }
+    // a rock on a slope hangs over its lower side. It sinks until it stands all round; where that would swallow it, another one below holds it up, turned so that it stays within the outline of the first.
+    // rims: sixteen points all round each kind, the lowest near its edge
+    const rims = J.kinds.map(d => { if (!d.name.startsWith('rock')) return null; const A = new Int16Array(bin, d.p, d.n * 4), S = Array.from({ length: 16 }, () => []), q = (i, a) => A[i * 4 + a] / 32767 * d.s + d.c[a]; for (let i = 0; i < d.n; i++) { const x = q(i, 0), z = q(i, 2); S[(Math.atan2(z, x) / 6.28319 * 16 + 16) % 16 | 0].push([x, q(i, 1), z, Math.hypot(x, z)]); } const R = S.map(s => Math.max(0, ...s.map(v => v[3]))), out = j => Math.max(...R.map((r, i) => R[(i + j) % 16] - r)); return { low: S.flatMap((s, i) => s.filter(v => v[3] > R[i] * .6).sort((a, b) => a[1] - b[1]).slice(0, 1)), turn: [4, 5, 6, 7, 8, 9, 10, 11, 12].sort((a, b) => out(a) - out(b))[0] * .3927 }; });
+    const hang = t => { const c = Math.cos(t.r), s = Math.sin(t.r); return Math.max(...rims[t.k].low.map(([x, y, z]) => t.y + y * t.s - this.hAt((t.x + (c * x + s * z) * t.s) / U, (t.z + (c * z - s * x) * t.s) / U) * U)); };
+    for (const t of this.trees.filter(t => t.rock)) { const g = hang(t); if (g > .35) { const f = { ...t, r: t.r + rims[t.k].turn }; f.y -= hang(f) + .06; this.trees.push(f); cap[t.k]++; } else if (g > .02) t.y -= g + .04; }
     this.kinds = J.kinds.map((d, i) => { const m = [mat('plant', ...NATURE, un(d), { side: THREE.DoubleSide, alphaToCoverage: true })]; return [0, 1].map(l => new Pool(this.geo(d, l), m[0], Math.min(cap[i], l || i >= 15 ? cap[i] : 60), this.root)); });
     // far trees are pictures of the near ones, taken once at start-up under the same light
     const cw = 160, ch = 240, rt = new THREE.WebGLRenderTarget(cw * 8, ch * 6, { generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter, magFilter: THREE.LinearFilter, samples: 4 }), sc = new THREE.Scene(), cam = new THREE.OrthographicCamera(-1, 1, 1, 0, .1, 60), cells = [], cc = new THREE.Color(); renderer.getClearColor(cc); const ca = renderer.getClearAlpha(); renderer.setClearColor(0, 0); renderer.setRenderTarget(rt); renderer.clear(); const keep = renderer.autoClear; renderer.autoClear = false;

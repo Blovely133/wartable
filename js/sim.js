@@ -3,7 +3,8 @@ import { K, HEROES, ITEMS, MAX_LEVEL, TICK as DT, rankCap, xpNeed, TEAM_NAME, U,
 import * as Ab from './abilities.js';
 import * as Bots from './bots.js';
 export const O = { IDLE: 0, MOVE: 1, ATTACK: 2, AMOVE: 3, CAST: 4, CHANNEL: 5 };
-export const HOME = [{ x: -54, y: 54 }, { x: 54, y: -54 }];
+/** each side's fountain, and how far its water reaches. Everybody starts in it, comes back in it, and heals as long as they stand in it */
+export const HOME = [{ x: -55, y: 55 }, { x: 55, y: -55 }], SPRING = 7.3;
 const CELL = 4, GN = 30, FN = 64, PI = Math.PI;
 export const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
 export const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
@@ -25,13 +26,14 @@ export class Unit {
       alive: true, goldB: 0, xpB: 0, lane: -1, prog: 0, tier: 0, invuln: false, order: 0, ox: 0, oy: 0, target: null, cslot: -1, cx: 0, cy: 0, ct: null, path: null, pathI: 0, repath: 0, think: 0, cd: 0, wind: -1, act: -1, actLen: .6, castt: -1, phase: 0, pphase: 0, amp: 0, flash: 0,
       stun: 0, root: 0, slowT: 0, slowP: 0, shield: 0, shieldT: 0, invis: 0, invisBonus: 0, nextBonus: 0, hasteT: 0, haste: 0, asT: 0, asB: 0, rageT: 0, regenT: 0, blessT: 0, dashT: 0, dvx: 0, dvy: 0, dashHit: null, dashDmg: 0, dashStun: 0, dashFx: 'slamhit', leap: null, beam: null, fate: null, graceT: 0, graceV: 0, echo: null, side: 0, life: 0, leapAt: -9, knockT: 0, dots: null, fever: 0, feverT: 0,
       hx: 0, hy: 0, camp: -1, lastHurt: -99, lastHurtHero: -99, lastAttacker: null, deadT: 0, hero: -1, player: false, level: 1, xp: 0, points: 1, gold: 0, worth: 0, kills: 0, deaths: 0, assists: 0, cs: 0, streak: 0, respawn: 0, aspd: 0, ls: 0, crit: 0, spell: 0, cdr: 0, chan: 0,
-      bot: false, blane: 1, retreat: false, bthink: 0, an: 0, cn: 0, cs2: 0, sn: 0, gvx: 0, gvy: 0, fp: false, fpT: null, fpAt: -9, fpP: null, fpO: null, fpW: .32, free: false });
+      bot: false, blane: 1, retreat: false, bthink: 0, an: 0, cn: 0, cs2: 0, sn: 0, gvx: 0, gvy: 0, fp: false, fpT: null, fpAt: -9, fpP: null, fpO: null, fpW: .32, fpR: 1, free: false, bath: false });
     this.ranks = [0, 0, 0, 0]; this.cds = [0, 0, 0, 0]; this.items = []; this.next = []; this.hurtBy = new Map();
   }
   get isBuilding() { return this.kind >= K.TOWER; }
   get isCreep() { return this.kind >= K.MELEE && this.kind <= K.SIEGE && !this.echo; }
   get hpf() { return this.hp / this.maxhp; }
-  attackTime() { return this.bat / (1 + this.aspd + (this.asT > 0 ? this.asB : 0) + (this.fever ? this.fever * Ab.val(this, 2) : 0)); }
+  /** seconds from one attack to the next. A person who aims by hand gets a fifth off: the trigger should answer */
+  attackTime() { return (this.fp ? .8 : 1) * this.bat / (1 + this.aspd + (this.asT > 0 ? this.asB : 0) + (this.fever ? this.fever * Ab.val(this, 2) : 0)); }
   speed() { let s = this.ms; if (this.slowT > 0) s *= 1 - this.slowP; if (this.hasteT > 0) s *= 1 + this.haste; if (this.fever) s *= 1 + this.fever * Ab.val(this, 2, 'v2'); return s; }
   canAct() { return this.alive && this.stun <= 0 && this.dashT <= 0 && this.knockT <= 0; }
 }
@@ -90,12 +92,13 @@ export class Sim {
   lift(u, a = 1) { const k = (this.time - DT * (1 - a) - u.leapAt) / Ab.AIR; return k > 0 && k < 1 && this.winner < 0 ? 4 * k * (1 - k) : 0; }
   /** heroes 0 to 6 are models 0 to 6. Creeps, buildings and beasts own 7 to 23, so hero 7 is model 24 */
   hero(h, team, i) { const p = this.spawnPos(team, i), u = this.make(K.HERO, team, p.x, p.y); u.hero = h; u.slot = i; u.model = h < 7 ? h : h + 17; u.radius = .8; u.vision = 15; u.name = HEROES[h].name; this.recalc(u); u.hp = u.maxhp; u.mp = u.maxmp; this.heroes.push(u); return u; }
-  spawnPos(team, i) { const a = (team === 0 ? -PI / 4 : PI * .75) + [1.13, -1.13, .62, -.62, 0][i]; return { x: HOME[team].x + Math.cos(a) * 5, y: HOME[team].y + Math.sin(a) * 5 }; }
+  /** in the water, spread round the altar on the two sides that lead out. on: towards the Heart, side: along the shore */
+  spawnPos(team, i) { const s = team === 0 ? 1 : -1, [side, on] = [[2.3, 3.3], [-2.9, 4], [4.9, 3.6], [-4.9, 3.6], [0, 4.4]][i], q = Math.SQRT1_2 * s; return { x: HOME[team].x + (on + side) * q, y: HOME[team].y + (side - on) * q }; }
   creep(kind, team, lane, dx, dy) {
     const L = this.laneLen[lane].at(-1), start = 9, p = this.laneAt(lane, team === 0 ? start : L - start - 4), u = this.make(kind, team, p.x + dx, p.y + dy), m = this.time / 60; u.lane = lane; u.prog = start;
-    if (kind === K.MELEE) Object.assign(u, { maxhp: 450 + 14 * m, dmg: 20 + 1.1 * m, rng: 2.1, bat: 1, armor: 2, goldB: 38 + m, xpB: 52, model: 7 + team * 2, name: team ? 'Husk' : 'Footman' });
-    else if (kind === K.RANGED) Object.assign(u, { maxhp: 290 + 11 * m, dmg: 24 + 1.4 * m, rng: 7.8, bat: 1.05, ps: 16, goldB: 46 + m, xpB: 64, model: 8 + team * 2, name: team ? 'Wisp Priest' : 'Acolyte' });
-    else Object.assign(u, { maxhp: 780 + 12 * m, dmg: 42 + 1.5 * m, rng: 10.8, bat: 2.4, ps: 15, armor: 4, mres: .5, goldB: 72, xpB: 88, model: 11 + team, name: 'Catapult' });
+    if (kind === K.MELEE) Object.assign(u, { maxhp: 450 + 14 * m, dmg: 20 + 1.1 * m, rng: 2.1, bat: 1, armor: 2, goldB: 60 + 1.5 * m, xpB: 52, model: 7 + team * 2, name: team ? 'Husk' : 'Footman' });
+    else if (kind === K.RANGED) Object.assign(u, { maxhp: 290 + 11 * m, dmg: 24 + 1.4 * m, rng: 7.8, bat: 1.05, ps: 16, goldB: 74 + 1.5 * m, xpB: 64, model: 8 + team * 2, name: team ? 'Wisp Priest' : 'Acolyte' });
+    else Object.assign(u, { maxhp: 780 + 12 * m, dmg: 42 + 1.5 * m, rng: 10.8, bat: 2.4, ps: 15, armor: 4, mres: .5, goldB: 115, xpB: 88, model: 11 + team, name: 'Catapult' });
     if (this.raxDown[1 - team][lane]) { u.maxhp *= 1.6; u.dmg *= 1.7; u.armor += 3; u.goldB *= .6; u.tier = 1; }
     u.hp = u.maxhp; u.ms = 4.7; u.radius = kind === K.SIEGE ? 1 : .62; u.vision = 11;
   }
@@ -106,9 +109,9 @@ export class Sim {
   }
   neutral(kind, x, y, camp) {
     const u = this.make(kind, 2, x, y), m = this.time / 60; u.camp = camp; u.vision = 0; u.ms = 5.2; u.face = u.pface = this.rnd() * 6.283;
-    if (kind === K.BOAR) Object.assign(u, { maxhp: 330 + 12 * m, dmg: 18 + m, rng: 2, bat: 1.2, goldB: 30 + m, xpB: 42, model: 21, radius: .75, name: 'Thicket Boar' });
-    else if (kind === K.BRUTE) Object.assign(u, { maxhp: 920 + 30 * m, dmg: 42 + 1.6 * m, rng: 2.6, bat: 1.6, armor: 4, goldB: 82 + m * 2, xpB: 105, model: 22, radius: 1, name: 'Mossback' });
-    else Object.assign(u, { maxhp: 3600 + 160 * m, dmg: 105 + 4 * m, rng: 4.2, bat: 1.7, armor: 8, mres: .35, goldB: 200, xpB: 500, model: 23, radius: 2, hpr: 12, name: 'Old Fenmaw', face: .6, pface: .6 });
+    if (kind === K.BOAR) Object.assign(u, { maxhp: 330 + 12 * m, dmg: 18 + m, rng: 2, bat: 1.2, goldB: 48 + 1.5 * m, xpB: 42, model: 21, radius: .75, name: 'Thicket Boar' });
+    else if (kind === K.BRUTE) Object.assign(u, { maxhp: 920 + 30 * m, dmg: 42 + 1.6 * m, rng: 2.6, bat: 1.6, armor: 4, goldB: 130 + 3 * m, xpB: 105, model: 22, radius: 1, name: 'Mossback' });
+    else Object.assign(u, { maxhp: 3600 + 160 * m, dmg: 105 + 4 * m, rng: 4.2, bat: 1.7, armor: 8, mres: .35, goldB: 320, xpB: 500, model: 23, radius: 2, hpr: 12, name: 'Old Fenmaw', face: .6, pface: .6 });
     u.hp = u.maxhp; return u;
   }
   // ---------------------------------------------------------------- geometry
@@ -212,7 +215,7 @@ export class Sim {
       for (const h of this.heroes) if (h.team === foe && this.time - (t.hurtBy.get(h.id) ?? -99) < 12) { if (!killer) killer = h; else if (h !== killer) help.push(h); }
       const g = 180 + 13 * t.level + 60 * Math.min(t.streak, 6); if (killer) { killer.kills++; killer.streak++; this.giveGold(killer, g, t); } for (const h of help) { h.assists++; this.giveGold(h, g * .45, t); }
       const sh = this.heroes.filter(h => h.alive && h.team === foe && dist(h, t) < 20); for (const h of sh) this.giveXp(h, (110 + 62 * t.level) / Math.max(1, sh.length * .75));
-      t.streak = 0; t.hurtBy.clear(); Object.assign(t, { invis: 0, shield: 0, stun: 0, root: 0, rageT: 0, blessT: 0, fever: 0, feverT: 0 }); this.ev('hero_death', t.x, t.y, t.id, killer ? killer.id : -1, foe);
+      t.streak = 0; t.hurtBy.clear(); Object.assign(t, { invis: 0, shield: 0, stun: 0, root: 0, rageT: 0, blessT: 0, fever: 0, feverT: 0 }); this.ev('hero_death', t.x, t.y, t.id, killer ? killer.id : -1, foe, src ? src.id : -1);
     } else if (t.isBuilding) {
       this.ev('fall', t.x, t.y, t.kind, t.team, t.lane); if (t.kind === K.RAX) this.raxDown[t.team][t.lane] = true; if (t.kind === K.CORE) { this.winner = foe; this.ev('win', foe); }
       for (const h of this.heroes) if (h.team === foe) this.giveGold(h, h === src ? 260 : 130, t); this.unblock(t); this.refreshInvuln();
@@ -276,7 +279,7 @@ export class Sim {
     for (const k of ['invis', 'hasteT', 'asT', 'rageT', 'blessT', 'feverT']) if (u[k] > 0) u[k] = Math.max(0, u[k] - DT); if (u.feverT <= 0) u.fever = 0;
     if (u.graceT > 0) { u.graceT -= DT; if (u.graceT <= 0) { u.graceT = 0; this.heal(u, u.graceV); this.ev('heal', u.x, u.y, u.graceV | 0); this.fx('graceend', u.x, u.y, 1.6); } }
     if (u.regenT > 0) { u.regenT -= DT; u.hp = Math.min(u.maxhp, u.hp + u.maxhp * .05 * DT); u.mp = Math.min(u.maxmp, u.mp + u.maxmp * .05 * DT); }
-    if (dist(u, HOME[u.team]) < 9) { u.hp = Math.min(u.maxhp, u.hp + u.maxhp * .14 * DT); u.mp = Math.min(u.maxmp, u.mp + u.maxmp * .16 * DT); }
+    u.bath = dist(u, HOME[u.team]) < SPRING + .5; if (u.bath) { u.hp = Math.min(u.maxhp, u.hp + u.maxhp * .14 * DT); u.mp = Math.min(u.maxmp, u.mp + u.maxmp * .16 * DT); }
     for (const r of this.runes) if (r.kind >= 0 && dist(u, r) < 1.8) { if (r.kind === 0) { u.hasteT = 14; u.haste = .55; } else if (r.kind === 1) u.rageT = 16; else u.regenT = 14; this.ev('rune', u.x, u.y, r.kind, u.player); r.kind = -1; }
   }
   dash(u) {
@@ -321,7 +324,9 @@ export class Sim {
     else if (chase) { if (u.kind === K.HERO || u.echo) this.walkTo(u, t.x, t.y); else this.moveDir(u, t.x, t.y); }
   }
   windup(u) {
-    u.wind -= DT; let t = u.target; if (!t || !t.alive) { if (u.fp && u.ps > 0 && u.fpP) { u.free = true; t = u.target = null; } else { u.wind = -1; return; } } if (!u.fp) this.turn(u, Math.atan2(t.y - u.y, t.x - u.x)); if (u.wind >= 0) return; u.wind = -1; let d = u.dmg * this.rr(.93, 1.07), crit = false;
+    u.wind -= DT; let t = u.target; if (!t || !t.alive) { if (u.fp && (!u.ps || u.fpP)) { u.free = true; t = u.target = null; } else { u.wind = -1; return; } } if (!u.fp) this.turn(u, Math.atan2(t.y - u.y, t.x - u.x)); if (u.wind >= 0) return; u.wind = -1;
+    if (u.fp && !u.ps) { if (!t || !this.canHit(u, t) || !this.inRange(u, t, 1.5)) t = this.meant(u); u.target = t; u.free = !t; if (!t) return; }          // a blade strikes whoever is there when it comes down
+    let d = u.dmg * this.rr(.93, 1.07), crit = false;
     if (u.kind === K.HERO) { if (u.rageT > 0) d *= 2; if (u.invis > 0) { d += u.invisBonus; u.invis = 0; } d += u.nextBonus; u.nextBonus = 0; if (u.crit > 0 && this.rnd() < u.crit) { d *= 1.8; crit = true; } }
     if (u.ps > 0 && u.fp && u.fpO) { this.hurl(u, t, d, crit); return; }
     if (u.ps > 0) {
@@ -345,10 +350,12 @@ export class Sim {
     if (best && bf <= gf) { p.dead = true; if (best.invuln) this.ev('clink', p.x, p.y, p.h); else this.strike(p.src, best, p.dmg, p.crit); } else if (gf <= s) { p.dead = true; this.ev('stick', p.x, p.y, p.h, p.src.hero, p.dx, p.dy, p.dh); } else if (p.left <= 1e-6) p.dead = true;
   }
   strike(u, t, d, crit = false) { if (!t.alive) return; this.damage(u.echo || u, t, d, 0, true); if (u.ls > 0 && !t.isBuilding) this.heal(u, d * u.ls); this.ev('hit', t.x, t.y, u.kind === K.HERO, crit, u.player, u.kind, u.hero, t.kind, t.player); }
-  /** Attacks for a hero someone is standing inside. Melee swings need somebody in reach. Throwers let fly whenever the trigger is held: at the one they point at, or straight down the line of the hand. */
+  /** who the person inside this hero means right now, if they can be struck from here */
+  meant(u) { const t = u.fpT; return t && this.tick - u.fpAt <= 1 && this.canHit(u, t) && (t.team !== u.team || t.hpf <= .5) && this.inRange(u, t, .5) ? t : null; }
+  /** Attacks for a hero someone is standing inside: whenever the trigger asks, whether anybody is there or not. Throwers let fly at the one they point at, or straight down the line of the hand. A blade swings at whoever stands before it, or through the air, and a swing at nobody never costs a real one. */
   hands(u) {
-    if (u.order === O.CAST) { Ab.approach(this, u); return; } if (u.order === O.CHANNEL) return false; u.order = O.IDLE; if (this.tick - u.fpAt > 1 || u.cd > 0) return true; let t = u.fpT; if (t && (!this.canHit(u, t) || t.team === u.team && t.hpf > .5 || !this.inRange(u, t, .5))) t = null; const free = !t && u.ps > 0 && !!u.fpP; if (!t && !free) return true;
-    const at = u.attackTime(); u.target = t; u.free = free; u.wind = u.fpW * Math.min(1, at); u.an++; u.act = 0; u.actLen = clamp(at * .85, .3, .75); u.cd = at; if (!u.ps) this.ev('swing', u.x, u.y, u.kind, u.hero, u.player); if (u.wind < DT) this.windup(u); return true;
+    if (u.order === O.CAST) { Ab.approach(this, u); return; } const asked = !!u.fpR && this.tick - u.fpAt <= 1; if (u.order === O.CHANNEL) { if (!asked) return false; this.stay(u); } u.order = O.IDLE; if (!asked) return true; const thr = u.ps > 0, t = this.meant(u); if (u.cd > 0 && !(t && u.free && !thr) || !t && thr && !u.fpP) return true;
+    const at = u.attackTime(); u.target = t; u.free = !t; u.wind = u.fpW * Math.min(1, at); u.an++; u.act = 0; u.actLen = clamp(at * .85, .3, .75); u.cd = at; if (!u.ps) this.ev('swing', u.x, u.y, u.kind, u.hero, u.player); if (u.wind < DT) this.windup(u); return true;
   }
   /** Moves that hero every frame, sliding round trees, walls and bodies. Speeds in board units a second.
       A friend in your way slides you along no faster than you walk yourself: whoever stands still in the lane is walked around, never carried off by their own creeps */
@@ -400,9 +407,9 @@ export class Sim {
   command(c) {
     const u = this.player; if (!u || this.winner >= 0) return; if (c[0] === 'buy') this.ev('ui', this.buy(u, c[1]) ? 'buy' : 'error'); else if (c[0] === 'sell') { this.sell(u, c[1]); this.ev('ui', 'gold'); } else if (c[0] === 'rank') this.ev('ui', this.rankUp(u, c[1]) ? 'level' : 'error');
     if (!u.alive) return; if (['move', 'attack', 'amove', 'stop', 'recall'].includes(c[0])) { u.next.length = 0; if (u.chan > 0 && c[0] !== 'recall') this.stay(u); }          // a new order replaces what was still waiting. An ability only does once it is accepted
-    if (c[0] === 'fp') { u.fpT = this.byId(c[1]); u.fpAt = this.tick; if (c.length > 8) { u.fpP = [c[2], c[3], c[4]]; u.fpO = [c[5], c[6], c[7]]; u.fpW = c[8]; } } else if (c[0] === 'move') this.setMove(u, c[1], c[2]); else if (c[0] === 'amove') { const p = this.openNear(c[1], c[2]); Object.assign(u, { order: O.AMOVE, ox: p.x, oy: p.y, path: null, wind: -1 }); } else if (c[0] === 'attack') { const t = this.byId(c[1]); if (t) Object.assign(u, { order: O.ATTACK, target: t, path: null }); } else if (c[0] === 'stop') Object.assign(u, { order: 0, target: null, wind: -1 }); else if (c[0] === 'cast') this.ev('cast_try', c[1], Ab.request(this, u, c[1], c[2], c[3], this.byId(c[4]))); else if (c[0] === 'recall') this.startRecall(u); else if (c[0] === 'sweep' && u.beam) { u.beam.x = c[1]; u.beam.y = c[2]; }
+    if (c[0] === 'fp') { u.fpT = this.byId(c[1]); u.fpAt = this.tick; u.fpR = c.length > 9 ? c[9] : 1; if (c.length > 8) { u.fpP = [c[2], c[3], c[4]]; u.fpO = [c[5], c[6], c[7]]; u.fpW = c[8]; } } else if (c[0] === 'move') this.setMove(u, c[1], c[2]); else if (c[0] === 'amove') { const p = this.openNear(c[1], c[2]); Object.assign(u, { order: O.AMOVE, ox: p.x, oy: p.y, path: null, wind: -1 }); } else if (c[0] === 'attack') { const t = this.byId(c[1]); if (t) Object.assign(u, { order: O.ATTACK, target: t, path: null }); } else if (c[0] === 'stop') Object.assign(u, { order: 0, target: null, wind: -1 }); else if (c[0] === 'cast') this.ev('cast_try', c[1], Ab.request(this, u, c[1], c[2], c[3], this.byId(c[4]))); else if (c[0] === 'recall') this.startRecall(u); else if (c[0] === 'sweep' && u.beam) { u.beam.x = c[1]; u.beam.y = c[2]; }
   }
   setMove(u, x, y) { const p = this.openNear(x, y); Object.assign(u, { order: O.MOVE, ox: p.x, oy: p.y, path: null, repath: 0, target: null }); if (u.wind >= 0) { u.wind = -1; u.cd = 0; u.act = -1; } }
-  startRecall(u) { if (u.beam) this.unbeam(u); Object.assign(u, { order: O.CHANNEL, chan: 3.5, target: null, wind: -1 }); this.ev('recall', u.x, u.y, u.id); }
+  startRecall(u) { if (u.beam) this.unbeam(u); Object.assign(u, { order: O.CHANNEL, chan: 3.5, target: null, wind: -1, fpAt: -9 }); this.ev('recall', u.x, u.y, u.id); }
   byId(i) { return i < 0 ? null : this.units.find(u => u.id === i) || null; }
 }

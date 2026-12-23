@@ -17,18 +17,19 @@ A five-a-side, three-lane hero battle played in first person in the Quest browse
 |---|---|
 | Aim with the controller, throw with the trigger | Done: ring and line where the hand points, real weapons in flight, a throw needs no target |
 | Claudia, Marina, Gigi | Playable: a body, four powers, bots, sounds, a voice, portrait and table figure each. Rules in `abilities.js`, looks in `spells.js` |
-| Zeus | Playable, with bots, effects, sounds, voice and portrait. **No body of his own yet**: he borrows Maelis's until a model named `zeus` is packed, then his own is used by itself |
+| Zeus | Playable, with his own body, bots, effects, sounds, voice and portrait |
 | Sounds | Done with ElevenLabs: 129 effects, 5 pieces of music, 88 spoken lines. Measured and checked, but nobody has listened to them yet |
-| New sculpted models | **Solenne, Claudia, Marina and Gigi are in the game.** Zeus and Garrun are being built |
+| New sculpted models | **Solenne, Claudia, Marina, Gigi, Garrun and Zeus are in the game.** Sable is being built |
 | Gentle light | Done, see section 3 |
-| Real headset | Nobody has reported playing on one. Frame rate, comfort and feel are only known from an emulated Quest 3. The pause menu shows, bottom left, how many pictures a second you got (it asks for 72) and how much detail was left (100% is everything, 50% the least): ask a player for those two numbers |
+| Real headset | Played on a Quest since 23 December, and people have fun. They asked for smooth turning, no dark edges, more gold for last hits, a trigger that always attacks (melee too), picking powers with their buttons, a fountain like in Dota and easy enemies by default: all done. Still unknown is the frame rate. The pause menu shows, bottom left, how many pictures a second you got (it asks for 72) and how much detail was left (100% is everything, 50% the least): ask a player for those two numbers |
 
 ### Next
 
-1. **Bodies for the others.** The sculpts are made, each needs a recipe (section 4): zeus and garrun first, then the creeps badger, goblin, fox and hexer (they replace footman, acolyte, husk and priest), then wrenna, cindra, maelis and sable. Fourteen sculpted weapons are ready too. Tamaya has no new sculpt.
-2. **A small thing the artists left:** from more than 17 m away Marina's face is a little blotchy.
-3. **Balance.** Over 260 matches between bots Tamaya wins 65% and Maelis 40%; everybody else is between 43 and 59.
-4. Trees, rocks and bushes are still from a free pack.
+1. **What the players asked for and does not exist yet:** a settings menu (turning speed or steps, what each button does; `js/settings.js` already holds and saves both), an assassin who is invisible most of the time (Sable's new body and rules), and new bodies for the jungle creeps and the river boss.
+2. **Bodies for the others.** The sculpts are made, each needs a recipe (section 4): the creeps badger, goblin, fox and hexer (they replace footman, acolyte, husk and priest), then wrenna, cindra and maelis. Fourteen sculpted weapons are ready too. Tamaya has no new sculpt.
+3. **A small thing the artists left:** from more than 17 m away Marina's face is a little blotchy.
+4. **Balance.** Over 260 matches between bots Tamaya wins 65% and Maelis 40%; everybody else is between 43 and 59. One side wins about 60% of the matches, and nobody has looked for the reason yet.
+5. Trees, rocks and bushes are still from a free pack.
 
 ## 2. Run it and test it
 
@@ -46,12 +47,12 @@ npx http-server . -a 127.0.0.1 -p 8099 -c-1        # then http://127.0.0.1:8099
 | `node tests/zeus.mjs` | his four powers, and that no lightning flickers | 46 of 46 |
 | `node tests/trio.mjs` | the twelve powers of Claudia, Marina and Gigi, and bots that use them | all good |
 | `node tests/sound.mjs` | every sound the code asks for exists and has a level | 9 of 9 |
-| `node tests/paint.mjs` | every figure's shape and paint come from the same model | all 19 |
+| `node tests/paint.mjs` | every figure's shape and paint come from the same model, and nobody loses their head in the far version | all 20 |
 | `node tests/net.mjs` | the game starts although files fail to arrive at first | 4 of 4 |
-| `node tests/flat.mjs` | mouse, keys and touch | 34 of 34 |
-| `node tests/headset.mjs` | every control in an emulated Quest 3 | 68 of 68 |
+| `node tests/flat.mjs` | mouse, keys and touch | 48 of 48 |
+| `node tests/headset.mjs` | every control in an emulated Quest 3 | 90 of 90 |
 | `node tests/heroes.mjs` | every hero through every power, seen from inside and above | 11 of 11 |
-| `node tests/light.mjs` | nothing flashes or whites out (section 3) | 11 of 11 |
+| `node tests/light.mjs` | nothing flashes or whites out, no power and no running (section 3) | 15 of 15 |
 
 The browser tests need `playwright-core`, Chrome and a local server (`GAME`, port 8099 if you say nothing). Run all of them before anything goes to `main`, and `heroes` and `light` whenever a hero or an effect changes. Run `headset` by itself: it works in real time and misses things when the computer is busy. `node tools/dev/soak.mjs 8` plays a long match with one hero and says whether anything keeps growing. `node tools/dev/crowd.mjs 9,10,8,0,1 10,8,9,2,5` counts what one eye has to draw when ten chosen heroes fight in front of you: about 650,000 triangles at worst, and only the nearest four or five heroes get their finest version (`ration` in `field.js`).
 
@@ -66,7 +67,8 @@ No flashing above 3 a second, no strobe, no forced camera motion. The measure is
 - **Rain** is thin and pale from inside.
 - **Lightning** (`bolts.js`) brightens the view at most twice a second, however many strokes there are.
 - **Nobody else moves your eyes.** Your own creeps walk around you instead of carrying you along (`glide` in `sim.js`), and when Marina's Riptide reels you in, the view stays dark until you are there.
-- **The edges of the view darken** in the headset whenever something moves you faster than your legs: a leap, a charge, a roll, a shove. Without it the ground rushing past flickers over a sixth of the view.
+- **The ground evens out while you move** (`calm` in `world.js`, used by `TERRAIN` in `field.js`): stones and patches of straw that pass under you one after the other become equally bright, while every crack stays sharp. Without it the ground flickers over a sixth of the view when you run, and over a quarter at home.
+- **Nothing darkens, tints or narrows the view of somebody alive.** There used to be dark edges for this. The players do not want them, so please do not bring them back: `headset.mjs` fails if anything covers the view, and `light.mjs run` measures running.
 
 ## 4. Models
 
@@ -99,7 +101,7 @@ Everything is made ahead of time and shipped as files. **Never call ElevenLabs f
 
 ## 7. Known problems
 
-- Walking follows the head, not the controller. Worth asking about once someone plays it in a headset.
+- Walking follows the head, not the controller.
 - `tools/dev/film.mjs` and `mix.py`, which made a trailer, still expect the machine they were written on.
 - The first computer to open the site without WebGL sees a message, not the game.
 
@@ -118,6 +120,7 @@ js/board.js                               the war table, plus sparks, shots, mar
 js/bolts.js                               all lightning
 js/spells.js                              fire, water, whales, written pages: what Claudia, Marina and Gigi cast
 js/vfx.js hud.js sfx.js main.js           effects, panels, sound, controls and start-up
+js/settings.js                            turning, and what each button of the controllers does
 tools/art                                 models, painting, motions, packing
 tools/sounds                              the sound list and everything that makes the files
 tools/dev                                 portraits, icons, table figures, pictures and films of the game, and the checks for torn cloth and leaks
