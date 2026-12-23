@@ -2,6 +2,7 @@
 import { THREE, G, unitMat, propMat, groundMat, waterMat, solidMat, barMat, glowMat, textMat, decalMat, SOFT } from './gfx.js';
 import { K, AIM, HEROES, TEAM_COL, TICK } from './data.js';
 import { O, SPRING } from './sim.js';
+import { unseen, shimmer } from './abilities.js';
 import { U } from './world.js';
 import { CAST, TALL, HOP } from './field.js';
 import { Bolts } from './bolts.js';
@@ -65,18 +66,18 @@ export class Board extends THREE.Group {
   spark(x, y, z, vx, vy, vz, life, size, c, grav = 0, shape = 0, st = 0) { if (this.sparks.length < 260) this.sparks.push({ x, y, z, vx, vy, vz, l: life, m: life, s: size, c, g: grav, k: shape, st }); }
   burst(p, n, sp, life, size, c, grav = 9, up = .6, shape = 0) { for (let i = 0; i < n; i++) { const a = rnd(6.283), e = rnd(); this.spark(p.x, p.y, p.z, Math.cos(a) * sp * (1 - e * .5), (up + rnd(up)) * sp, Math.sin(a) * sp * (1 - e * .5), life * rnd(.6, 1.1), size * rnd(.6, 1.2), c, grav, shape); } }
   mark(p, r, life, kind, c, follow = -1) { this.marks.push({ p: { x: p.x, y: p.y, z: p.z }, r, t: 0, life, kind, c, follow }); }
-  text(p, s, c, size = 1) { if (this.texts.length > 24) this.texts.shift(); this.texts.push({ p: V(p.x + rnd(-.4, .4), p.y, p.z), s: String(s), c, size, t: 0 }); }
+  text(p, s, c, size = 1) { const q = this.texts.at(-1); if (this.texts.length > 24) this.texts.shift(); this.texts.push({ p: V(p.x + rnd(-.4, .4), p.y, p.z), s: String(s), c, size, t: 0, up: q && !q.t && Math.hypot(q.at.x - p.x, q.at.z - p.z) < .1 ? Math.min(4, q.up + (q.size + size) * .62) : 0, at: p }); }
   // ---------------------------------------------------------------- per frame
   render(dt) {
     this.t += dt; G.time.value = this.t; this.dn = 0; const S = this.sim, al = this.alpha, ia = 1 - al; if (!S) return; for (const g of this.groups) g.n = 0; this.pos.clear(); const lim = this.lim = this.ground ? 1e9 : this.clip / this.zoom + 1.2, all = !S.player, me = S.me, F = this.focus;
     G.heroSpot.value.set(this.me.x, this.me.y, this.me.z, this.noFog ? 0 : 1); let bars = 0;
     for (const L of [S.units, S.corpses]) for (const u of L) {
-      if (L === S.units && !u.alive && (u.kind !== K.HERO || u.deadT > 1.4)) continue; if (!all && u.alive && !S.seen(u, me)) continue;
+      if (L === S.units && !u.alive && (u.kind !== K.HERO || u.deadT > 1.4)) continue; if (!all && u.alive && !S.seen(u, me)) { const k = shimmer(S, u), p = k && this.at(u.px * ia + u.x * al, u.py * ia + u.y * al, 1.1); if (k) this.glow(p.x, p.y, p.z, 1.9, [.46, .20, 1.15, .36 * k]); continue; }
       let x = u.px * ia + u.x * al, z = u.py * ia + u.y * al; if (Math.abs(u.x - u.px) + Math.abs(u.y - u.py) > 5) { x = u.x; z = u.y; } const y0 = this.hAt(x, z), M = u.model, r = RAD[M]; let y = y0 + (u.kind === K.HERO ? S.lift(u, al) * HOP : 0); const p = V(x, y0, z); this.pos.set(u.id, p); if (u.player) { this.me.copy(p); this.mv.x = (u.x - u.px) / TICK; this.mv.y = (u.y - u.py) / TICK; }
       const far = Math.hypot(x - F.x, z - F.y) - r; if (far > lim) continue; const face = lerpA(u.pface, u.face, al); let act = 0; if (u.act >= 10) act = 1.001 + .998 * Math.min(1, Math.max(0, (u.act - 10 - ia * TICK) / .55)); else if (u.act >= 0) act = Math.min(1, Math.max(.001, (u.act - ia * TICK) / u.actLen));
       let tr = 1, tg = 1, tb = 1; eu.set(0, face, 0); q4.setFromEuler(eu); const dead = u.alive ? -1 : u.deadT;
       if (dead >= 0) { const q = dead + al * TICK; if (u.isBuilding) { q4.multiply(new THREE.Quaternion().setFromAxisAngle(V(.93, 0, .37), q * q * .12)); y -= q * q * 1.6; if (rnd() < .3) this.spark(x + rnd(-2, 2), y + .6, z + rnd(-2, 2), 0, 2, 0, .9, 1.4, [.35, .3, .28]); } else { q4.multiply(new THREE.Quaternion().setFromAxisAngle(V(1, 0, 0), -Math.min(1, q * 3.2) * 1.45)); y += .25 - Math.max(0, q - .45) * 2.2; act = 0; } }
-      if (u.invis > 0) { tr = .42; tg = .36; tb = .95; } else if (u.echo) { tr = .45; tg = 1.1; tb = .62; } else if (u.root > 0) { tr = .45; tg = .95; } else if (u.slowT > 0) { tr = .75; tg = .88; }
+      if (unseen(u)) { tr = .42; tg = .36; tb = .95; } else if (u.echo) { tr = .45; tg = 1.1; tb = .62; } else if (u.root > 0) { tr = .45; tg = .95; } else if (u.slowT > 0) { tr = .75; tg = .88; }
       const g = this.groups[this.gi[M] + (isHero(M) ? u.team : 0)]; if (g.n < g.cap) { const i = g.n++; m4.compose(p3.set(x, y, z), q4, s3); g.m.setMatrixAt(i, m4); g.a.setXYZW(i, u.pphase * ia + u.phase * al, u.amp, act, Math.max(0, u.flash)); g.t.setXYZ(i, tr, tg, tb); }
       if (dead >= 0 || far > lim - 1) continue; const T = u.team; if (!u.isBuilding) this.decal(x, y0, z, r * 1.35, [.02, .02, .05, 1], 0, 0, .07);
       if (u.kind === K.HERO) {
@@ -148,6 +149,7 @@ export class Board extends THREE.Group {
       if (m.follow >= 0) m.p = this.pos.get(m.follow) || m.p; const p = m.p, k = m.t / m.life, c = [...m.c]; c[3] ??= 1; if (Math.hypot(p.x - this.focus.x, p.z - this.focus.y) > this.lim + m.r) continue;
       if (m.kind === 4) { if (this.fp) c[3] *= .5; this.decal(p.x, p.y, p.z, m.r, c, 4, .15 + .85 * Math.sqrt(k), this.fp ? .08 : .22); }
       else if (m.kind === 6) { c[3] *= Math.min(1, k * 10, (1 - k) * 10); this.decal(p.x, p.y, p.z, m.r, c, 6, 0, .22); for (let n = dt * Math.max(16, m.r * m.r * 3); rnd() < n; n--) { const a = rnd(6.283), r = Math.sqrt(rnd()) * m.r; this.spark(p.x + Math.cos(a) * r, p.y + 5.5, p.z + Math.sin(a) * r, .6, -14, 0, .38, this.fp ? .12 : .32, this.fp ? [.36, .74, .88] : [.4, .9, 1.1], 0, 2, this.fp ? 7 : 3); } }          // rain: as much for each step of ground, however large the storm. From inside thin and pale, or every drop is a flash
+      else if (m.kind === 9) { c[3] *= Math.min(1, k * 8) * (1 - k); this.decal(p.x, p.y, p.z, m.r, c, 9, m.turn, this.fp ? .08 : .22); }
       else if (m.kind === 7) { this.decal(p.x, p.y, p.z, m.r, [1, .35, .08, .6 * (1 - k)], 2, 0, .2); const a = rnd(6.283), r = Math.sqrt(rnd()) * m.r; this.spark(p.x + Math.cos(a) * r, p.y + .2, p.z + Math.sin(a) * r, 0, 2.6, 0, .55, .75, [1.5, .5, .12]); }
       else { c[3] *= (1 - k * k) * (m.kind === 8 ? Math.min(1, m.t * 2.5) : 1); this.decal(p.x, p.y, p.z, m.r, c, m.kind & 7, m.kind === 2 ? k : 0, .2); }          // 8: a shadow that burns in
     }
@@ -161,7 +163,7 @@ export class Board extends THREE.Group {
   }
   drawSparks(dt) { const A = this.sparks; for (let i = A.length - 1; i >= 0; i--) { const s = A[i]; s.l -= dt; if (s.l <= 0) { A[i] = A[A.length - 1]; A.pop(); continue; } s.vy -= s.g * dt; s.x += s.vx * dt; s.y += s.vy * dt; s.z += s.vz * dt; if (Math.hypot(s.x - this.focus.x, s.z - this.focus.y) > this.lim - .6) continue; const k = s.l / s.m; this.glow(s.x, s.y, s.z, s.s * (.45 + .55 * k), [s.c[0], s.c[1], s.c[2], Math.min(1, k * 1.6) * (this.fp ? .66 : 1)], s.k, s.vx, s.vy, s.vz, s.st); } }
   drawText(dt) {
-    this.texts = this.texts.filter(e => (e.t += dt) < .95); let k = this.ground ? .30 : .030; for (const e of this.texts) { if (this.fp) k = .034 * Math.min(16, Math.max(3, e.p.distanceTo(this.eye) * U)) + .04; if (!this.inView(e.p, 0)) continue; const al = 1 - Math.max(0, (e.t - .6) / .35), y = e.p.y + 2.6 + e.t * 1.6; let w = 0; for (const c of e.s) w += this.gw[c.charCodeAt(0) - 32] || .4; let o = -w / 2; for (const c of e.s) { const i = c.charCodeAt(0) - 32, g = this.gw[i] || .4; o += g / 2; if (i > 0) this.glyphs.add(e.p.x, y, e.p.z, 0, (i % 16) / 16, (i >> 4) / 6, o, k * e.size, e.c[0], e.c[1], e.c[2], al); o += g / 2; } }
+    this.texts = this.texts.filter(e => (e.t += dt) < .95); let k = this.ground ? .30 : .030; for (const e of this.texts) { if (this.fp) k = .034 * Math.min(16, Math.max(3, e.p.distanceTo(this.eye) * U)) + .04; if (!this.inView(e.p, 0)) continue; const al = 1 - Math.max(0, (e.t - .6) / .35), y = e.p.y + 2.6 + e.t * 1.6 + e.up * k; let w = 0; for (const c of e.s) w += this.gw[c.charCodeAt(0) - 32] || .4; let o = -w / 2; for (const c of e.s) { const i = c.charCodeAt(0) - 32, g = this.gw[i] || .4; o += g / 2; if (i > 0) this.glyphs.add(e.p.x, y, e.p.z, 0, (i % 16) / 16, (i >> 4) / 6, o, k * e.size, e.c[0], e.c[1], e.c[2], al); o += g / 2; } }
   }
   drawRunes(S) { S.runes.forEach((r, i) => { const m = this.runeM[i], on = r.kind >= 0, y = this.hAt(r.x, r.y); m.visible = on && this.inView({ x: r.x, z: r.y }, 0); if (!m.visible) return; const c = [[.4, .8, 1.6], [1.7, .35, .2], [.4, 1.5, .5]][r.kind]; m.position.set(r.x, y + 1.5 + Math.sin(this.t * 2) * .2, r.y); m.rotation.y = this.t * 1.6; m.updateMatrixWorld(); m.material.color.setRGB(...c); this.glow(r.x, y + 1.5, r.y, 2, [...c, .45]); this.decal(r.x, y, r.y, 1.7, [...c, 1], 5); }); }
 }

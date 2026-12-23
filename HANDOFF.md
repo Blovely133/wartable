@@ -18,6 +18,7 @@ A five-a-side, three-lane hero battle played in first person in the Quest browse
 | Aim with the controller, throw with the trigger | Done: ring and line where the hand points, real weapons in flight, a throw needs no target |
 | Claudia, Marina, Gigi | Playable: a body, four powers, bots, sounds, a voice, portrait and table figure each. Rules in `abilities.js`, looks in `spells.js` |
 | Zeus | Playable, with his own body, bots, effects, sounds, voice and portrait |
+| Sable | New powers: a cloak that closes by itself when they neither strike nor cast, harder blows from behind, and a smoke bomb in which enemies cannot cast. The rules and all their numbers are in `abilities.js` (`NIGHT`, `cloak`, `stab`) and `data.js`, the looks in `spells.js` and `actors.js` (`GLASS`). Four of the sounds are borrowed from other powers: `cloak`, `stab`, `smoke` and `lurk` in `vfx.js` |
 | Sounds | Done with ElevenLabs: 129 effects, 5 pieces of music, 88 spoken lines. Measured and checked, but nobody has listened to them yet |
 | New sculpted models | **Solenne, Claudia, Marina, Gigi, Garrun and Zeus are in the game.** Sable is being built |
 | Gentle light | Done, see section 3 |
@@ -25,7 +26,7 @@ A five-a-side, three-lane hero battle played in first person in the Quest browse
 
 ### Next
 
-1. **What the players asked for and does not exist yet:** a settings menu (turning speed or steps, what each button does; `js/settings.js` already holds and saves both), an assassin who is invisible most of the time (Sable's new body and rules), and new bodies for the jungle creeps and the river boss.
+1. **What the players asked for and does not exist yet:** a settings menu (turning speed or steps, what each button does; `js/settings.js` already holds and saves both), and new bodies for the jungle creeps and the river boss.
 2. **Bodies for the others.** The sculpts are made, each needs a recipe (section 4): the creeps badger, goblin, fox and hexer (they replace footman, acolyte, husk and priest), then wrenna, cindra and maelis. Fourteen sculpted weapons are ready too. Tamaya has no new sculpt.
 3. **A small thing the artists left:** from more than 17 m away Marina's face is a little blotchy.
 4. **Balance.** Over 260 matches between bots Tamaya wins 65% and Maelis 40%; everybody else is between 43 and 59. One side wins about 60% of the matches, and nobody has looked for the reason yet.
@@ -46,11 +47,12 @@ npx http-server . -a 127.0.0.1 -p 8099 -c-1        # then http://127.0.0.1:8099
 | `node tests/match.mjs 60 9000 10` | whole matches between bots finish, and how each hero does | 60 of 60 finish, 28 to 32 |
 | `node tests/zeus.mjs` | his four powers, and that no lightning flickers | 46 of 46 |
 | `node tests/trio.mjs` | the twelve powers of Claudia, Marina and Gigi, and bots that use them | all good |
+| `node tests/cloak.mjs` | when Sable's cloak closes and what opens it, who sees through it, blows from behind, the smoke, and bots that use all of it | all good |
 | `node tests/sound.mjs` | every sound the code asks for exists and has a level | 9 of 9 |
 | `node tests/paint.mjs` | every figure's shape and paint come from the same model, and nobody loses their head in the far version | all 20 |
 | `node tests/net.mjs` | the game starts although files fail to arrive at first | 4 of 4 |
-| `node tests/flat.mjs` | mouse, keys and touch | 48 of 48 |
-| `node tests/headset.mjs` | every control in an emulated Quest 3 | 90 of 90 |
+| `node tests/flat.mjs` | mouse, keys and touch | 50 of 50 |
+| `node tests/headset.mjs` | every control in an emulated Quest 3 | 97 of 97 |
 | `node tests/heroes.mjs` | every hero through every power, seen from inside and above | 11 of 11 |
 | `node tests/light.mjs` | nothing flashes or whites out, no power and no running (section 3) | 15 of 15 |
 
@@ -66,6 +68,7 @@ No flashing above 3 a second, no strobe, no forced camera motion. The measure is
 - **Domes** (`board.js`) level off the same way.
 - **Rain** is thin and pale from inside.
 - **Lightning** (`bolts.js`) brightens the view at most twice a second, however many strokes there are.
+- **Smoke** (`SMOKE` in `spells.js`) is measured from the ground up in every pixel and ends at the knee, on slopes too. Whoever stands in it sees as well as before; the powers on their belt look switched off instead.
 - **Nobody else moves your eyes.** Your own creeps walk around you instead of carrying you along (`glide` in `sim.js`), and when Marina's Riptide reels you in, the view stays dark until you are there.
 - **The ground evens out while you move** (`calm` in `world.js`, used by `TERRAIN` in `field.js`): stones and patches of straw that pass under you one after the other become equally bright, while every crack stays sharp. Without it the ground flickers over a sixth of the view when you run, and over a quarter at home.
 - **Nothing darkens, tints or narrows the view of somebody alive.** There used to be dark edges for this. The players do not want them, so please do not bring them back: `headset.mjs` fails if anything covers the view, and `light.mjs run` measures running.
@@ -86,9 +89,11 @@ Read `tools/art/FIGURE_GUIDE.md` first; it has the whole road from an idea to a 
 
 `HEROES` in `data.js` with `CAST` and `TALL`; `abilities.js` (cases are named key + slot, such as `zeus0` to `zeus3`); `bots.js`; `DASH`, `TINT` and `REST` in `fps.js`; `SETS` and `CASTS` in `actors.js`; the tables at the top of `board.js`; `spells.js` for anything new to draw; `LETS`, `LANDS`, `CAST`, `FX`, `WARN` and `LASTS` in `vfx.js`; `MIX` in `sfx.js`; icons (`tools/dev/icons.mjs`), portrait, table figure, sounds and voice (`CAST` in `voices.py`). Look at every power with `node tools/dev/powers.mjs <hero> <slot> <eyes|side|back|foe|table> <times>`. Then `tests/heroes.mjs` and `tests/light.mjs`.
 
+Who sees whom is decided in one place, `sim.seen(unit, team)`. Three small functions in `abilities.js` say what the views make of it: `unseen` (nobody of the other side sees them), `shimmer` (how much of an unseen enemy the player makes out up close) and `veiled` (what the belt shows). `u.hush` counts down while somebody stands in an enemy's smoke, and `Ab.ready` and `Ab.request` ask it before every power.
+
 Two traps:
 - **Model numbers:** heroes 0 to 6 use models 0 to 6, creeps, buildings and beasts own 7 to 23, and later heroes are their number + 17. Zeus is 24, Claudia 25, Marina 26, Gigi 27.
-- **Icons:** `assets/icons.webp` is 8 by 7 and full. The next hero needs another row, in `icons.mjs` and wherever the sheet is read.
+- **Icons:** `assets/icons.webp` is 8 by 7 and full. The next hero needs another row, in `icons.mjs` and wherever the sheet is read. `node tools/dev/icons.mjs sable` draws only Sable's new pictures and leaves every other one as it is, down to the pixel. For that the sheet is saved without loss.
 
 ## 6. Sounds
 
@@ -118,7 +123,7 @@ js/fps.js reticle.js thrown.js            eyes and hands, where you point, weapo
 js/field.js actors.js world.js            the life-size battlefield and its characters
 js/board.js                               the war table, plus sparks, shots, marks and bars for both views
 js/bolts.js                               all lightning
-js/spells.js                              fire, water, whales, written pages: what Claudia, Marina and Gigi cast
+js/spells.js                              fire, water, whales, written pages: what Claudia, Marina and Gigi cast, and Sable's smoke
 js/vfx.js hud.js sfx.js main.js           effects, panels, sound, controls and start-up
 js/settings.js                            turning, and what each button of the controllers does
 tools/art                                 models, painting, motions, packing

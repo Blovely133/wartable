@@ -27,7 +27,7 @@ const { b, p } = await open({ w: 480, h: 480 }), rows = await p.evaluate(async h
       F.white = Math.max(F.white, white / gx / gy); F.over = over.size / gx / gy;
     } };
   };
-  const out = [], q = Math.SQRT1_2, D = 3;
+  const out = [], q = Math.SQRT1_2; let D = 3;
   if (!heroes.length) for (const [where, x, y, yaw] of [['down a lane', -20, 20, 2.356], ['past a tower', -50, 0, Math.PI], ['over the stones at home', -45, 52, 1.6], ['over the stones of the other side', 45, -52, -1.54]]) {
     W.ui('hero', 5); W.ui('start'); for (let i = 0; i < 60; i++) frame(); const S = W.S.sim, u = me(); S.waveT = 1e9; S.units = S.units.filter(e => !e.isCreep); S.acquire = () => null; for (const e of S.units) if (e.isBuilding) e.cd = 1e9; for (const e of S.heroes) if (e !== u) { e.bot = false; e.x = e.px = e.y = e.py = 0; e.stun = 1e9; } u.points = 0; u.hp = u.maxhp = 1e5; u.x = u.px = x; u.y = u.py = y; W.fps.enter(yaw); W.fps.pitch = -.08; for (let k = 0; k < 150; k++) frame(); W.fps.keys.KeyW = true; const m = meter(); for (let k = 0; k < 72 * 3; k++) { frame(); m.see(); } W.fps.keys = {}; out.push({ where, went: Math.hypot(u.x - x, u.y - y), ...m.F });
   }
@@ -35,9 +35,9 @@ const { b, p } = await open({ w: 480, h: 480 }), rows = await p.evaluate(async h
     W.ui('hero', who === 'you' ? H : 0); W.ui('start'); for (let i = 0; i < 60; i++) frame(); const S = W.S.sim, u = me(), foe = S.heroes.find(e => e.team !== u.team); S.waveT = 1e9; S.units = S.units.filter(e => !e.isCreep); S.acquire = () => null; for (const e of S.units) if (e.isBuilding) e.cd = 1e9; u.level = 15; u.ranks = [4, 4, 4, 3]; S.recalc(u); u.points = 0;
     const pin = () => { for (const e of S.heroes) if (e !== u) { e.x = e.px = e === foe ? -20 + D * q : 60; e.y = e.py = e === foe ? 20 - D * q : -60; } };
     for (let i = 0; i < 4; i++) {
-      for (const e of S.heroes) { e.hp = e.maxhp = e.mp = e.maxmp = 1e5; e.stun = e.invis = 0; if (e !== u) e.bot = false; } u.x = u.px = -20; u.y = u.py = 20; W.fps.enter(2.356); W.fps.pitch = -.08; W.S.firing = false; for (let k = 0; k < 150; k++) { frame(); pin(); }
+      for (const e of S.heroes) { e.hp = e.maxhp = e.mp = e.maxmp = 1e5; e.stun = e.invis = 0; if (e !== u) e.bot = false; } u.x = u.px = -20; u.y = u.py = 20; W.fps.enter(2.356); W.fps.pitch = -.08; W.S.firing = false; const back = H === 4 && i === 1 && who === 'you'; D = back ? 1.7 : 3; if (back) { u.items = [1, 6, 5, 9, 9, 8]; S.recalc(u); } for (let k = 0; k < 150; k++) { frame(); pin(); }          // Sable's cloak is always on: here they strike from behind as fast as they can
       let no = ''; if (who === 'you') { u.cds[i] = 0; W.S.cmds.push(['cast', i, foe.x, foe.y, foe.id]); } else { foe.hero = H; foe.level = 15; foe.ranks = [4, 4, 4, 3]; S.recalc(foe); foe.hp = foe.maxhp = foe.mp = foe.maxmp = 1e5; foe.stun = 0; foe.cds.fill(0); foe.yaw = Math.atan2(u.x - foe.x, u.y - foe.y); no = Ab.request(S, foe, i, u.x, u.y, u) || ''; }
-      const m = meter(), mp = u.mp; for (let k = 0; k < 72 * 5; k++) { frame(); if (who === 'you') pin(); m.see(); } if (who === 'you' && !(u.cds[i] > 0) && u.mp >= mp) no = 'nothing happened'; out.push({ H, i, who, no, ...m.F });
+      const m = meter(), mp = u.mp; for (let k = 0; k < 72 * 5; k++) { frame(); if (who === 'you') pin(); if (back) { foe.face = foe.pface = 2.356; W.S.firing = true; } m.see(); } if (back ? foe.hp === foe.maxhp : who === 'you' && !(u.cds[i] > 0) && u.mp >= mp) no = 'nothing happened'; out.push({ H, i, who, no, ...m.F });
     }
   }
   return out;
