@@ -49,7 +49,7 @@ npx http-server . -a 127.0.0.1 -p 8099 -c-1        # then http://127.0.0.1:8099
 | `node tests/sound.mjs` | every sound the code asks for exists and has a level | 9 of 9 |
 | `node tests/paint.mjs` | every figure's shape and paint come from the same model, and nobody loses their head in the far version | all 20 |
 | `node tests/net.mjs` | the game starts although files fail to arrive at first | 4 of 4 |
-| `node tests/flat.mjs` | mouse, keys and touch | 40 of 40 |
+| `node tests/flat.mjs` | mouse, keys and touch | 48 of 48 |
 | `node tests/headset.mjs` | every control in an emulated Quest 3 | 90 of 90 |
 | `node tests/heroes.mjs` | every hero through every power, seen from inside and above | 11 of 11 |
 | `node tests/light.mjs` | nothing flashes or whites out, no power and no running (section 3) | 15 of 15 |

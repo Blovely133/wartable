@@ -21,8 +21,8 @@ export class Pane {
   wrap(s, x, y, w, size, lh, color, lines = 9) { const g = this.x; g.font = `500 ${size}px ${M}`; g.fillStyle = color; g.textAlign = 'left'; let l = ''; for (const q of s.split(' ')) { if (g.measureText(l + q).width > w && l) { g.fillText(l, x, y); y += lh; l = ''; if (--lines <= 0) return; } l += q + ' '; } g.fillText(l, x, y); }
   icon(i, x, y, s, a = 1) { this.x.globalAlpha = a; this.x.drawImage(this.D.icons, i % 8 * 128, (i >> 3) * 128, 128, 128, x, y, s, s); this.x.globalAlpha = 1; }
   face(h, x, y, s, a = 1, full = false) { const c = full ? [0, 0, 256, 256] : [[34, 48, 186, 186], [34, 52, 178, 178], [38, 40, 184, 184], [36, 34, 190, 190], [34, 44, 184, 184], [30, 30, 194, 194], [34, 36, 184, 184], [34, 40, 184, 184]][h] || [34, 40, 184, 184]; this.x.globalAlpha = a; this.x.drawImage(this.D.faces, h % 4 * 256 + c[0], (h >> 2) * 256 + c[1], c[2], c[3], x, y, s, s); this.x.globalAlpha = 1; }
-  /** what to press for a power: its key on a keyboard, its button in a headset (keys 0), nothing on a touch screen (3), where you press the power itself. inside: out on the field, not at the war table */
-  keyOf(hero, i, keys = 0, inside = true) { return HEROES[hero].ab[i].aim === AIM.PASSIVE || keys > 2 ? '' : keys ? 'QERFQWER'[keys * 4 - 4 + i] : buttonFor(i, DASH[hero], !inside); }
+  /** what to press for a power: its key on a keyboard, its button in a headset (keys 0), nothing on a touch screen (3), where you press the power itself. inside: out on the field, not at the war table. pick: to pick it after a level-up, which goes for the ones that are always on as well */
+  keyOf(hero, i, keys = 0, inside = true, pick = false) { return !pick && HEROES[hero].ab[i].aim === AIM.PASSIVE || keys > 2 ? '' : keys ? 'QERFQWER'[keys * 4 - 4 + i] : buttonFor(i, DASH[hero], !inside); }
   wide(s, size, font = B) { this.x.font = `${font === G || font === B ? 600 : 500} ${size}px ${font}`; return this.x.measureText(s).width; }
   button(s, x, y, w, h, id, a = 0, size = 28, on = false) { const k = this.zone(x, y, w, h, id, a) || on; this.card(x, y, w, h, k ? C.brass : C.slate2, C.brass, 2, 7); this.mid(s, x, y, w, h, size, k ? C.ink : C.pale); }
   bar(x, y, w, h, v, c, s, size) { this.card(x, y, w, h, '#0b0912', null, 0, 5); if (v > .01) this.card(x + 2, y + 2, (w - 4) * Math.min(1, v), h - 4, c, null, 0, 4); this.mid(s, x, y, w, h, size, C.pale); }
@@ -61,8 +61,8 @@ export class Score extends Pane {
   }
   /** a level-up waits for you: which button picks which power. Dim ones are as high as they can be for now */
   picks(u) {
-    const w = 218, x0 = 1200 - 4 * w; this.card(0, 122, 1200, 68, 'rgba(15,13,23,.9)', C.sun, 2, 10); this.txt('Level ' + u.level, 20, 150, 30, C.sun, G); this.txt(u.points > 1 ? `pick ${u.points} powers` : 'pick a power', 20, 179, 26, C.pale, B, 'left', 290);
-    for (let i = 0; i < 4; i++) { const x = x0 + i * w, a = HEROES[u.hero].ab[i], on = u.ranks[i] < rankCap(i, u.level), k = this.keyOf(u.hero, i, this.keys, this.inside); this.icon(ICON(u.hero, i), x, 129, 54, on ? 1 : .3); if (k) this.txt(k, x + 62, 150, k.length > 1 ? 23 : 28, on ? C.aqua : '#5f6a6c', B, 'left', 148); this.txt(a.name, x + 62, k ? 177 : 165, 22, on ? C.pale : '#6e685f', B, 'left', 148); }
+    const w = 218, x0 = 1200 - 4 * w; this.card(0, 122, 1200, 68, 'rgba(15,13,23,.9)', C.sun, 2, 10); this.txt(u.alive ? 'Level ' + u.level : 'Back in ' + Math.ceil(u.respawn), 20, 150, 30, C.sun, G); this.txt(u.points > 1 ? `pick ${u.points} powers` : 'pick a power', 20, 179, 26, C.pale, B, 'left', 290);
+    for (let i = 0; i < 4; i++) { const x = x0 + i * w, a = HEROES[u.hero].ab[i], on = u.ranks[i] < rankCap(i, u.level), k = this.keyOf(u.hero, i, this.keys, this.inside, true); this.icon(ICON(u.hero, i), x, 129, 54, on ? 1 : .3); if (k) this.txt(k, x + 62, 150, k.length > 1 ? 23 : 28, on ? C.aqua : '#5f6a6c', B, 'left', 148); this.txt(a.name, x + 62, k ? 177 : 165, 22, on ? C.pale : '#6e685f', B, 'left', 148); }
   }
 }
 export class Shop extends Pane {
