@@ -40,8 +40,8 @@ export class FirstPerson {
     const n = 28, G = new THREE.BufferGeometry(), I = []; this.arcP = new Float32Array((n + 1) * 6); this.arcN = n; G.setAttribute('position', new THREE.BufferAttribute(this.arcP, 3).setUsage(THREE.DynamicDrawUsage)); const t = new Float32Array((n + 1) * 4); for (let i = 0; i <= n; i++) { t[i * 4] = t[i * 4 + 2] = i / n; t[i * 4 + 1] = -1; t[i * 4 + 3] = 1; if (i < n) I.push(i * 2, i * 2 + 1, i * 2 + 2, i * 2 + 2, i * 2 + 1, i * 2 + 3); } G.setAttribute('aT', new THREE.BufferAttribute(t, 2)); G.setIndex(I);
     this.arc = new THREE.Mesh(G, mat('arc', 'attribute vec2 aT; varying vec2 vT; void main(){ vT = aT; gl_Position = projectionMatrix * viewMatrix * vec4(position, 1.); }', 'uniform vec3 tint; varying vec2 vT; void main(){ float a = (1. - vT.y * vT.y) * smoothstep(0., .08, vT.x), f = .45 + .55 * smoothstep(.35, .5, abs(fract(vT.x * 7. - time * 1.6) - .5) * 2.); gl_FragColor = vec4(tint * a * f * 1.5 + a * a * a * .5, 1.); }', { tint: { value: V3(1, .2, .5) } }, { transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide })); this.arc.frustumCulled = false; this.arc.visible = false; this.arc.renderOrder = 7; g.scene.add(this.arc);
     this.mark = new Reticle(g.scene); this.mark2 = new Reticle(g.scene); this.aimAt = this.on = null;          // a ring for the hand that throws, and one for the left when it aims an ability meanwhile
-    // one dark sheet in front of the eyes, for the while that you are dead. As long as you live nothing covers or colours your view
-    this.sheet = new THREE.Mesh(new THREE.PlaneGeometry(5, 5), new THREE.MeshBasicMaterial({ color: 0, transparent: true, opacity: 0, depthTest: false, depthWrite: false, toneMapped: false })); this.sheet.position.z = -.5; this.sheet.renderOrder = 90; this.sheet.frustumCulled = false; this.sheet.visible = false; g.cam.add(this.sheet);
+    // one dark sheet in front of the eyes, for the while that you are dead. It lies behind the panels, which the dead still read and press. As long as you live nothing covers or colours your view
+    this.sheet = new THREE.Mesh(new THREE.PlaneGeometry(5, 5), new THREE.MeshBasicMaterial({ color: 0, transparent: true, opacity: 0, depthTest: false, depthWrite: false, toneMapped: false })); this.sheet.position.z = -.5; this.sheet.renderOrder = 19; this.sheet.frustumCulled = false; this.sheet.visible = false; g.cam.add(this.sheet);
   }
   get u() { return this.g.S.sim && this.g.S.sim.player; }
   /** Puts you at your hero's feet, facing the fight. From here on only your own trigger throws: a swing begun on the war table is dropped */
@@ -87,6 +87,8 @@ export class FirstPerson {
     const want = +(this.third || !u.alive); if (want !== this.backV && this.pend !== want) { this.pend = want; this.g.fade(() => { this.backV = +(this.third || !this.u.alive); this.pend = undefined; }); } const bk = this.backV || 0, by = this.body, ox = -Math.sin(by) * 2.3 * bk + Math.cos(by) * -.5 * bk, oz = -Math.cos(by) * 2.3 * bk - Math.sin(by) * -.5 * bk;
     rig.rotation.set(0, this.rigYaw, 0); rig.position.set(p.x + ox - rx(headL.p.x, headL.p.z), p.y + this.lift + .35 * bk, p.z + oz - rz(headL.p.x, headL.p.z)); rig.updateMatrixWorld(true); this.g.placeHands(); this.headYaw = wrap(this.rigYaw + headL.yaw + Math.PI); const d = wrap(this.headYaw - this.body), lim = this.speedV > .4 ? .12 : .62; if (Math.abs(d) > lim) this.body = wrap(this.body + clamp(d - Math.sign(d) * lim, -dt * 7, dt * 7)); this.yaw = this.headYaw; this.crouch = clamp(this.lift + headL.p.y - this.eye, -.7, .12);
   }
+  /** is this tower too far away to be hurt from here? On the very edge of its reach the answer changes at most every .4 seconds, or the mark would flicker as your head sways */
+  away(t) { const S = this.g.S, b = S.sim.beyond(this.u, t); if (t !== this.awayOf || b !== this.awayIs && S.time > this.awayAt) { this.awayOf = t; this.awayIs = b; this.awayAt = S.time + .4; } return this.awayIs; }
   /** the right stick: turns you on the spot, round your own head */
   turnBy(a) { if (this.rigYaw === undefined) return; this.rigYaw = wrap(this.rigYaw + a); this.body = wrap(this.body + a); }
   // ---------------------------------------------------------------- targets
@@ -114,7 +116,7 @@ export class FirstPerson {
     }
     // the line itself is on somebody too far off to home in on: it is them you mean, and the help must not hand your throw to a creep beside them
     if (t && by > 0 && hit && free && !hit.isBuilding && (hit.kind === K.HERO || t.kind !== K.HERO)) t = null;
-    if (t) return { p: tp, n: t.team === u.team ? 'ally' : 'foe', t, hit: t }; if (hit) return { p: hp || o.clone().addScaledVector(d, Math.max(from + .2, hk)), n: hit.invuln ? 'wall' : 'far', t: null, hit }; return { p: o.clone().addScaledVector(d, end), n, t: null, hit: null };
+    if (t) return { p: tp, n: t.team === u.team ? 'ally' : 'foe', t, hit: t }; if (hit) return { p: hp || o.clone().addScaledVector(d, Math.max(from + .2, hk)), n: hit.invuln || this.away(hit) ? 'wall' : 'far', t: null, hit }; return { p: o.clone().addScaledVector(d, end), n, t: null, hit: null };
   }
   /** the enemy you most plainly mean: near the ray, in reach, heroes first. cast: only those an ability can be aimed at, so no buildings and none of your own */
   seek(reach, cone = this.g.S.xr ? .30 : .20, ally = false, cast = false) {

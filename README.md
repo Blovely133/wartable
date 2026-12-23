@@ -6,6 +6,8 @@ A five-a-side hero battle you fight from inside your hero, in a VR headset's bro
 
 Three lanes, two towers each, creeps every 26 seconds, gold for last hits, a shop with 12 items, a river boss, and eleven heroes. You start in the fountain at home, come back to life in it, and its water heals you. Break the enemy Heart to win. The other nine heroes are bots with three skill levels, the easiest unless you choose otherwise.
 
+The basics are the ones Dota players know. When you are dead you can pay to be back at once, once in five minutes. Old Fenmaw, the boss at the river, leaves a second life to one of the heroes who slay him. Gold lies at the river when the first creeps march and again later, and pays the whole side. First blood brings 100 gold more. Creeps turn on whoever strikes a hero beside them. A throw from further away than a tower reaches does nothing to it, and alone you barely scratch the ones behind the first.
+
 ## Controls
 
 | | Headset | Keyboard and mouse | Phone |
@@ -17,7 +19,7 @@ Three lanes, two towers each, creeps every 26 seconds, gold for last hits, a sho
 | Pick an ability after a level-up | press its button | press its key | tap it |
 | Blink, dash, roll or leap | hold left trigger, let go | hold Space or right click | hold its button |
 | Cancel an aim | left squeeze | right click | |
-| Shop, recall | point at your belt | B, H | top left |
+| Shop, recall (when you are dead: back at once) | point at your belt | B, H | top left |
 | War table | click left stick | M or Tab | War table button |
 | See yourself | click right stick | V or mouse wheel | |
 
@@ -48,6 +50,7 @@ js/settings.js                           how the stick turns you and what each b
 tests/match.mjs                          whole bot matches with no graphics: node tests/match.mjs 20
 tests/throw.mjs tests/zeus.mjs           hand-aimed throws, and Zeus's powers, also with no graphics
 tests/trio.mjs                           the twelve powers of Claudia, Marina and Gigi, also with no graphics
+tests/home.mjs tests/basics.mjs          the fountain and the way out, and the other basic rules, also with no graphics
 tests/sound.mjs                          every sound the game asks for is there and has a level
 tests/paint.mjs                          every figure wears its own paint and keeps its head far away
 tests/net.mjs                            the game starts although the Wi-Fi drops out for a moment

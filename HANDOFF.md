@@ -18,6 +18,7 @@ A five-a-side, three-lane hero battle played in first person in the Quest browse
 | Aim with the controller, throw with the trigger | Done: ring and line where the hand points, real weapons in flight, a throw needs no target |
 | Claudia, Marina, Gigi | Playable: a body, four powers, bots, sounds, a voice, portrait and table figure each. Rules in `abilities.js`, looks in `spells.js` |
 | Zeus | Playable, with his own body, bots, effects, sounds, voice and portrait |
+| Basic rules as in Dota | Two batches, done. First: half a minute together in the fountain, the way out to the front tower, a recall that hits do not break, the deadly enemy fountain. Second: the dead buy themselves back, creeps turn on whoever strikes a hero beside them, towers reach 12 paces and shrug off what is thrown from further away, Old Fenmaw gives a second life, gold runes, first blood. Matches between bots last 16, 20 and 18 minutes on the three levels, at most a minute longer than before. What the game explains only once a match goes through `once()` in `vfx.js` |
 | Sounds | Done with ElevenLabs: 129 effects, 5 pieces of music, 88 spoken lines. Measured and checked, but nobody has listened to them yet |
 | New sculpted models | **Solenne, Claudia, Marina, Gigi, Garrun and Zeus are in the game.** Sable is being built |
 | Gentle light | Done, see section 3 |
@@ -46,13 +47,15 @@ npx http-server . -a 127.0.0.1 -p 8099 -c-1        # then http://127.0.0.1:8099
 | `node tests/match.mjs 60 9000 10` | whole matches between bots finish, and how each hero does | 60 of 60 finish, 28 to 32 |
 | `node tests/zeus.mjs` | his four powers, and that no lightning flickers | 46 of 46 |
 | `node tests/trio.mjs` | the twelve powers of Claudia, Marina and Gigi, and bots that use them | all good |
+| `node tests/home.mjs` | the start in the fountain, the way back into the fight, what a tower answers | all good |
+| `node tests/basics.mjs` | buying yourself back, creeps that turn on you, reach of towers, second life, gold runes, first blood | all good |
 | `node tests/sound.mjs` | every sound the code asks for exists and has a level | 9 of 9 |
 | `node tests/paint.mjs` | every figure's shape and paint come from the same model, and nobody loses their head in the far version | all 20 |
 | `node tests/net.mjs` | the game starts although files fail to arrive at first | 4 of 4 |
-| `node tests/flat.mjs` | mouse, keys and touch | 48 of 48 |
-| `node tests/headset.mjs` | every control in an emulated Quest 3 | 90 of 90 |
+| `node tests/flat.mjs` | mouse, keys and touch | 76 of 76 |
+| `node tests/headset.mjs` | every control in an emulated Quest 3 | 93 of 93 |
 | `node tests/heroes.mjs` | every hero through every power, seen from inside and above | 11 of 11 |
-| `node tests/light.mjs` | nothing flashes or whites out, no power and no running (section 3) | 15 of 15 |
+| `node tests/light.mjs` | nothing flashes or whites out, no power and no running (section 3) | 19 of 19 |
 
 The browser tests need `playwright-core`, Chrome and a local server (`GAME`, port 8099 if you say nothing). Run all of them before anything goes to `main`, and `heroes` and `light` whenever a hero or an effect changes. Run `headset` by itself: it works in real time and misses things when the computer is busy. `node tools/dev/soak.mjs 8` plays a long match with one hero and says whether anything keeps growing. `node tools/dev/crowd.mjs 9,10,8,0,1 10,8,9,2,5` counts what one eye has to draw when ten chosen heroes fight in front of you: about 650,000 triangles at worst, and only the nearest four or five heroes get their finest version (`ration` in `field.js`).
 

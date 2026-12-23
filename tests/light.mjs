@@ -2,11 +2,12 @@
 // a flash is a patch of 5 by 5 degrees that gets a tenth of full white brighter and then darker again. More than three of those a second may touch no more than a speck of the view, and no spell may turn the view white.
 //   node tests/light.mjs          every hero, four browsers side by side, about 40 s
 //   node tests/light.mjs 2,6      only these heroes, with every number
+//   node tests/light.mjs signs    only what the basic rules show you: a coin at the river, somebody with a second life
 //   node tests/light.mjs run      only running: the ground that goes by under your feet must not flicker either, and nothing may be darkened to hide it
 import { open } from './lib.mjs'; import { HEROES } from '../js/data.js'; import { spawn } from 'node:child_process'; import { fileURLToPath } from 'node:url';
 const SPECK = .03, RUN = .055, WHITE = .25, STEP = .15, arg = process.argv[2]; let good = 0, bad = 0;
 if (!arg) {
-  await Promise.all([0, 1, 2, 3].map(k => HEROES.map((_, i) => i).filter(i => i % 4 === k).join()).filter(Boolean).concat('run').map(set => new Promise(done => { let t = ''; const c = spawn(process.execPath, [fileURLToPath(import.meta.url), set, 'brief'], { stdio: ['ignore', 'pipe', 'inherit'] }); c.stdout.on('data', d => t += d); c.on('close', () => { const m = /RESULT (\d+) passed, (\d+) failed/.exec(t); process.stdout.write(t.replace(/^RESULT.*\r?\n?/m, '')); if (m) { good += +m[1]; bad += +m[2]; } else { bad++; console.log('FAIL  heroes ' + set + ' did not finish'); } done(); }); })));
+  await Promise.all([0, 1, 2, 3].map(k => HEROES.map((_, i) => i).filter(i => i % 4 === k).join()).filter(Boolean).concat('run', 'signs').map(set => new Promise(done => { let t = ''; const c = spawn(process.execPath, [fileURLToPath(import.meta.url), set, 'brief'], { stdio: ['ignore', 'pipe', 'inherit'] }); c.stdout.on('data', d => t += d); c.on('close', () => { const m = /RESULT (\d+) passed, (\d+) failed/.exec(t); process.stdout.write(t.replace(/^RESULT.*\r?\n?/m, '')); if (m) { good += +m[1]; bad += +m[2]; } else { bad++; console.log('FAIL  heroes ' + set + ' did not finish'); } done(); }); })));
   console.log(`RESULT ${good} passed, ${bad} failed`); process.exit(bad ? 1 : 0);
 }
 const { b, p } = await open({ w: 480, h: 480 }), rows = await p.evaluate(async heroes => {
@@ -28,6 +29,13 @@ const { b, p } = await open({ w: 480, h: 480 }), rows = await p.evaluate(async h
     } };
   };
   const out = [], q = Math.SQRT1_2, D = 3;
+  if (heroes[0] === 'signs') {
+    const scene = (where, sec, go) => { W.ui('hero', 5); W.ui('start'); for (let i = 0; i < 60; i++) frame(); const S = W.S.sim, u = me(), foe = S.heroes.find(e => e.team !== u.team); S.waveT = S.runeT = S.bossT = 1e9; S.units = S.units.filter(e => !e.isCreep); S.acquire = () => null; for (const e of S.units) if (e.isBuilding) e.cd = 1e9; for (const e of S.heroes) if (e !== u) { e.bot = false; e.stun = 1e9; e.x = e.px = 60; e.y = e.py = -60; } u.points = 0; u.x = u.px = -20; u.y = u.py = 20; W.fps.enter(2.356); W.fps.pitch = -.08; for (let k = 0; k < 150; k++) frame(); const m = meter(), at = [-20 + D * q, 20 - D * q]; for (let k = 0; k < 72 * sec; k++) { go(k, S, u, foe, at); frame(); m.see(); } out.push({ where, ...m.F }); }, put = (e, [x, y]) => { e.x = e.px = x; e.y = e.py = y; };
+    scene('gold at the river, and taking it', 6, (k, S, u, foe, at) => { if (k === 20) Object.assign(S.runes[0], { x: at[0], y: at[1], kind: 3 }); if (k === 200) put(u, at); });
+    scene('the second life when Old Fenmaw falls', 6, (k, S, u, foe, at) => { if (k === 20) S.damage(u, S.boss = S.neutral(6, ...at, -2), 1e6, 2); });
+    scene('falling with it and rising', 8, (k, S, u) => { if (k === 20) { u.twiceT = 300; S.damage(null, u, 1e6, 2); } });
+    scene('an enemy who does the same', 8, (k, S, u, foe, at) => { if (k === 20) { put(foe, at); foe.twiceT = 300; } if (k === 90) S.damage(u, foe, 1e6, 2); }); return out;
+  }
   if (!heroes.length) for (const [where, x, y, yaw] of [['down a lane', -20, 20, 2.356], ['past a tower', -50, 0, Math.PI], ['over the stones at home', -45, 52, 1.6], ['over the stones of the other side', 45, -52, -1.54]]) {
     W.ui('hero', 5); W.ui('start'); for (let i = 0; i < 60; i++) frame(); const S = W.S.sim, u = me(); S.waveT = 1e9; S.units = S.units.filter(e => !e.isCreep); S.acquire = () => null; for (const e of S.units) if (e.isBuilding) e.cd = 1e9; for (const e of S.heroes) if (e !== u) { e.bot = false; e.x = e.px = e.y = e.py = 0; e.stun = 1e9; } u.points = 0; u.hp = u.maxhp = 1e5; u.x = u.px = x; u.y = u.py = y; W.fps.enter(yaw); W.fps.pitch = -.08; for (let k = 0; k < 150; k++) frame(); W.fps.keys.KeyW = true; const m = meter(); for (let k = 0; k < 72 * 3; k++) { frame(); m.see(); } W.fps.keys = {}; out.push({ where, went: Math.hypot(u.x - x, u.y - y), ...m.F });
   }
@@ -41,7 +49,8 @@ const { b, p } = await open({ w: 480, h: 480 }), rows = await p.evaluate(async h
     }
   }
   return out;
-}, arg === 'run' ? [] : arg.split(',').map(Number));
+}, arg === 'run' ? [] : arg === 'signs' ? [arg] : arg.split(',').map(Number));
+if (arg === 'signs') { for (const r of rows) { const ok = r.over <= SPECK && r.white <= WHITE && r.step <= STEP; ok ? good++ : bad++; console.log(`${ok ? 'PASS' : 'FAIL'}  ${r.where}: ${r.most} flashes a second at most, more than 3 in ${(r.over * 100).toFixed(1)}% of the view, ${(r.white * 100).toFixed(1)}% white, biggest step ${r.step.toFixed(3)}`); } console.log(`RESULT ${good} passed, ${bad} failed`); await b.close(); process.exit(bad ? 1 : 0); }
 if (arg === 'run') { for (const r of rows) { const ok = r.went > 6 && r.over <= RUN; ok ? good++ : bad++; console.log(`${ok ? 'PASS' : 'FAIL'}  running ${r.where}: more than 3 flashes a second in ${(r.over * 100).toFixed(1)}% of the view (${r.went.toFixed(0)} paces)`); } console.log(`RESULT ${good} passed, ${bad} failed`); await b.close(); process.exit(bad ? 1 : 0); }
 const pc = v => (v * 100).toFixed(1) + '%', always = r => !HEROES[r.H].ab[r.i].cd?.some?.(c => c > 0) || /always/i.test(r.no);
 for (const H of new Set(rows.map(r => r.H))) {
