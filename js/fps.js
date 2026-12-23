@@ -168,6 +168,7 @@ export class FirstPerson {
           if (this.blows[+l]) { const v = [thumb, backH, fing]; if (b.tilt && b.tilt[+l]) v.push(b.tilt[+l][0]); this.strike(P, v, blade, this.blows[+l]); }
           if (b.tilt && b.tilt[+l]) b.tilt[+l] = new THREE.Quaternion().setFromAxisAngle(b.tilt[+l][0].applyQuaternion(inv), b.tilt[+l][1]).toArray();
         }
+        if (S.xr && !(l ? m.grip2 || m.side === 'l' : m.side !== 'l')) { const ax = V3().crossVectors(fing, thumb).normalize(); for (const v of [thumb, backH, fing]) v.applyAxisAngle(ax, .5); }          // a hand that holds nothing lies slanted on the controller, as yours does. Square to the handle, its wrist looks broken
         // T-pose axes (thumb forward, back of the hand up, fingers out) turned onto the real hand
         const X = fing.clone().multiplyScalar(l ? 1 : -1), M = new THREE.Matrix4().makeBasis(X, backH, thumb); if (M.determinant() < 0) { backH.negate(); M.makeBasis(X, backH, thumb); } Q = new THREE.Quaternion().setFromRotationMatrix(M).premultiply(inv); const grip = l ? (m.grip2 || (m.side === 'l' ? m.grip : null)) : m.side === 'l' ? null : m.grip, w = grip ? V3(...grip) : V3(J[bn * 3] + (l ? .085 : -.085), J[bn * 3 + 1] - .02, J[bn * 3 + 2] + .01); w.sub(V3(J[bn * 3], J[bn * 3 + 1], J[bn * 3 + 2])).applyQuaternion(Q); b.toModel(P).sub(w); b.reach(l ? 'l' : 'r', P, Q, V3(l ? .75 : -.75, -.75, -.35));
       }
