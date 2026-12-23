@@ -1,0 +1,5 @@
+// Every figure wears its own paint: node tests/paint.mjs
+// Shapes are packed for all figures at once, paint only for those that were named. So a new shape can end up in old paint, which no other test can see.
+import fs from 'node:fs'; import zlib from 'node:zlib'; import { createHash } from 'node:crypto'; const D = new URL('../assets/fp/', import.meta.url), read = f => fs.readFileSync(new URL(f, D)), sha = b => createHash('sha1').update(b).digest('hex').slice(0, 12), { chars } = JSON.parse(read('actors.json')), S = JSON.parse(read('paint.json')); let bad = 0;
+for (const n in chars) { const s = S[n], w = !s ? 'has no stamp' : chars[n].paint !== s[0] ? 'has a new shape and old paint: ship.sh ' + n : sha(read(n + '.webp')) !== s[1] ? 'has a picture (webp) of another version' : sha(zlib.gunzipSync(read(n + '.astc.gz'))) !== s[2] ? 'has a headset picture (astc) of another version' : ''; if (w) { bad++; console.log('FAIL  ' + n + ' ' + w); } }
+console.log(bad ? bad + ' failed' : `all good (${Object.keys(chars).length} figures)`); process.exit(bad ? 1 : 0);

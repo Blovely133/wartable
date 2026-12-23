@@ -79,6 +79,7 @@ export class Over extends Pane {
   draw() {
     const S = this.sim; if (!S) return; const p = this.paused, w = S.winner === 0; this.card(0, 0, 1200, 800, 'rgba(15,13,23,.96)', C.brass, 4, 16); this.mid(p ? 'Paused' : w ? 'Victory' : 'Defeat', 0, 24, 1200, 100, 92, p ? C.pale : w ? C.sun : C.dusk, G); this.mid(`${mmss(S.time)}    ${S.score[0]} – ${S.score[1]}`, 0, 120, 1200, 40, 32, C.dust, M); const n = [0, 0];
     for (const h of S.heroes) { const i = n[h.team]++, x = 40 + h.team * 570, y = 184 + i * 94; this.card(x, y, 550, 86, h.player ? C.slate2 : C.slate, h.player ? C.green : null, 2, 8); this.face(h.hero, x + 6, y + 4, 78); this.txt(`${HEROES[h.hero].name}  ${h.level}`, x + 96, y + 36, 29, C.pale); this.txt(`${h.kills} / ${h.deaths} / ${h.assists}    ${h.cs} cs    ${h.worth | 0} gold`, x + 96, y + 68, 24, C.dust, M, 'left', 285); h.items.forEach((it, k) => this.icon(ITEM_ICON0 + it, x + 390 + k % 3 * 50, y + 1 + (k / 3 | 0) * 43, 41)); }
+    if (p && this.rate) { this.txt(`${Math.round(this.rate)} pictures a second`, 40, 722, 24, C.dust, M, 'left', 280); this.txt(`detail ${Math.round(this.detail * 100)}%`, 40, 754, 24, C.dust, M); }          // so that a player can tell us how it runs on their headset
     if (p) { this.button('Resume', 330, 690, 260, 76, 'resume', 0, 38); this.button('Leave match', 610, 690, 260, 76, 'again', 0, 38); } else this.button('Play again', 450, 690, 300, 76, 'again', 0, 38);
   }
 }

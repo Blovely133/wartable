@@ -61,7 +61,7 @@ export function newMatch(demo) {
   if (demo) { fps.leave(); for (let i = 0; i < 700; i++) S.sim.step(); S.sim.events.length = 0; pose(); if (S.xr) S.seat = performance.now(); } else { fps.enter(2.356); board.focus = { x: -48, y: 46 }; board.zoom = .04; board.yaw = 0; S.follow = true; say('Creeps march in eight seconds', C.pale, 5); if (!S.xr && !coarse()) grabMouse(); } layout(); setPanes();
 }
 export function say(m, c = C.pale, t = 3.2) { const p = P.score.p; p.msg = m; p.msgC = c; p.msgT = t; }
-function pause(on) { if (on && S.state === 'play') { S.state = 'pause'; S.firing = false; S.aim = -1; P.over.p.paused = true; setPanes(); } else if (!on && S.state === 'pause') { S.state = 'play'; P.over.p.paused = false; setPanes(); if (inFP() && !S.xr && !coarse()) grabMouse(); } }
+function pause(on) { if (on && S.state === 'play') { S.state = 'pause'; S.firing = false; S.aim = -1; Object.assign(P.over.p, { paused: true, rate: S.rate, detail: field.quality }); setPanes(); } else if (!on && S.state === 'pause') { S.state = 'play'; P.over.p.paused = false; setPanes(); if (inFP() && !S.xr && !coarse()) grabMouse(); } }
 const fadeTo = f => { fadeGo = 1; fadeDo = f; };
 /** 'fp' stands you on the field as your hero, 'table' shows the whole war from above */
 export function setView(v) {
@@ -102,7 +102,7 @@ function tick(dt) {
 // ---------------------------------------------------------------- frame
 let prev = 0; const fwd = V(0, 0, -1), eyeB = V();
 function frame(t, xf) {
-  const dt = Math.min(.25, (t - prev) / 1000 || .016); prev = t; if (S.state === 'load') return; S.time += dt; S.frames++; renderer.info.reset(); if (S.xr && xf) { readHands(xf); pace(dt); } if (S.xr) inFP() ? vrFP(dt) : vr(dt);
+  const dt = Math.min(.25, (t - prev) / 1000 || .016); prev = t; if (S.state === 'load') return; S.time += dt; S.frames++; if (S.state === 'play') { const k = S.run ||= { n: 0, t: 0 }; k.n++; k.t += dt; if (k.t > 5) { S.rate = k.n / k.t; k.n = k.t = 0; } } renderer.info.reset(); if (S.xr && xf) { readHands(xf); pace(dt); } if (S.xr) inFP() ? vrFP(dt) : vr(dt);
   if (dark > 0) { dark = S.state === 'pause' ? dark : dark - dt; if (!fadeDo) { fade = 1; fadeGo = 0; } }
   if (fade !== fadeGo || fade > 0) { fade = fadeGo > fade ? Math.min(fadeGo, fade + dt * 9) : Math.max(fadeGo, fade - dt * 7); if (fade >= 1 && fadeGo === 1) { fadeGo = 0; const f = fadeDo; fadeDo = null; f && f(); } veil.visible = fade > 0; veil.material.opacity = fade; }
   if (S.state === 'over' && !S.overShown && performance.now() > S.overAt) { S.overShown = true; P.shop.p.visible = false; setPanes(); } hudT -= dt; if (hudT <= 0) { hudT = .1; panels(); } inFP() ? frameFP(dt) : frameTable(dt);
