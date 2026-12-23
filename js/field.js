@@ -2,17 +2,21 @@
 import { THREE, G, astcWorks } from './gfx.js';
 import { W, U, mat, Shadows, texture } from './world.js';
 import { Actors, readActors, CASTS } from './actors.js';
-import { K, TICK } from './data.js';
+import { Thrown } from './thrown.js';
+import { K, TICK, HEROES, CAST, TALL, tall } from './data.js';
 import { O } from './sim.js';
+/** how high the middle of a leap is, in paces */
+export const HOP = 2.2;
+export { CAST, TALL, tall };
 const V3 = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), clamp = (v, a, b) => v < a ? a : v > b ? b : v, lerpA = (a, b, t) => { let d = (b - a) % 6.28319; if (d > Math.PI) d -= 6.28319; if (d < -Math.PI) d += 6.28319; return a + d * t; };
-export const CAST = ['garrun', 'wrenna', 'cindra', 'maelis', 'sable', 'solenne', 'tamaya', 'footman', 'acolyte', 'husk', 'priest', 'siege_sun', 'siege_dusk', , , , , , , , , 'boar', 'brute', 'fenmaw'];
 const BUILD = { 13: 'tower_sun', 14: 'tower_dusk', 15: 'rax_sun', 16: 'rax_dusk', 17: 'core_sun', 18: 'core_dusk', 19: 'fountain_sun', 20: 'fountain_dusk' }, WATER = -.56, HALF = 75;
-export const TALL = { garrun: 2.15, wrenna: 2.1, cindra: 2.2, maelis: 2.15, sable: 2.0, solenne: 2.15, tamaya: 2.1, footman: 1.52, acolyte: 1.58, husk: 1.6, priest: 1.7, siege_sun: 1.65, siege_dusk: 1.65, boar: 1.35, brute: 3.0, fenmaw: 3.1 };
 
+/** heroes nobody has modelled yet: they borrow Maelis's body, and he needs room to draw them too */
+const bare = chars => HEROES.map(h => h.key).filter(k => !chars[k]);
 export async function loadField(renderer, get) {
   const astc = astcWorks(renderer), tx = (n, o) => texture(n, get, astc, o), [wj, wb, aj, ab] = await Promise.all([get('fp/world.json', 'json'), get('fp/world.bin'), get('fp/actors.json', 'json'), get('fp/actors.bin')]), maps = {};
   const names = Object.keys(aj.chars); const [tiles, nature, builds, macro, splat, light, sky] = await Promise.all([tx('tiles', { array: true, repeat: true, aniso: 4 }), tx('nature', { array: true, repeat: true, aniso: 2 }), tx('builds', { array: true, aniso: 4 }), tx('macro', { aniso: 4 }), tx('splat', { linear: true }), tx('light', { linear: true }), tx('sky', { webp: true }), ...names.map(async n => { maps[n] = await tx(n); })]);
-  for (const t of [tiles, nature, builds]) if (t.userData.fill) { renderer.initTexture(t); await t.userData.fill(renderer); } for (const n in aj.chars) aj.chars[n].cap = { footman: 44, husk: 44, acolyte: 24, priest: 24, boar: 24, brute: 8, siege_sun: 8, siege_dusk: 8 }[n] || 3;
+  for (const t of [tiles, nature, builds]) if (t.userData.fill) { renderer.initTexture(t); await t.userData.fill(renderer); } for (const n in aj.chars) aj.chars[n].cap = { footman: 44, husk: 44, acolyte: 24, priest: 24, boar: 24, brute: 8, siege_sun: 8, siege_dusk: 8, maelis: 3 + 3 * bare(aj.chars).length }[n] || 3;
   return { json: wj, bin: wb, chars: readActors(aj, ab, maps), tiles, nature, builds, macro, splat, light, sky };
 }
 // ---------------------------------------------------------------- shaders
@@ -63,7 +67,7 @@ export class Field {
     const hd = new Uint16Array(151 * 151); for (let i = 0; i < hd.length; i++) hd[i] = THREE.DataUtils.toHalfFloat(this.H[i] * U); const ht = new THREE.DataTexture(hd, 151, 151, THREE.RedFormat, THREE.HalfFloatType); ht.minFilter = ht.magFilter = THREE.LinearFilter; ht.needsUpdate = true; this.heights = ht;
     this.terrain(); const wg = new THREE.PlaneGeometry(14 * U, 212 * U, 1, 1); wg.rotateX(-Math.PI / 2); wg.rotateY(Math.PI / 4); const wp = wg.attributes.position; for (let i = 0; i < wp.count; i++) wp.setY(i, WATER); const wm = new THREE.Mesh(wg, mat('river', ...WATERS, { heights: { value: ht }, detail: { value: detail } }, { transparent: true, depthWrite: false })); wm.renderOrder = 1; wm.frustumCulled = false; R.add(wm);
     const sg = new THREE.SphereGeometry(1, 32, 24); const sk = new THREE.Mesh(sg, mat('sky', ...SKY, { map: { value: D.sky } }, { side: THREE.BackSide, depthWrite: false, depthTest: false })); sk.renderOrder = -10; sk.frustumCulled = false; R.add(sk); D.sky.wrapS = THREE.RepeatWrapping;
-    this.shadows = new Shadows(1024, 12); this.actors = new Actors(D, R, this.shadows); renderer.setRenderTarget(this.shadows.rt); renderer.clear(); renderer.setRenderTarget(null); this.nature(renderer); this.buildings(); this.grass(); this.live = new Map(); this.ghosts = []; this.me = null; this.extra = []; this.eye = V3(); this.fwd = V3(0, 0, -1); this.tmp = V3(); this.hot = -1;
+    this.shadows = new Shadows(1024, 12); this.actors = new Actors(D, R, this.shadows); this.thrown = new Thrown(D.chars, R); for (const k of bare(D.chars)) { D.chars[k] = { ...D.chars.maelis, name: k }; console.warn(`${k} has no packed model yet and borrows Maelis's`); } renderer.setRenderTarget(this.shadows.rt); renderer.clear(); renderer.setRenderTarget(null); this.nature(renderer); this.buildings(); this.grass(); this.live = new Map(); this.ghosts = []; this.me = null; this.extra = []; this.eye = V3(); this.fwd = V3(0, 0, -1); this.tmp = V3(); this.hot = -1;
   }
   hAt(X, Z) { const x = clamp(X + HALF, 0, 149.99), z = clamp(Z + HALF, 0, 149.99), i = x | 0, j = z | 0, fx = x - i, fz = z - j, k = j * 151 + i, h = this.H; return (h[k] * (1 - fx) + h[k + 1] * fx) * (1 - fz) + (h[k + 151] * (1 - fx) + h[k + 152] * fx) * fz; }
   /** the part of the height map the simulation knows about */
@@ -97,25 +101,25 @@ export class Field {
     for (const n in this.bk) for (const p of this.bk[n]) p.flush();
   }
   /** what the body should be doing, read from the simulation */
-  drive(u, a, al, dt, mine) {
-    const ia = 1 - al; let x = u.px * ia + u.x * al, y = u.py * ia + u.y * al; if (mine || Math.abs(u.x - u.px) + Math.abs(u.y - u.py) > 5) { x = u.x; y = u.y; } a.x = x * U; a.z = y * U; const gy = this.hAt(x, y) * U; a.y = gy; if (!mine) a.yaw = lerpA(u.pface, u.face, al); const vx = mine ? (u.gvx || 0) * U : (u.x - u.px) / TICK * U, vz = mine ? (u.gvy || 0) * U : (u.y - u.py) / TICK * U, e = 1 - Math.exp(-dt * 11), tele = Math.hypot(vx, vz) > 22; if (!tele) { a.vx += (vx - a.vx) * e; a.vz += (vz - a.vz) * e; }
+  drive(u, a, al, dt, mine, up = 0) {
+    const ia = 1 - al; let x = u.px * ia + u.x * al, y = u.py * ia + u.y * al; if (mine || Math.abs(u.x - u.px) + Math.abs(u.y - u.py) > 5) { x = u.x; y = u.y; } a.x = x * U; a.z = y * U; const gy = this.hAt(x, y) * U; a.y = gy + up * U; if (!mine) a.yaw = lerpA(u.pface, u.face, al); const vx = mine ? (u.gvx || 0) * U : (u.x - u.px) / TICK * U, vz = mine ? (u.gvy || 0) * U : (u.y - u.py) / TICK * U, e = 1 - Math.exp(-dt * 11), tele = Math.hypot(vx, vz) > 22; if (!tele) { a.vx += (vx - a.vx) * e; a.vz += (vz - a.vz) * e; }
     const sp = Math.hypot(a.vx, a.vz); a.speed = sp; let d = sp > .4 ? lerpA(0, Math.atan2(a.vx, a.vz) - a.yaw, 1) : 0; a.back = Math.abs(d) > 1.9; if (a.back) d -= Math.sign(d) * Math.PI; a.dirL += (clamp(d, -1.3, 1.3) - a.dirL) * (1 - Math.exp(-dt * 9)); const c = a.ch.clips;
     if (!u.alive) { if (a.kind !== 'death') { a.stop(); a.alt = 0; a.base('death', .12); } } else if (u.stun > 0 && c.stun) a.base('stun', .12); else if (u.chan > 0 && c.kneel) a.base('kneel', .3); else a.base(sp > .5 && u.knockT <= 0 ? 'move' : 'idle', sp > .5 ? .14 : .24);
-    if (u.an !== a.an) { if (a.an !== undefined && u.alive) { const pre = Math.max(.08, u.wind > 0 ? u.wind : .3), k = c['atk' + (u.an & 1)] ? 'atk' + (u.an & 1) : 'atk0'; if (c[k]) a.play(k, pre, Math.max(.25, u.cd - pre)); } a.an = u.an; }
+    if (u.an !== a.an) { if (a.an !== undefined && u.alive) { const pre = Math.max(.08, u.wind > 0 ? u.wind : .3), k = c['atk' + (u.an & 1)] ? 'atk' + (u.an & 1) : 'atk0'; if (c[k]) a.play(k, pre, Math.max(.25, u.cd - pre)); const now = u.wind > 0 ? u.wind : mine ? 0 : .3; a.release(now, clamp(u.cd - now - .42, .12, 1.1)); } a.an = u.an; }
     if (u.cn !== a.cn) { if (a.cn !== undefined && u.alive) { const n = (CASTS[a.ch.name] || [])[u.cs2]; if (n === 'charge') a.play(n, 0, 0, true, .06); else if (n) a.play(n, n === 'roll' ? 0 : .16, 0, n === 'roll', .05); } a.cn = u.cn; } if (a.acts.length && a.acts.at(-1).c === c.charge && u.dashT <= 0 && u.castt < 0) a.acts.at(-1).out = true; if (u.sn !== a.sn) { if (a.sn !== undefined && c.slam) a.play('slam', 0, 0, true); a.sn = u.sn; }
     if (u.hp < a.hp - u.maxhp * .018) a.flinch(clamp((a.hp - u.hp) / u.maxhp * 9, .5, 2.2)); a.hp = u.hp; a.flash = Math.max(0, a.flash - dt * 5); if (u.flash > .9 && a.flash < .05 && !mine) a.flash = .8;
     const T = a.tint; if (u.invis > 0) { T[0] = .5; T[1] = .4; T[2] = 1.1; a.shade += (.35 - a.shade) * e; } else a.shade += (1 - a.shade) * e; const hide = u.invis > 0 ? .46 : 1; if (u.alive) a.fade += clamp(hide - a.fade, -dt * 2.5, dt * 3); else if (u.kind === K.HERO && u.deadT > 1.9) a.fade = Math.max(0, a.fade - dt * .8);
     if (mine && u.alive) { T[0] = .5; T[1] = .8; T[2] = 1.2; } else if (u.invis <= 0) { T[0] = u.team ? 1.3 : 1.2; T[1] = u.team ? .3 : .8; T[2] = u.team ? 1.4 : .3; }
   }
   update(dt, sim, al, eye, fwd, opt = {}) {
-    this.dt = dt; W.time.value += dt; W.eye.value.copy(eye); this.eye.copy(eye); this.fwd.copy(fwd).setY(0); if (this.fwd.lengthSq() < .05) this.fwd.set(0, 0, 0); else this.fwd.normalize(); const A = this.actors, now = this.frame = (this.frame || 0) + 1, me = sim.me, all = !sim.player || opt.all; A.begin(); this.me = null; const c = opt.focus || eye;
+    this.dt = dt; W.time.value += dt; W.eye.value.copy(eye); this.eye.copy(eye); this.fwd.copy(fwd).setY(0); if (this.fwd.lengthSq() < .05) this.fwd.set(0, 0, 0); else this.fwd.normalize(); const A = this.actors, now = this.frame = (this.frame || 0) + 1, me = sim.me, all = !sim.player || opt.all; A.begin(); this.thrown.begin(dt); this.me = null; const c = opt.focus || eye;
     const show = (a, u, mine) => { const dx = a.x - eye.x, dz = a.z - eye.z, d = Math.hypot(dx, dz, (a.y + 1 - eye.y) * .5), big = u && u.kind === K.HERO || a.ch.name === 'fenmaw', q = this.quality; a.near = mine || d < 8 ? 2 : d < 17 ? 1 : 0; a.lag = (a.lag || 0) + dt; const step = d < 16 || now % 2 === (a.idn & 1) || a.fresh; if (step) { if (mine && opt.pose) opt.pose(a, a.lag); a.update(Math.min(.1, a.lag)); a.lag = 0; } const inV = d < 5 || (dx * this.fwd.x + dz * this.fwd.z) > d * .22 - 1.5; const keep = a.fade; if (opt.inside && !mine) { const h = Math.hypot(dx, dz) / Math.max(1, (a.unit ? a.unit.radius : .8) * 1.5); a.fade *= clamp((h - .40) / .42, 0, 1); }          // nobody's face fills yours
       if (a.fade > .02) A.add(a, inV && !(mine && opt.hideMe) ? (mine ? 0 : d < (big ? 7 : 4.6) * q ? 0 : d < (big ? 17 : 11) * q ? 1 : 2) : -1, keep > .6 && Math.hypot(a.x - c.x, a.z - c.z) < 12.5); a.fade = keep; };
-    for (const L of [sim.units, sim.corpses]) for (const u of L) { if (u.isBuilding) continue; const nm = CAST[u.model]; if (!nm || !this.D.chars[nm]) continue; let a = this.live.get(u.id); const vis = all || u.team === me || sim.seen(u, me) || !u.alive && a; if (!vis && !a) continue; if (!a) { a = A.make(nm); a.idn = u.id; a.fade = sim.time < 1 || u.kind === K.HERO ? 1 : 0; a.hp = u.hp; a.unit = u; this.live.set(u.id, a); } a.stamp = now; const mine = u === sim.player; if (!vis) { a.fade -= dt * 3.5; if (a.fade <= 0) { this.live.delete(u.id); continue; } } this.drive(u, a, al, dt, mine && opt.mine); if (mine) this.me = a; show(a, u, mine); }
+    for (const L of [sim.units, sim.corpses]) for (const u of L) { if (u.isBuilding) continue; const nm = CAST[u.model]; if (!nm || !this.D.chars[nm]) continue; let a = this.live.get(u.id); const vis = all || u.team === me || sim.seen(u, me) || !u.alive && a; if (!vis && !a) continue; if (!a) { a = A.make(nm); a.idn = u.id; a.fade = sim.time < 1 || u.kind === K.HERO ? 1 : 0; a.hp = u.hp; a.unit = u; this.live.set(u.id, a); } a.stamp = now; const mine = u === sim.player; if (!vis) { a.fade -= dt * 3.5; if (a.fade <= 0) { this.live.delete(u.id); continue; } } this.drive(u, a, al, dt, mine && opt.mine, u.kind === K.HERO ? sim.lift(u, al) * HOP : 0); if (mine) this.me = a; show(a, u, mine); }
     for (const [id, a] of this.live) if (a.stamp !== now) { this.live.delete(id); if (a.kind === 'death') this.ghosts.push(a); } this.ghosts = this.ghosts.filter(a => { a.gone = (a.gone || 0) + dt; a.speed = 0; if (a.gone > 1.2) { a.fade -= dt * .9; a.y -= dt * .05; } if (a.fade <= 0) return false; show(a); return true; }); for (const a of this.extra) show(a); A.end(); this.static(sim); this.focus = c;
   }
   /** 1 is everything, .5 keeps weaker headsets smooth */
   setQuality(q) { this.quality = q; this.gr.geometry.instanceCount = 2600 * clamp((q - .35) / .65, .2, 1) | 0; }
   shade(renderer) { this.shadows.render(renderer, this.focus); }
-  reset() { this.live.clear(); this.ghosts.length = 0; }
+  reset() { this.live.clear(); this.ghosts.length = 0; this.thrown.clear(); }
 }

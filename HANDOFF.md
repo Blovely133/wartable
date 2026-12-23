@@ -1,0 +1,115 @@
+# Wartable: notes for whoever works on it next
+
+A five-a-side, three-lane hero battle played in first person in the Quest browser. Plain ES modules, a vendored three.js, no build step.
+
+| | |
+|---|---|
+| Live site | https://blovely133.github.io/wartable |
+| `main` | the live site. A push there is online in about a minute |
+| `next` | where work happens. Merge into `main` once every test passes |
+| `art-source` | heavy art data: finished models (`out/*.pkl`), terrain, motions |
+
+**Everything pushed here is public.** Keep keys and private files out.
+
+## 1. Where things stand (23 December 2026)
+
+| Job | State |
+|---|---|
+| Aim with the controller, throw with the trigger | Done: ring and line where the hand points, real weapons in flight, a throw needs no target |
+| Zeus | Playable, with bots, effects, sounds, voice and portrait. **No body of his own yet**: he borrows Maelis's until a model named `zeus` is packed, then his own is used by itself |
+| Sounds | Done with ElevenLabs: 102 effects, 5 pieces of music, 67 spoken lines. Measured and checked, but nobody has listened to them yet |
+| New sculpted models | **Solenne is in the game.** Claudia (fire), Marina (water and whales) and Gigi (oracle with ghostly copies) are finished models without powers, so they are left out of the packed game |
+| Gentle light | Done, see section 3 |
+| Real headset | Nobody has reported playing on one. Frame rate, comfort and feel are only known from an emulated Quest 3 |
+
+### Next
+
+1. **Powers for Claudia, Marina and Gigi**, four each on their theme, and bots that can play them. They become heroes 8, 9 and 10. Section 5 lists every place a hero touches.
+2. **Bodies for the others.** The sculpts are made, each needs a recipe (section 4): zeus first, then garrun, wrenna, cindra, maelis, sable, and the creeps badger, goblin, fox and hexer. Fourteen sculpted weapons are ready too. Tamaya has no new sculpt.
+3. **Small things the artists left:** Claudia's left hand sits inside her hip in the idle motion (try the left upper arm out by 8 degrees, the forearm by 12); Marina's attack swings push the shaft 10 to 15 cm through her body, and she has a pale patch on the face far away; Gigi's book shows in the lower right of the first-person view.
+4. Trees, rocks and bushes are still from a free pack.
+
+## 2. Run it and test it
+
+```
+npx http-server . -a 127.0.0.1 -p 8099 -c-1        # then http://127.0.0.1:8099
+```
+
+- **On a headset without publishing:** plug it in, `adb reverse tcp:8099 tcp:8099`, open `http://localhost:8099` in its browser. VR needs https or localhost.
+- `?dev` in the address puts everything on `window.W` (`W.S` state, `W.S.sim` the match, `W.fps`, `W.board`, `W.field`). `&seed=11` fixes the match.
+
+| Test | What it proves | Last run |
+|---|---|---|
+| `node tests/throw.mjs` | the rules of hand-aimed throws | 24 of 24 |
+| `node tests/match.mjs 12` | whole matches between bots finish, and how each hero does | 12 of 12 finish, 7 to 5 |
+| `node tests/zeus.mjs` | his four powers, and that no lightning flickers | 46 of 46 |
+| `node tests/sound.mjs` | every sound the code asks for exists and has a level | 9 of 9 |
+| `node tests/flat.mjs` | mouse, keys and touch | 33 of 33 |
+| `node tests/headset.mjs` | every control in an emulated Quest 3 | 68 of 68 |
+| `node tests/heroes.mjs` | every hero through every power, seen from inside and above | 8 of 8 |
+| `node tests/light.mjs` | nothing flashes or whites out (section 3) | 8 of 8 |
+
+The browser tests need `playwright-core`, Chrome and a local server (`GAME`, port 8099 if you say nothing). Run all of them before anything goes to `main`, and `heroes` and `light` whenever a hero or an effect changes.
+
+## 3. Light: the one rule that is not up for discussion
+
+No flashing above 3 a second, no strobe, no forced camera motion. The measure is the web's own (WCAG): a flash is a patch of the view that gets a tenth of full white brighter and darker again.
+
+`tests/light.mjs` casts every ability in a view as wide as a headset's and measures it. Before it existed, Maelis's rain flickered up to 10 times a second over 40% of the view, and three ultimates turned more than half of it white. What keeps it calm now:
+
+- **Glows** (`glowMat` in `gfx.js`): in first person the more of your view a glow fills, the dimmer it is, and it hides a little of what is behind it instead of only adding to it. Forty sparks on top of each other come out about as bright as one. The war table still simply adds.
+- **Domes** (`board.js`) level off the same way.
+- **Rain** is thin and pale from inside.
+- **Lightning** (`bolts.js`) brightens the view at most twice a second, however many strokes there are.
+- **The edges of the view darken** in the headset whenever something moves you faster than your legs: a leap, a charge, a roll, a shove. Without it the ground rushing past flickers over a sixth of the view.
+
+## 4. Models
+
+Read `tools/art/FIGURE_GUIDE.md` first; it has the whole road from an idea to a hero you can stand inside, and `tools/art/figures/solenne.py` is the finished example. `tools/art/ART_BRIEF.md` has the look and the budgets.
+
+- A recipe ends with `far(F.finish(...))`. `far.py` cuts the farthest version again when it came out torn, and `python tools/art/far.py <name>:<triangles>` repairs a finished one.
+- `pack.py <name>` puts a model into the shared files, `squash.py` compresses them. `WARTABLE_SKIP="claudia marina gigi"` leaves unfinished characters out, so nobody downloads a draft. Packing needs ARM's `astcenc`.
+- In `actors.js`, `CASTS` says which motions a hero uses for the four powers and `SETS` which set goes with the weapon.
+- Portraits: `node tools/dev/portraits.mjs <name>` takes one from the packed model. `<name>=picture.png` uses a painted head instead, as for Zeus. The sheet (`assets/faces.webp`) is four in a row and grows by itself, but `index.html` (`0 0/400% 200%`) and `main.js` (`backgroundPosition`) expect two rows.
+
+## 5. Adding a hero
+
+`HEROES` in `data.js` with `CAST` and `TALL`; `abilities.js` (cases are named key + slot, such as `zeus0` to `zeus3`); `bots.js`; `DASH`, `TINT` and `REST` in `fps.js`; `SETS` and `CASTS` in `actors.js`; the tables at the top of `board.js`; `LETS`, `LANDS`, `CAST`, `FX` and `WARN` in `vfx.js`; `MIX` in `sfx.js`; icons, portrait, sounds and voice. Then `tests/heroes.mjs` and `tests/light.mjs`.
+
+Two traps:
+- **Model numbers:** heroes 0 to 6 use models 0 to 6, creeps, buildings and beasts own 7 to 23, and later heroes are their number + 17. Zeus is 24, the next three are 25, 26 and 27.
+- **Icons:** `assets/icons.webp` is 8 by 6. Hero 8 would land on cells 44 to 47 and the ones after that need more rows.
+
+## 6. Sounds
+
+Everything is made ahead of time and shipped as files. **Never call ElevenLabs from the game, never commit the key.** It is read from `ELEVENLABS_API_KEY`.
+
+1. `tools/sounds/prompts.mjs` holds the words for every effect, piece of music and spoken line.
+2. `node tools/sounds/make.mjs <names>` makes the first take, `node tools/sounds/takes.mjs --n=3 <names>` more of them, into `tools/sounds/raw`. That folder is not in git and cost credits, so do not delete it.
+3. `python tools/sounds/score.py` judges the takes by measurement, `picks.json` names the chosen ones, `python tools/sounds/build.py` cuts, levels and encodes them into `assets/sfx`, and `python tools/sounds/check.py` proves the result. `voices.py` does the same for the spoken lines.
+4. `MIX` in `js/sfx.js` sets each level and reach; `HEARD` in `js/vfx.js` says what is heard when.
+
+## 7. Known problems
+
+- Walking follows the head, not the controller. Worth asking about once someone plays it in a headset.
+- `tools/dev/film.mjs` and `mix.py`, which made a trailer, still expect the machine they were written on.
+- The first computer to open the site without WebGL sees a message, not the game.
+
+## 8. House rules
+
+- **Original characters only.** The kits are in the spirit of the genre; names, looks, voices and lines are our own.
+- Only this repository. The owner's other projects are off limits for this work.
+
+## 9. Map of the code
+
+```
+js/sim.js abilities.js bots.js data.js    the match: pure data, 20 steps a second, no graphics
+js/fps.js reticle.js thrown.js            eyes and hands, where you point, weapons in flight
+js/field.js actors.js world.js            the life-size battlefield and its characters
+js/board.js                               the war table, plus sparks, shots, marks and bars for both views
+js/bolts.js                               all lightning
+js/vfx.js hud.js sfx.js main.js           effects, panels, sound, controls and start-up
+tools/art                                 models, painting, motions, packing
+tools/sounds                              the sound list and everything that makes the files
+tools/dev                                 portraits, pictures and films of the game
+```

@@ -1,0 +1,46 @@
+// Light that is kind to your eyes. Every ability of every hero, cast by you and at you from three paces, in a view as wide as a headset's, and measured the way the web's safety rules do it:
+// a flash is a patch of 5 by 5 degrees that gets a tenth of full white brighter and then darker again. More than three of those a second may touch no more than a speck of the view, and no spell may turn the view white.
+//   node tests/light.mjs          every hero, four browsers side by side, about 40 s
+//   node tests/light.mjs 2,6      only these heroes, with every number
+import { open } from './lib.mjs'; import { HEROES } from '../js/data.js'; import { spawn } from 'node:child_process'; import { fileURLToPath } from 'node:url';
+const SPECK = .03, WHITE = .25, STEP = .15, arg = process.argv[2]; let good = 0, bad = 0;
+if (!arg) {
+  await Promise.all([0, 1, 2, 3].map(k => HEROES.map((_, i) => i).filter(i => i % 4 === k).join()).filter(Boolean).map(set => new Promise(done => { let t = ''; const c = spawn(process.execPath, [fileURLToPath(import.meta.url), set, 'brief'], { stdio: ['ignore', 'pipe', 'inherit'] }); c.stdout.on('data', d => t += d); c.on('close', () => { const m = /RESULT (\d+) passed, (\d+) failed/.exec(t); process.stdout.write(t.replace(/^RESULT.*\r?\n?/m, '')); if (m) { good += +m[1]; bad += +m[2]; } else { bad++; console.log('FAIL  heroes ' + set + ' did not finish'); } done(); }); })));
+  console.log(`RESULT ${good} passed, ${bad} failed`); process.exit(bad ? 1 : 0);
+}
+const { b, p } = await open({ w: 480, h: 480 }), rows = await p.evaluate(async heroes => {
+  const R = W.renderer, gl = R.getContext(), me = () => W.S.sim.player, Ab = await import(location.origin + location.pathname.replace(/[^/]*$/, '') + 'js/abilities.js'); let T = performance.now(); R.setAnimationLoop(null); const frame = () => { T += 1000 / 72; W.frame(T); };
+  // as wide as one eye of a headset, and with the edges darkening as they do there when something carries you off
+  const wide = W.cam.updateProjectionMatrix; W.cam.updateProjectionMatrix = function () { this.fov = 100; wide.call(this); }; W.cam.updateProjectionMatrix(); const K = W.fps.sheet.material.uniforms.k.value, set = K.set; K.set = function (x, y, z, w) { const t = Math.min(1, Math.max(0, (Math.max(W.fps.speedV, W.fps.rush) - .8) / 2.8)); return set.call(this, t * t * (3 - 2 * t) * .92, y, z, w); };
+  const LIN = Float32Array.from({ length: 256 }, (_, i) => { const v = i / 255; return v <= .04045 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4; }), w = gl.drawingBufferWidth, h = gl.drawingBufferHeight, px = new Uint8Array(w * h * 4), I = new Float64Array((w + 1) * (h + 1)), win = Math.round(5 / (W.cam.fov / h)), st = Math.max(1, win >> 2), gx = Math.floor((w - win) / st) + 1, gy = Math.floor((h - win) / st) + 1;
+  W.field.actors.add = () => { }; W.board.bars.add = W.board.label = W.board.text = () => { };          // only the light: no bodies in the way, no bars
+  const meter = () => {
+    const last = new Float32Array(gx * gy).fill(-1), dir = new Int8Array(gx * gy), turns = Array.from({ length: gx * gy }, () => []), over = new Set(); let base = null, was = null, f = 0; const F = { most: 0, step: 0, white: 0, over: 0 };
+    return { F, see() {
+      gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.readPixels(0, 0, w, h, gl.RGBA, gl.UNSIGNED_BYTE, px); const t = f++ / 72; for (let y = 0; y < h; y++) { let s = 0; for (let x = 0; x < w; x++) { const o = (y * w + x) * 4; s += .2126 * LIN[px[o]] + .7152 * LIN[px[o + 1]] + .0722 * LIN[px[o + 2]]; I[(y + 1) * (w + 1) + x + 1] = I[y * (w + 1) + x + 1] + s; } }
+      const all = I[(h + 1) * (w + 1) - 1] / w / h; if (was !== null) F.step = Math.max(F.step, Math.abs(all - was)); was = all; const first = !base; base ||= new Float32Array(gx * gy); let white = 0;
+      for (let j = 0; j < gy; j++) for (let i = 0; i < gx; i++) {
+        const x = i * st, y = j * st, c = j * gx + i, v = (I[(y + win) * (w + 1) + x + win] - I[y * (w + 1) + x + win] - I[(y + win) * (w + 1) + x] + I[y * (w + 1) + x]) / win / win; if (first) base[c] = v; if (v > .6 && v - base[c] > .2) white++; const e = last[c]; if (e < 0) { last[c] = v; continue; }
+        const up = v - e >= .1 && e < .8, down = e - v >= .1 && v < .8; let turn = 0; if (dir[c] >= 0 && down) turn = -1; else if (dir[c] <= 0 && up) turn = 1; else if (dir[c] > 0 ? v > e : dir[c] < 0 && v < e) last[c] = v; if (!turn) continue; dir[c] = turn; last[c] = v; const q = turns[c]; q.push(t); while (q[0] < t - 1) q.shift(); F.most = Math.max(F.most, q.length / 2); if (q.length > 6) over.add(c);
+      }
+      F.white = Math.max(F.white, white / gx / gy); F.over = over.size / gx / gy;
+    } };
+  };
+  const out = [], q = Math.SQRT1_2, D = 3;
+  for (const H of heroes) for (const who of ['you', 'foe']) {
+    W.ui('hero', who === 'you' ? H : 0); W.ui('start'); for (let i = 0; i < 60; i++) frame(); const S = W.S.sim, u = me(), foe = S.heroes.find(e => e.team !== u.team); S.waveT = 1e9; S.units = S.units.filter(e => !e.isCreep); S.acquire = () => null; for (const e of S.units) if (e.isBuilding) e.cd = 1e9; u.level = 15; u.ranks = [4, 4, 4, 3]; S.recalc(u); u.points = 0; W.S.idle = -1e4;
+    const pin = () => { for (const e of S.heroes) if (e !== u) { e.x = e.px = e === foe ? -20 + D * q : 60; e.y = e.py = e === foe ? 20 - D * q : -60; } };
+    for (let i = 0; i < 4; i++) {
+      for (const e of S.heroes) { e.hp = e.maxhp = e.mp = e.maxmp = 1e5; e.stun = e.invis = 0; if (e !== u) e.bot = false; } u.x = u.px = -20; u.y = u.py = 20; W.fps.enter(2.356); W.fps.pitch = -.08; W.S.firing = false; for (let k = 0; k < 150; k++) { frame(); pin(); }
+      let no = ''; if (who === 'you') { u.cds[i] = 0; W.S.cmds.push(['cast', i, foe.x, foe.y, foe.id]); } else { foe.hero = H; foe.level = 15; foe.ranks = [4, 4, 4, 3]; S.recalc(foe); foe.hp = foe.maxhp = foe.mp = foe.maxmp = 1e5; foe.stun = 0; foe.cds.fill(0); foe.yaw = Math.atan2(u.x - foe.x, u.y - foe.y); no = Ab.request(S, foe, i, u.x, u.y, u) || ''; }
+      const m = meter(), mp = u.mp; for (let k = 0; k < 72 * 5; k++) { frame(); if (who === 'you') pin(); m.see(); } if (who === 'you' && !(u.cds[i] > 0) && u.mp >= mp) no = 'nothing happened'; out.push({ H, i, who, no, ...m.F });
+    }
+  }
+  return out;
+}, arg.split(',').map(Number));
+const pc = v => (v * 100).toFixed(1) + '%', always = r => !HEROES[r.H].ab[r.i].cd?.some?.(c => c > 0) || /always/i.test(r.no);
+for (const H of new Set(rows.map(r => r.H))) {
+  const mine = rows.filter(r => r.H === H), wrong = mine.filter(r => r.over > SPECK || r.white > WHITE || r.step > STEP), dud = mine.filter(r => r.no && !always(r)), worst = k => Math.max(...mine.map(r => r[k])), say = r => `      ${HEROES[H].ab[r.i].name}, ${r.who === 'you' ? 'your own' : "an enemy's"}: ${r.most} flashes a second at most, more than 3 in ${pc(r.over)} of the view, ${pc(r.white)} white, biggest step ${r.step.toFixed(3)}${r.no ? ', ' + r.no : ''}`;
+  if (wrong.length || dud.length) { bad++; console.log(`FAIL  ${HEROES[H].name}` + (dud.length ? ': some abilities were never cast' : '')); } else { good++; console.log(`PASS  ${HEROES[H].name}: more than 3 flashes a second in ${pc(worst('over'))} of the view at most, ${pc(worst('white'))} white`); } for (const r of process.argv[3] ? [...new Set([...wrong, ...dud])] : mine) console.log(say(r));
+}
+console.log(`RESULT ${good} passed, ${bad} failed`); await b.close(); process.exit(bad ? 1 : 0);

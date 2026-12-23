@@ -1,6 +1,7 @@
 // Light, shadow and air shared by everything on the life-size battlefield. Units here are metres.
 import { THREE } from './gfx.js';
-export const U = .7;                       // metres per board unit
+import { U } from './data.js';
+export { U };
 const col = (r, g, b) => ({ value: new THREE.Vector3(r, g, b) });
 export const W = {
   keyDir: { value: new THREE.Vector3(-.60, .62, .50).normalize() }, keyCol: col(1.62, 1.30, .92), skyCol: col(.52, .60, .84), gndCol: col(.32, .27, .27), time: { value: 0 }, eye: { value: new THREE.Vector3() },
