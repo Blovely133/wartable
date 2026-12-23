@@ -26,7 +26,7 @@ export const HEARD = { LETS, LANDS, KIND, CAST, FX, WARN, LASTS };
 /** hook: { moved(fadeFirst), tip(x, y), own(x, y), hueAt(x, y), held(), blow() } tells the effects about the hero you are standing in */
 export function makeVfx({ board, S, say, buzz, sfx, refuse, hook }) {
 const FELLER = { [K.TOWER]: 'a tower', [K.CORE]: 'the Heart', [K.FOUNTAIN]: 'the fountain', [K.BOAR]: 'a Thicket Boar', [K.BRUTE]: 'a Mossback', [K.BOSS]: 'Old Fenmaw' }, nameOf = (id, first) => { const u = S.sim.units.find(h => h.id === id), n = u && (u.kind === K.HERO ? u.name : FELLER[u.kind]) || 'creeps'; return first ? n[0].toUpperCase() + n.slice(1) : n; };
-let rear = false;          // your last blow came from behind: its number stands out
+let rear = false, cutAt = 0;          // your last blow came from behind: its number stands out. cutAt: when the next mark may be shown, never more than three a second, however fast somebody strikes
 function events(ev) {
   heard(ev); for (const e of ev) switch (e[0]) {
     case 'hit': { const p = board.at(e[1], e[2], 1.3); if (board.inView(p, 0)) { if (e[6] === K.HERO && e[7] === 7) zap(p, e[4] ? 5 : 3, 5); board.burst(p, e[4] ? 7 : 3, 4, .28, e[4] ? .5 : .3, e[4] ? [1.8, .5, .2] : [1.5, 1.1, .6]); } if (e[5]) me.ps ? buzz('right', .25, 20) : buzz(hook.blow(), .9, 70); break; }
@@ -71,7 +71,7 @@ function fx(n, x, y, r, a, b) {
     case 'slash': board.burst(up(1.3), 12, 6, .35, .55, [1.1, .8, 1.6]); break;
     case 'cloak': { const u = S.sim.byId(a); if (!u || me && u.team !== me.team && !b) break; board.spells.dusk(S.sim, a, hook.own(x, y)); if (me && u === me) { buzz('left', .3, 160); buzz('right', .3, 160); } break; }          // of an enemy you only see it if you saw them just before
     // a blow from behind. After your own, the ground shows for a moment where their back begins
-    case 'stab': { const u = S.sim.byId(a), my = me && me.hero === 4 && Math.hypot(me.x - x, me.y - y) < 3.4; const h = board.fp && u ? board.tall(u) * .66 : 1.5; board.spells.cut(p.x, p.y + h, p.z, board.fp ? .42 : 1.1); rear = my; board.burst(up(h), 4, 3, .3, board.fp ? .16 : .2, [.7, .4, 1.4], 3, .6, 1); if (my && u) { board.mark(board.at(u.x, u.y), u.radius + 1.7, .7, 9, [.72, .50, 1, .95], u.id); board.marks.at(-1).turn = 1.5708 + b; } break; }
+    case 'stab': { const u = S.sim.byId(a), my = me && me.hero === 4 && Math.hypot(me.x - x, me.y - y) < 3.4, h = board.fp && u ? board.tall(u) * .66 : 1.5; rear = my; if (S.time < cutAt) break; cutAt = S.time + .34; board.spells.cut(p.x, p.y + h, p.z, board.fp ? .42 : 1.1); board.burst(up(h), 4, 3, .3, board.fp ? .16 : .2, [.7, .4, 1.4], 3, .6, 1); if (my && u) { board.mark(board.at(u.x, u.y), u.radius + 1.7, .7, 9, [.72, .50, 1, .95], u.id); board.marks.at(-1).turn = 1.5708 + b; } break; }
     case 'smoke': board.burst(up(.25), 8, 3, .4, board.fp ? .3 : .24, board.fp ? [.42, .24, .85] : [.20, .10, .50], 4, .3); board.mark(p, r, .42, 4, [.50, .38, .82, .8]); if (me && Math.hypot(me.x - x, me.y - y) < r) { buzz('right', .5, 120); buzz('left', .5, 120); } break;          // the bomb goes off
     case 'finalcut': board.mark(p, 3, .5, 4, [1, .25, .35]); board.burst(up(1.2), 24, 8, .5, .7, [1.7, .3, .45]); break;
     // Solenne
