@@ -47,6 +47,7 @@ npx http-server . -a 127.0.0.1 -p 8099 -c-1        # then http://127.0.0.1:8099
 | `node tests/trio.mjs` | the twelve powers of Claudia, Marina and Gigi, and bots that use them | all good |
 | `node tests/sound.mjs` | every sound the code asks for exists and has a level | 9 of 9 |
 | `node tests/paint.mjs` | every figure's shape and paint come from the same model | all 19 |
+| `node tests/net.mjs` | the game starts although files fail to arrive at first | 4 of 4 |
 | `node tests/flat.mjs` | mouse, keys and touch | 34 of 34 |
 | `node tests/headset.mjs` | every control in an emulated Quest 3 | 68 of 68 |
 | `node tests/heroes.mjs` | every hero through every power, seen from inside and above | 11 of 11 |
