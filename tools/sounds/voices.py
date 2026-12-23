@@ -1,9 +1,10 @@
 """The spoken lines. raw/ holds three designed voices for each speaker (make.mjs), every one reading all of that speaker's lines from prompts.mjs in one go.
-  py -3.12 tools/sounds/voices.py             cuts the chosen takes into lines: assets/sfx/voice/<who>_<key>.mp3 and the "voice" part of assets/sfx/list.json
+  py -3.12 tools/sounds/voices.py             cuts the chosen takes into lines: assets/sfx/voice/<who>_<key>.mp3 and the "voice" part of assets/sfx/list.json (add names for just those)
   py -3.12 tools/sounds/voices.py audition    the numbers behind the choice, for every take (add names for just those; about half an hour for all, seven minutes with EARS=small.en)
   py -3.12 tools/sounds/voices.py check       reads every finished clip back on its own and compares the words, the length and the level
 Needs ffmpeg, node, numpy and scipy. Reading back needs faster-whisper: large-v3 on the CPU, or EARS=small.en for a quick look."""
 import ctypes, json, os, re, subprocess, sys, time, numpy as np
+from concurrent.futures import ThreadPoolExecutor
 from fractions import Fraction
 from scipy.ndimage import maximum_filter1d
 from scipy.signal import butter, lfilter, sosfilt, resample_poly
@@ -18,6 +19,9 @@ CAST = {
     'solenne': (3, 0, 'start kill cast ult taunt death win'),                                       # silent pauses (-66 dB, the others -16 and -22) and every word clear. Take 1 wails: 298 Hz, lines 16 LU apart
     'tamaya': (3, 0, 'start cast kill ult taunt death win'),                                        # bright and lively: 394 Hz. Take 1 is a child (479 Hz, 10 LU apart), take 2 is calmer (306 Hz)
     'zeus': (2, 2, 'start cast kill ult taunt death win'),                                          # the only deep one: 117 Hz, the others 197 and 172, and they shout extra words. Two semitones make it 105
+    'claudia': (2, 0, 'start cast kill ult taunt death win'),                                       # every word clear and the most even: 276 Hz, lines within 3.9 LU. Take 1 is a child (424 Hz) who swallows words, take 3 is 7.2 LU apart
+    'marina': (3, 0, 'start cast kill ult taunt death win'),                                        # every word clear, 190 Hz, silent pauses (-44 dB). Take 1 breaks off its last word, take 2 says "they're". The first order (voice_marina_first*) sang and echoed
+    'gigi': (2, 0, 'start cast kill ult taunt death win'),                                          # silent pauses (-56 dB, the others -30 and -24) and the most even: 216 Hz, lines within 3.8 LU, the others 10.4 and 7.3
     'herald': (2, 0, 'begin first slain fallen double triple tower_theirs tower_ours boss victory defeat'),  # the most even: lines within 1.5 LU. Take 1 breaks off its last word, take 3 echoes (520 ms)
 }
 DROP = {('cindra', 2): [14.6]}                                                                      # seconds: a loud gasp that is no part of "I only burn lower."
@@ -33,7 +37,7 @@ def loudness(y):
     n, h = int(.4 * SR), int(.1 * SR); c = np.concatenate([[0], np.cumsum(np.pad(z, (0, max(0, n - len(z)))) ** 2)]); i = np.arange(0, len(c) - n, h); p = (c[i + n] - c[i]) / n; L = lambda v: -.691 + 10 * np.log10(np.maximum(v, 1e-12)); g = p[L(p) > -70]; return float(L(g[L(g) > L(g.mean()) - 10].mean())) if len(g) else -99.
 def peak(y): return float(20 * np.log10(np.abs(resample_poly(y, 4, 1)).max() + 1e-9))
 def meter(y):
-    """The same two numbers by ffmpeg's EBU R128 meter: a second opinion for check."""
+    """The same two numbers by ffmpeg's EBU R128 meter: a second opinion for check. On a line of a second and a half the two can differ by .4, because they lay their 400 ms windows differently."""
     t = subprocess.run(['ffmpeg', '-hide_banner', '-nostats', '-f', 'f32le', '-ar', str(SR), '-ac', '1', '-i', '-', '-af', 'ebur128=peak=true', '-f', 'null', '-'], input=y.astype(np.float32).tobytes(), capture_output=True).stderr.decode(errors='replace')
     return tuple(float(re.findall(p, t)[-1]) for p in (r'I:\s+(-?[\d.]+|-?inf) LUFS', r'Peak:\s+(-?[\d.]+|-?inf) dBFS'))
 
@@ -102,12 +106,14 @@ def finish(y, f):
         if abs(l - LUFS) < .15 and p <= PEAK: break
         aim += LUFS - l; top -= max(0, p - PEAK + .1)
     return l, p, peak(y) + gain - peak(z)
-def make():
-    lines, voice, hp = script(), {}, butter(2, 70, 'high', fs=SR, output='sos'); os.makedirs(OUT, exist_ok=True)
-    for who, (take, down, keys) in CAST.items():
-        x = read(f'{RAW}/voice_{who}_{take}.mp3'); at = split(x, lines[who], DROP.get((who, take), ()))[0]; x = sosfilt(hp, x); keys = keys.split(); assert len(keys) == len(at) == len(set(keys)), who; voice[who] = {}
+def make(names):
+    lines, voice, hp = script(), json.load(open(LIST, encoding='utf8')).get('voice', {}) if names else {}, butter(2, 70, 'high', fs=SR, output='sos'); os.makedirs(OUT, exist_ok=True)
+    def speak(who):
+        take, down, keys = CAST[who]; x = read(f'{RAW}/voice_{who}_{take}.mp3'); at = split(x, lines[who], DROP.get((who, take), ()))[0]; x = sosfilt(hp, x); keys = keys.split(); assert len(keys) == len(at) == len(set(keys)), who; voice[who] = {}
         for k, (key, (a, b)) in enumerate(zip(keys, at)):
             y = clip(x, a, b, at[k - 1][1] if k else 0, at[k + 1][0] - .004 if k < len(at) - 1 else len(x) / SR); y = shorten(y, PAUSE[who]) if who in PAUSE else y; y = lower(y, down) if down else y; l, p, r = finish(even(y), f'{OUT}/{who}_{key}.mp3'); voice[who][key] = dict(s=round(len(y) / SR, 2), t=lines[who][k]); print(f'{who + "_" + key:20} {a:6.2f}-{b:5.2f} s of take {take}, {len(y) / SR:4.2f} s {l:6.1f} LUFS {p:5.1f} dB peak (limiter {-r:4.1f})  {lines[who][k]}', flush=True)
+    with ThreadPoolExecutor(4) as ex: list(ex.map(speak, names or CAST))
+    voice = {w: voice[w] for w in CAST if w in voice}
     for f in set(os.listdir(OUT)) - {f'{w}_{k}.mp3' for w in voice for k in voice[w]}: os.remove(f'{OUT}/{f}'); print('removed', f)
     enlist(voice)
 def enlist(voice):
@@ -159,9 +165,9 @@ def check(names):
     for who in names or CAST:
         for l, key in zip(lines[who], CAST[who][2].split()):
             y = read(f'{OUT}/{who}_{key}.mp3'); h, sure = hear(y); loud, top = meter(y); v = voice[who][key]; e = level(y)
-            wrong = [what for no, what in ((plain(h) != plain(l), f'heard "{h}"'), (v['t'] != l, 'other words in list.json'), (abs(v['s'] - len(y) / SR) > .06, f'{v["s"]} s in list.json'), (abs(loud - LUFS) > .3 or top > PEAK, 'level'), (max(e[0], e[-1]) > e.max() - 45, 'starts or ends loud')) if no]; bad += bool(wrong)
+            wrong = [what for no, what in ((plain(h) != plain(l), f'heard "{h}"'), (v['t'] != l, 'other words in list.json'), (abs(v['s'] - len(y) / SR) > .06, f'{v["s"]} s in list.json'), (abs(loud - LUFS) > .5 or top > PEAK, 'level'), (max(e[0], e[-1]) > e.max() - 45, 'starts or ends loud')) if no]; bad += bool(wrong)
             print(f'{who + "_" + key:20} {len(y) / SR:4.2f} s {loud:6.1f} LUFS {top:5.1f} dB  {sure:.2f}  {l}', '  <<< ' + ', '.join(wrong) if wrong else '', flush=True)
     print(bad, 'to look at')
 if __name__ == '__main__':
     if sys.argv[1:2] in (['audition'], ['check']): globals()[sys.argv[1]](sys.argv[2:])
-    else: make()
+    else: make(sys.argv[1:])
