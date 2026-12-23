@@ -4,7 +4,7 @@ A five-a-side hero battle you fight from inside your hero, in a VR headset's bro
 
 **Play it:** open the site in the Quest browser and press **Enter VR**.
 
-Three lanes, two towers each, creeps every 26 seconds, gold for last hits, a shop with 12 items, a river boss, and eleven heroes. You start in the fountain at home, come back to life in it, and its water heals you. Break the enemy Heart to win. The other nine heroes are bots with three skill levels, the easiest unless you choose otherwise.
+Three lanes, two towers each, creeps every 26 seconds, gold for last hits, a shop with 12 items, a river boss, and eleven heroes. You start in the fountain at home, with half a minute to shop before the first creeps march. You come back to life in it, and its water heals you. Recall takes you home from anywhere, and out of the fountain it takes you to your front tower once a minute. Stay out of the enemy's fountain: it kills in a moment. Break the enemy Heart to win. The other nine heroes are bots with three skill levels, the easiest unless you choose otherwise.
 
 ## Controls
 
@@ -49,6 +49,7 @@ js/vfx.js hud.js sfx.js main.js          effects, panels, sound, and what ties i
 js/settings.js                           how the stick turns you and what each button does, kept between visits
 tests/match.mjs                          whole bot matches with no graphics: node tests/match.mjs 20
 tests/throw.mjs tests/zeus.mjs           hand-aimed throws, and Zeus's powers, also with no graphics
+tests/home.mjs                           fountain, recall, towers and the first half minute, also with no graphics
 tests/trio.mjs                           the twelve powers of Claudia, Marina and Gigi, also with no graphics
 tests/sound.mjs                          every sound the game asks for is there and has a level
 tests/paint.mjs                          every figure wears its own paint and keeps its head far away
