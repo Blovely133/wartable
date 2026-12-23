@@ -410,6 +410,6 @@ export class Sim {
     if (c[0] === 'fp') { u.fpT = this.byId(c[1]); u.fpAt = this.tick; u.fpR = c.length > 9 ? c[9] : 1; if (c.length > 8) { u.fpP = [c[2], c[3], c[4]]; u.fpO = [c[5], c[6], c[7]]; u.fpW = c[8]; } } else if (c[0] === 'move') this.setMove(u, c[1], c[2]); else if (c[0] === 'amove') { const p = this.openNear(c[1], c[2]); Object.assign(u, { order: O.AMOVE, ox: p.x, oy: p.y, path: null, wind: -1 }); } else if (c[0] === 'attack') { const t = this.byId(c[1]); if (t) Object.assign(u, { order: O.ATTACK, target: t, path: null }); } else if (c[0] === 'stop') Object.assign(u, { order: 0, target: null, wind: -1 }); else if (c[0] === 'cast') this.ev('cast_try', c[1], Ab.request(this, u, c[1], c[2], c[3], this.byId(c[4]))); else if (c[0] === 'recall') this.startRecall(u); else if (c[0] === 'sweep' && u.beam) { u.beam.x = c[1]; u.beam.y = c[2]; }
   }
   setMove(u, x, y) { const p = this.openNear(x, y); Object.assign(u, { order: O.MOVE, ox: p.x, oy: p.y, path: null, repath: 0, target: null }); if (u.wind >= 0) { u.wind = -1; u.cd = 0; u.act = -1; } }
-  startRecall(u) { if (u.beam) this.unbeam(u); Object.assign(u, { order: O.CHANNEL, chan: 3.5, target: null, wind: -1 }); this.ev('recall', u.x, u.y, u.id); }
+  startRecall(u) { if (u.beam) this.unbeam(u); Object.assign(u, { order: O.CHANNEL, chan: 3.5, target: null, wind: -1, fpR: 0 }); this.ev('recall', u.x, u.y, u.id); }
   byId(i) { return i < 0 ? null : this.units.find(u => u.id === i) || null; }
 }
