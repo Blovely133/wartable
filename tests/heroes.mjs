@@ -3,7 +3,7 @@
 import { open } from './lib.mjs'; let good = 0, bad = 0; const ok = (s, c, x = '') => { console.log((c ? 'PASS  ' : 'FAIL  ') + s + (x !== '' ? '  [' + x + ']' : '')); c ? good++ : bad++; };
 const { b, p, log } = await open({ w: 900, h: 560 });
 await p.evaluate(async () => {
-  const R = W.renderer; R.setAnimationLoop(null); let T = performance.now(); const real = R.render; window.D = await import('/js/data.js');
+  const R = W.renderer; R.setAnimationLoop(null); let T = performance.now(); const real = R.render; window.D = await import('./js/data.js');
   window.step = (sec, fps = 30) => { const sh = W.field.shade; R.render = () => { }; W.field.shade = () => { }; try { for (let i = 0; i < Math.round(sec * fps); i++) { T += 1000 / fps; W.frame(T); } } finally { R.render = real; W.field.shade = sh; } };
   window.me = () => W.S.sim.player;
   // the same clean start before every check: full mana, nothing on cooldown, a sturdy boar straight ahead
