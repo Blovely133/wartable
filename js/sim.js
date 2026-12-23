@@ -4,7 +4,7 @@ import * as Ab from './abilities.js';
 import * as Bots from './bots.js';
 export const O = { IDLE: 0, MOVE: 1, ATTACK: 2, AMOVE: 3, CAST: 4, CHANNEL: 5 };
 /** each side's fountain, and how far its water reaches. Everybody starts in it, comes back in it, and heals as long as they stand in it */
-export const HOME = [{ x: -55, y: 55 }, { x: 55, y: -55 }], SPRING = 7.3;
+export const HOME = [{ x: -55, y: 55 }, { x: 55, y: -55 }], SPRING = 7.3, START = 30;
 const CELL = 4, GN = 30, FN = 64, PI = Math.PI;
 export const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
 export const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
@@ -41,7 +41,7 @@ export class Unit {
 export class Sim {
   constructor(map, { pick = -1, diff = 1, seed = 1, allBots = false, teams = null, sight = 1 } = {}) {
     this.map = map; this.diff = diff; this.sight = sight; this.towerH = 5.6; this.s = seed >>> 0 || 1;
-    Object.assign(this, { time: 0, tick: 0, units: [], heroes: [], builds: [], projs: [], zones: [], lit: [], corpses: [], events: [], cmds: [], nextId: 1, waveT: 8, wave: 0, camps: [], bossT: 150, boss: null, runeT: 60, winner: -1, score: [0, 0], player: null, me: 0, planT: 3 });
+    Object.assign(this, { time: 0, tick: 0, units: [], heroes: [], builds: [], projs: [], zones: [], lit: [], corpses: [], events: [], cmds: [], nextId: 1, waveT: START, wave: 0, camps: [], bossT: 150 + START, boss: null, runeT: 60 + START, winner: -1, score: [0, 0], player: null, me: 0, planT: 3 });
     this.plan = [{ mode: 'lane', lane: 1 }, { mode: 'lane', lane: 1 }]; this.core = [null, null]; this.raxDown = [[false, false, false], [false, false, false]];
     this.lanes = map.lanes.map(l => l.map(p => ({ x: p[0], y: p[1] })));
     this.laneLen = this.lanes.map(l => { const d = [0]; for (let i = 1; i < l.length; i++) d.push(d[i - 1] + dist(l[i], l[i - 1])); return d; });
@@ -57,7 +57,7 @@ export class Sim {
     const T = teams || [this.draft(pick), this.draft(-1)];
     for (let t = 0; t < 2; t++) {
       const lanes = this.assign(T[t], t);
-      T[t].forEach((h, i) => { const u = this.hero(h, t, i); u.blane = lanes[i]; u.bot = true; if (t === 0 && h === pick) { this.player = u; u.player = true; u.bot = allBots; } });
+      const seat = lanes.map((l, i) => [0, 2, 3][l] + lanes.slice(0, i).filter(x => x === l).length); T[t].forEach((h, i) => { const u = this.hero(h, t, seat[i]); u.blane = lanes[i]; u.bot = true; if (t === 0 && h === pick) { this.player = u; u.player = true; u.bot = allBots; } });
     }
     for (const u of this.heroes) u.gold = 625;
     this.vision();
@@ -83,17 +83,17 @@ export class Sim {
   }
   building(b) {
     const kd = { tower1: K.TOWER, tower2: K.TOWER, tower3: K.TOWER, rax: K.RAX, core: K.CORE, fountain: K.FOUNTAIN }[b.kind], u = this.make(kd, b.team, b.x, b.z);
-    u.lane = b.lane; u.armor = 10; u.mres = .6; u.vision = 14; const S = { tower1: [1650, 105, 1], tower2: [2050, 135, 2], tower3: [2200, 155, 3], rax: [1700, 0, 3], core: [3800, 0, 4], fountain: [9999, 400, 0] }[b.kind];
+    u.lane = b.lane; u.armor = 10; u.mres = .6; u.vision = 14; const S = { tower1: [1650, 105, 1], tower2: [2050, 135, 2], tower3: [2200, 155, 3], rax: [1700, 0, 3], core: [3800, 0, 4], fountain: [9999, 700, 0] }[b.kind];
     [u.maxhp, u.dmg, u.tier] = S; u.hp = u.maxhp; if (kd === K.CORE) this.core[u.team] = u; if (kd === K.FOUNTAIN) u.invuln = true;
-    u.radius = { [K.TOWER]: 1.8, [K.RAX]: 2.7, [K.CORE]: 4.1, [K.FOUNTAIN]: .1 }[kd]; const F = { [K.TOWER]: 1.75, [K.RAX]: 2.85, [K.CORE]: 4.25, [K.FOUNTAIN]: 2.9 }[kd]; for (let z = u.y + 54 | 0; z < u.y + 66; z++) for (let x = u.x + 54 | 0; x < u.x + 66; x++) if (x >= 0 && z >= 0 && x < 120 && z < 120 && Math.hypot(x - 59.5 - u.x, z - 59.5 - u.y) < F) this.blocked[z * 120 + x] = 1; u.rng = 10.5; u.bat = .95; u.ps = 30; u.model = { [K.TOWER]: 13, [K.RAX]: 15, [K.CORE]: 17, [K.FOUNTAIN]: 19 }[kd] + u.team;
+    u.radius = { [K.TOWER]: 1.8, [K.RAX]: 2.7, [K.CORE]: 4.1, [K.FOUNTAIN]: .1 }[kd]; const F = { [K.TOWER]: 1.75, [K.RAX]: 2.85, [K.CORE]: 4.25, [K.FOUNTAIN]: 2.9 }[kd]; for (let z = u.y + 54 | 0; z < u.y + 66; z++) for (let x = u.x + 54 | 0; x < u.x + 66; x++) if (x >= 0 && z >= 0 && x < 120 && z < 120 && Math.hypot(x - 59.5 - u.x, z - 59.5 - u.y) < F) this.blocked[z * 120 + x] = 1; u.rng = 10.5; u.bat = kd === K.FOUNTAIN ? .35 : .95; u.ps = 30; u.model = { [K.TOWER]: 13, [K.RAX]: 15, [K.CORE]: 17, [K.FOUNTAIN]: 19 }[kd] + u.team;
     u.name = { [K.TOWER]: 'Tower', [K.RAX]: 'Barracks', [K.CORE]: 'Heart of ' + TEAM_NAME[u.team], [K.FOUNTAIN]: 'Fountain' }[kd]; u.face = u.pface = 0; this.builds.push(u);
   }
   /** how high a leap has carried someone, from 0 up to 1 and back to 0. a: how far we are from the tick before to the latest one */
   lift(u, a = 1) { const k = (this.time - DT * (1 - a) - u.leapAt) / Ab.AIR; return k > 0 && k < 1 && this.winner < 0 ? 4 * k * (1 - k) : 0; }
   /** heroes 0 to 6 are models 0 to 6. Creeps, buildings and beasts own 7 to 23, so hero 7 is model 24 */
-  hero(h, team, i) { const p = this.spawnPos(team, i), u = this.make(K.HERO, team, p.x, p.y); u.hero = h; u.slot = i; u.model = h < 7 ? h : h + 17; u.radius = .8; u.vision = 15; u.name = HEROES[h].name; this.recalc(u); u.hp = u.maxhp; u.mp = u.maxmp; this.heroes.push(u); return u; }
+  hero(h, team, i) { const p = this.spawnPos(team, i), u = this.make(K.HERO, team, p.x, p.y); u.hero = h; u.slot = i; u.face = u.pface = team ? -.785 : 2.356; u.model = h < 7 ? h : h + 17; u.radius = .8; u.vision = 15; u.name = HEROES[h].name; this.recalc(u); u.hp = u.maxhp; u.mp = u.maxmp; this.heroes.push(u); return u; }
   /** in the water, spread round the altar on the two sides that lead out. on: towards the Heart, side: along the shore */
-  spawnPos(team, i) { const s = team === 0 ? 1 : -1, [side, on] = [[2.3, 3.3], [-2.9, 4], [4.9, 3.6], [-4.9, 3.6], [0, 4.4]][i], q = Math.SQRT1_2 * s; return { x: HOME[team].x + (on + side) * q, y: HOME[team].y + (side - on) * q }; }
+  spawnPos(team, i) { const s = team === 0 ? 1 : -1, [a, on] = [[-2.3, 3.3], [-4.9, 3.6], [2.3, 3.3], [4.9, 3.6], [0, 4.4]][i], side = a * s, q = Math.SQRT1_2 * s; return { x: HOME[team].x + (on + side) * q, y: HOME[team].y + (side - on) * q }; }
   creep(kind, team, lane, dx, dy) {
     const L = this.laneLen[lane].at(-1), start = 9, p = this.laneAt(lane, team === 0 ? start : L - start - 4), u = this.make(kind, team, p.x + dx, p.y + dy), m = this.time / 60; u.lane = lane; u.prog = start;
     if (kind === K.MELEE) Object.assign(u, { maxhp: 450 + 14 * m, dmg: 20 + 1.1 * m, rng: 2.1, bat: 1, armor: 2, goldB: 60 + 1.5 * m, xpB: 52, model: 7 + team * 2, name: team ? 'Husk' : 'Footman' });
@@ -195,12 +195,11 @@ export class Sim {
     if (src) {
       t.lastAttacker = src;
       if (src.kind === K.HERO) {
-        if (t.kind === K.HERO) { t.hurtBy.set(src.id, this.time); t.lastHurtHero = this.time; for (const b of this.builds) if (b.kind === K.TOWER && b.alive && b.team === t.team && dist(b, src) < b.rng + 1 && dist(t, b) < b.rng + 4) b.target = src; }
+        if (t.kind === K.HERO) { t.hurtBy.set(src.id, this.time); t.lastHurtHero = this.time; if (isAttack) for (const b of this.builds) if (b.kind === K.TOWER && b.alive && b.team === t.team && dist(b, src) < b.rng + 1 && dist(t, b) < b.rng + 4) b.target = src; }
         if (src.player || t.player) this.ev('num', t.x, t.y, amt | 0, t.player ? 2 : typ);
       } else if (t.player) this.ev('num', t.x, t.y, amt | 0, 2);
       if (t.team === 2 && !t.target) for (const u of this.near(t.x, t.y, 8)) if (u.team === 2 && u.camp === t.camp && !u.target) u.target = src;
     }
-    if (t.chan > 0 && amt > 0 && src && src.kind === K.HERO) this.stay(t);
     if (t.hp <= 0) this.kill(src, t);
   }
   heal(t, v) { if (t.alive) t.hp = Math.min(t.maxhp, t.hp + v); }
@@ -318,7 +317,7 @@ export class Sim {
     const P = u.path; while (u.pathI < P.length - 1 && dist(u, P[u.pathI]) < .7) u.pathI++; const last = u.pathI >= P.length - 1, q = P[Math.min(u.pathI, P.length - 1)], ok = this.moveDir(u, q.x, q.y, last ? stop : .3); if (ok && last) { u.path = null; return true; } return false;
   }
   inRange(u, t, e = 0) { return dist(u, t) <= u.rng + t.radius + e; }
-  canHit(u, t) { return !!t && t.alive && !t.invuln && (u.team < 2 ? this.seen(t, u.team) : t.invis <= 0); }
+  canHit(u, t) { return !!t && t.alive && !t.invuln && (u.kind === K.FOUNTAIN || (u.team < 2 ? this.seen(t, u.team) : t.invis <= 0)); }
   attack(u, t, chase = true) {
     if (this.inRange(u, t)) { this.turn(u, Math.atan2(t.y - u.y, t.x - u.x)); if (u.cd <= 0) { const at = u.attackTime(); u.target = t; u.wind = .32 * Math.min(1, at); u.an++; u.act = 0; u.actLen = clamp(at * .85, .3, .75); u.cd = at; if (!u.ps) this.ev('swing', u.x, u.y, u.kind, u.hero, u.player); } }
     else if (chase) { if (u.kind === K.HERO || u.echo) this.walkTo(u, t.x, t.y); else this.moveDir(u, t.x, t.y); }
@@ -372,7 +371,7 @@ export class Sim {
       case O.ATTACK: if (!this.canHit(u, u.target) || u.target.team === u.team && u.target.hpf > .5) { u.order = O.IDLE; u.target = null; } else this.attack(u, u.target); break;
       case O.AMOVE: u.think -= DT; if (u.think <= 0) { u.think = .25; u.target = this.acquire(u, u.rng + 2.5); } if (u.target && this.canHit(u, u.target)) this.attack(u, u.target); else if (this.walkTo(u, u.ox, u.oy)) u.order = O.IDLE; break;
       case O.CAST: Ab.approach(this, u); break;
-      case O.CHANNEL: if (u.chan <= 0) { u.order = O.IDLE; break; } u.chan -= DT; if (u.chan <= 0) { const p = this.spawnPos(u.team, u.slot); this.ev('blink', u.x, u.y); u.x = u.px = p.x; u.y = u.py = p.y; this.ev('blink', u.x, u.y); u.order = O.IDLE; this.ev('recalled', u.id); } break;
+      case O.CHANNEL: if (u.chan <= 0) { u.order = O.IDLE; break; } u.chan -= DT; if (u.chan <= 0) { let p = this.spawnPos(u.team, u.slot); const b = u.out && this.front(u); if (b) { const h = HOME[u.team], L = dist(b, h); p = this.openNear(b.x + (h.x - b.x) / L * 5, b.y + (h.y - b.y) / L * 5); u.outAt = this.time + 60; } this.ev('blink', u.x, u.y); u.x = u.px = p.x; u.y = u.py = p.y; this.ev('blink', u.x, u.y); u.order = O.IDLE; this.ev('recalled', u.id, b ? b.lane : -1); } break;
       default: u.think -= DT; if (u.think <= 0 && u.invis <= 0 && !u.bot) { u.think = .3; u.target = this.acquire(u, u.rng); } if (u.target && u.invis <= 0 && this.canHit(u, u.target) && u.target.team !== u.team && this.inRange(u, u.target)) this.attack(u, u.target, false);
     }
   }
@@ -410,6 +409,9 @@ export class Sim {
     if (c[0] === 'fp') { u.fpT = this.byId(c[1]); u.fpAt = this.tick; u.fpR = c.length > 9 ? c[9] : 1; if (c.length > 8) { u.fpP = [c[2], c[3], c[4]]; u.fpO = [c[5], c[6], c[7]]; u.fpW = c[8]; } } else if (c[0] === 'move') this.setMove(u, c[1], c[2]); else if (c[0] === 'amove') { const p = this.openNear(c[1], c[2]); Object.assign(u, { order: O.AMOVE, ox: p.x, oy: p.y, path: null, wind: -1 }); } else if (c[0] === 'attack') { const t = this.byId(c[1]); if (t) Object.assign(u, { order: O.ATTACK, target: t, path: null }); } else if (c[0] === 'stop') Object.assign(u, { order: 0, target: null, wind: -1 }); else if (c[0] === 'cast') this.ev('cast_try', c[1], Ab.request(this, u, c[1], c[2], c[3], this.byId(c[4]))); else if (c[0] === 'recall') this.startRecall(u); else if (c[0] === 'sweep' && u.beam) { u.beam.x = c[1]; u.beam.y = c[2]; }
   }
   setMove(u, x, y) { const p = this.openNear(x, y); Object.assign(u, { order: O.MOVE, ox: p.x, oy: p.y, path: null, repath: 0, target: null }); if (u.wind >= 0) { u.wind = -1; u.cd = 0; u.act = -1; } }
-  startRecall(u) { if (u.beam) this.unbeam(u); Object.assign(u, { order: O.CHANNEL, chan: 3.5, target: null, wind: -1, fpAt: -9 }); this.ev('recall', u.x, u.y, u.id); }
+  /** the tower furthest out on a hero's own road, or on another road once those have fallen */
+  front(u) { let b = null, s = 99; for (const t of this.builds) { const k = (t.lane === u.blane ? 0 : 10) + t.tier; if (t.kind === K.TOWER && t.alive && t.team === u.team && t.tier < 3 && k < s) { s = k; b = t; } } return b; }
+  /** On the field: home into the fountain. In the fountain: out to your front tower, once a minute */
+  startRecall(u) { const out = dist(u, HOME[u.team]) < SPRING + .5, no = !out ? 0 : !this.front(u) ? -1 : Math.max(0, Math.ceil((u.outAt || 0) - this.time)); if (no) { this.ev('out_no', u.id, no); return; } u.out = out; if (u.beam) this.unbeam(u); Object.assign(u, { order: O.CHANNEL, chan: 3.5, target: null, wind: -1, fpAt: -9 }); this.ev('recall', u.x, u.y, u.id); }
   byId(i) { return i < 0 ? null : this.units.find(u => u.id === i) || null; }
 }

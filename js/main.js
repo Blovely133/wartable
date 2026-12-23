@@ -4,7 +4,7 @@ import { W, U } from './world.js';
 import { Board } from './board.js';
 import { Field, loadField } from './field.js';
 import { FirstPerson } from './fps.js';
-import { Sim, O, carry } from './sim.js';
+import { Sim, O, carry, START } from './sim.js';
 import { Sfx } from './sfx.js';
 import { makeVfx } from './vfx.js';
 import { K, AIM, HEROES, TICK, DASH, rankCap, tall } from './data.js';
@@ -20,7 +20,7 @@ const sfx = new Sfx(); let board, field, fps, vfx, D, table, hall, under, veil, 
 export const S = { state: 'load', view: 'fp', sim: null, acc: 0, alpha: 0, cmds: [], hero: 5, diff: 0, follow: true, aim: -1, aimHand: 'right', castHand: 'right', aimClick: false, aimAt: null, firing: false, trig: 0, belt: false, hotT: 0, xr: false, tableY: .8, fresh: 0, seed: +query.get('seed') || 0, learnt: {}, time: 0, frames: 0 };
 const P = {}, small = () => innerWidth < 700 || innerHeight < 430; let aimP = V(), lastP = null, drag = null, dragT = 0, fade = 0, fadeGo = 0, fadeDo = null, dark = 0, hudT = 0, uiHot = '', wasDead = false, grab = null;
 const hand = () => ({ m: new THREE.Matrix4(), g: new THREE.Matrix4(), lm: new THREE.Matrix4(), lg: new THREE.Matrix4(), o: V(), d: V(0, 0, -1), live: false, trigger: false, grip: false, sx: 0, sy: 0, a: false, b: false, click: false, sel: false, src: null }), H = { left: hand(), right: hand() }, H0 = { left: hand(), right: hand() }, headL = { p: V(0, 1.6, 0), yaw: 0, m: new THREE.Matrix4() };
-const inFP = () => S.view === 'fp', me = () => S.sim && S.sim.player, OUT = 2;          // OUT: the way you look when you start or come back, out of the fountain with your Heart to the left
+const inFP = () => S.view === 'fp', me = () => S.sim && S.sim.player, OUT = () => me() && me().blane === 0 ? 2.71 : 2;          // OUT: the way you look when you start or come back, out of the fountain with your Heart to the left
 
 // ---------------------------------------------------------------- scenery
 function room() {
@@ -59,7 +59,7 @@ function setPanes() {
 export function newMatch(demo) {
   S.state = demo ? 'menu' : 'play'; S.sim = new Sim(D.map, { pick: demo ? -1 : S.hero, diff: demo ? 1 : S.diff, seed: S.seed || Math.random() * 2 ** 31 | 0, allBots: demo, sight: 1.4 }); S.sim.towerH = 8.6; board.sim = S.sim; board.noFog = demo; for (const k of ['marks', 'sparks', 'meteors', 'texts', 'domes']) board[k] = []; Object.assign(S, { acc: 0, alpha: 0, cmds: [], overShown: false, aim: -1, firing: false }); wasDead = false; dark = 0; field.reset(); hud.userData.yaw = undefined; S.showAt = 0;
   for (const n in P) P[n].p.sim = S.sim; P.over.p.paused = false; P.shop.p.visible = false; S.view = 'fp'; for (const m of [sceptre, orb, wrist]) m.visible = false; board.spells.clear(); board.setFP(true, field); S.sim.heights = board.h; sfx.room(true);
-  if (demo) { fps.leave(); for (let i = 0; i < 700; i++) S.sim.step(); S.sim.events.length = 0; pose(); if (S.xr) S.seat = performance.now(); } else { fps.enter(OUT); board.focus = { x: -48, y: 46 }; board.zoom = .04; board.yaw = 0; S.follow = true; say('Creeps march in eight seconds', C.pale, 5); if (!S.xr && !coarse()) grabMouse(); } layout(); setPanes();
+  if (demo) { fps.leave(); S.sim.waveT = 8; for (let i = 0; i < 700; i++) S.sim.step(); S.sim.events.length = 0; pose(); if (S.xr) S.seat = performance.now(); } else { fps.enter(OUT()); board.focus = { x: -48, y: 46 }; board.zoom = .04; board.yaw = 0; S.follow = true; say('Creeps march in thirty seconds', C.pale, 5); if (!S.xr && !coarse()) grabMouse(); } layout(); setPanes();
 }
 export function say(m, c = C.pale, t = 3.2) { const p = P.score.p; p.msg = m; p.msgC = c; p.msgT = t; }
 function pause(on) { if (on && S.state === 'play') { S.state = 'pause'; S.firing = false; S.aim = -1; Object.assign(P.over.p, { paused: true, rate: S.rate, detail: field.quality }); setPanes(); } else if (!on && S.state === 'pause') { S.state = 'play'; P.over.p.paused = false; setPanes(); if (inFP() && !S.xr && !coarse()) grabMouse(); } }
@@ -93,7 +93,7 @@ function trigger() {
 function tick(dt) {
   if (S.state === 'pause') return; S.acc += Math.min(dt, .25); let n = 0; const u = me(); while (S.acc >= TICK && n < 5) { S.acc -= TICK; n++; trigger(); S.sim.cmds.push(...S.cmds); S.cmds.length = 0; const an = u ? u.an : 0, lv = u ? u.level : 0; S.sim.step(); if (u && u.an !== an) { S.trig = 0; if (u.free && !u.ps && fps.far) say('Too far away', C.dust, 1.4); } if (u && u.level > lv) S.fresh = S.time + .5; const e = S.sim.events; S.sim.events = []; vfx.events(e); if (!inFP() && S.sim.tick % 2 === 0) board.fog(); if (S.sim.winner >= 0 && S.state === 'menu') { newMatch(true); return; } } S.alpha = clamp(S.acc / TICK, 0, 1);
   if (u) {
-    if (u.alive && wasDead && inFP()) { fade = 1; fadeGo = 0; fadeDo = null; fps.enter(OUT); hud.userData.yaw = undefined; } wasDead = !u.alive;
+    if (u.alive && wasDead && inFP()) { fade = 1; fadeGo = 0; fadeDo = null; fps.enter(OUT()); hud.userData.yaw = undefined; } wasDead = !u.alive;
   }
   if (S.sim.winner >= 0 && S.state === 'play') { S.state = 'over'; S.firing = false; const w = S.sim.winner === 0; say(w ? 'The enemy Heart is broken' : 'Your Heart is broken', w ? C.sun : C.dusk, 6); S.overAt = performance.now() + 4500; }
 }
@@ -148,7 +148,8 @@ function hint() {
   if (f && k >= 0 && u.ranks[k] && !L.dash) { const n = HEROES[u.hero].ab[k].name, b = Object.keys(BUTTONS).find(q => slotOf(SET.keys[q], k) === k); if (!x || b) return x ? `Hold ${/^[rl][ab]$/.test(b) ? BUTTONS[b][2] : 'the ' + BUTTONS[b][2].toLowerCase()}, aim, let go: ${n}` : touch ? `Hold ${n}, aim, let go` : `Hold Space, aim, let go: ${n}`; }
   if (!u.items.length && u.gold >= 500 && !L.buy) return x ? `Point at Shop${f ? ' on your belt' : ''} and buy Swift Boots` : f && !touch ? 'Press B and buy Swift Boots' : 'Open the Shop and buy Swift Boots'; if (!f && !L.move) return x ? 'Point at the ground and pull the right trigger' : touch ? 'Tap the ground to move' : 'Click the ground to move';
   if (u.hpf < .35 && u.chan <= 0 && !L.bath) return x ? 'Badly hurt? The fountain at home heals you. ' + (f ? 'Recall is on your belt' : 'Point at Recall') : f && !touch ? 'Badly hurt? Press H to go home. The fountain heals you' : 'Badly hurt? Press Recall. The fountain at home heals you';
-  if (!u.cs && S.sim.time < 150) return f ? `Follow your creeps ${['along the left road', 'down the middle road', 'along the right road'][u.blane]}. The last hit pays gold` : `Your lane is ${['the left side', 'the middle', 'the bottom'][u.blane]}. Finish off enemy creeps for gold`; if (!L.cast && S.sim.time > 40) return x ? 'Hold A or B to aim, let go to cast' : f ? `Hold an ability${touch ? '' : ' key'} to aim, let go to cast` : 'Pick an ability, then a target'; return '';
+  if (!S.sim.wave) return `Creeps march in ${Math.ceil(S.sim.waveT)}. Your road is the ${['left', 'middle', 'right'][u.blane]} one`;
+  if (!u.cs && S.sim.time < 150 + START) return f ? `Follow your creeps ${['along the left road', 'down the middle road', 'along the right road'][u.blane]}. The last hit pays gold` : `Your lane is ${['the left side', 'the middle', 'the bottom'][u.blane]}. Finish off enemy creeps for gold`; if (!L.cast && S.sim.time > 40) return x ? 'Hold A or B to aim, let go to cast' : f ? `Hold an ability${touch ? '' : ' key'} to aim, let go to cast` : 'Pick an ability, then a target'; return '';
 }
 
 // ---------------------------------------------------------------- headset
@@ -316,7 +317,7 @@ function menu() {
   const ok = v => { document.body.classList.toggle('has-vr', v); if (!v) { $('novr').hidden = false; if (window.FLAT_ONLY) $('novr').textContent = 'This is the flat-screen preview. VR comes with the website version.'; } }; navigator.xr && !window.FLAT_ONLY ? navigator.xr.isSessionSupported('immersive-vr').then(ok, () => ok(false)) : ok(false);
 }
 const hook = {
-  moved() { if (inFP()) { fade = 1; fadeGo = 0; fadeDo = null; veil.visible = true; veil.material.opacity = 1; fps.at(true); hud.userData.yaw = undefined; } },
+  moved(yaw = OUT()) { if (inFP()) { fade = 1; fadeGo = 0; fadeDo = null; veil.visible = true; veil.material.opacity = 1; fps.enter(yaw); hud.userData.yaw = undefined; } },
   /** somebody reels you in. In a headset it stays dark for that long: nobody else may move your eyes */
   dragged(s) { if (S.xr && inFP() && fps.inside) { dark = s; fadeDo || (fade = 1, fadeGo = 0, veil.visible = true, veil.material.opacity = 1); } }, still(id, s) { const a = inFP() && field.live.get(id); if (a) field.still(a, s); },
   /** how steeply the hand points that a beam pours from, in paces for each pace along the ground */

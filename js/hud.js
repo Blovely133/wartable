@@ -2,8 +2,9 @@
 import { HEROES, ITEMS, ITEM_ICON0, AIM, K, DASH, rankCap, xpNeed, MAX_LEVEL } from './data.js';
 import * as Ab from './abilities.js';
 import { SET, BUTTONS, ACTIONS, slotOf, buttonFor } from './settings.js';
+import { HOME, START } from './sim.js';
 export const C = { ink: '#0f0d17', slate: '#1d1a2a', slate2: '#2b2740', brass: '#c4913f', pale: '#f1e6cc', dust: '#a79f9a', aqua: '#7fe8dc', red: '#e2553f', green: '#76cf5a', sun: '#ffd061', dusk: '#b08cff', gold: '#ffdc7a' };
-const B = 'Barlow, "Barlow Condensed", sans-serif', M = 'BarlowM, "Barlow Condensed", sans-serif', G = 'Grenze, Georgia, serif', mmss = t => `${t / 60 | 0}:${String((t | 0) % 60).padStart(2, '0')}`;
+const B = 'Barlow, "Barlow Condensed", sans-serif', M = 'BarlowM, "Barlow Condensed", sans-serif', G = 'Grenze, Georgia, serif', mmss = t => { const s = Math.abs(Math.floor(t - START)); return `${t < START ? '-' : ''}${s / 60 | 0}:${String(s % 60).padStart(2, '0')}`; };          // the horn of the first creeps is 0:00
 /** where an ability's picture sits on the icon sheet. Items (28 to 39) sit between hero 6 and hero 7 */
 export const ICON = (hero, slot) => (hero < 7 ? 0 : 12) + hero * 4 + slot, ICON_ROWS = 7;
 export class Pane {
@@ -33,6 +34,8 @@ export class Pane {
     if (u.points > 0 && rank < rankCap(i, u.level)) this.button('+', x + s / 2 - 32, y + s + 22, 64, 44, 'rank', i, 40);
   }
 }
+/** what the recall button does right now */
+const way = (u, t) => u.chan > 0 ? u.chan.toFixed(1) : !u.alive || !u.bath ? 'Recall' : t < (u.outAt || 0) ? 'Tower ' + Math.ceil(u.outAt - t) : 'To tower';
 export class Console extends Pane {
   constructor(D, small) { super(small ? 820 : 1400, small ? 330 : 300, D); this.small = small; this.aim = -1; this.inside = false; }
   draw() {
@@ -42,12 +45,13 @@ export class Console extends Pane {
     const bx = s ? 150 : 482, bw = s ? 654 : 484; this.bar(bx, 18, bw, 36, u.hpf, u.hpf > .35 ? '#3f9a34' : '#b5382c', `${Math.max(0, u.hp | 0)} / ${u.maxhp | 0}${u.shield > 0 ? '  +' + (u.shield | 0) : ''}`, 25); this.bar(bx, 60, bw, 28, u.mp / u.maxmp, '#2f5fc4', `${u.mp | 0} / ${u.maxmp | 0}`, 21);
     const as = s ? 124 : 112, gap = s ? 176 : 124; for (let i = 0; i < 4; i++) this.ability(u, i, bx + i * gap, 100, as, this.aim); const tip = this.hot.startsWith('cast:') ? +this.hot[5] : -1; if (!s && tip >= 0 && !u.points) this.wrap(`${Ab.info(u, tip).name}: ${Ab.info(u, tip).desc}`, 482, 256, 484, 20, 23, C.pale, 2);
     const afford = u.items.length < 6 && ITEMS.some(i => u.gold >= i.cost), gx = s ? 16 : 988, gy = s ? 206 : 211; g.fillStyle = '#f0c04c'; g.beginPath(); g.arc(gx + 13, gy - 12, 11, 0, 7); g.fill(); g.fillStyle = '#ffe08a'; g.beginPath(); g.arc(gx + 13, gy - 12, 7, 0, 7); g.fill(); this.txt(String(u.gold | 0), gx + 33, gy, 36, C.gold);
-    if (s) { [['Shop', 'shop'], [u.chan > 0 ? u.chan.toFixed(1) : 'Recall', 'recall'], [this.inside ? 'War table' : 'Step in', 'view'], ['Menu', 'menu']].forEach((b, i) => this.button(b[0], 150 + i * 166, 278, 156, 42, b[1], 0, 26, b[1] === 'recall' && u.chan > 0)); if (afford) { g.fillStyle = C.green; g.beginPath(); g.arc(300, 282, 9, 0, 7); g.fill(); } return; }
+    if (s) { [['Shop', 'shop'], [way(u, S.time), 'recall'], [this.inside ? 'War table' : 'Step in', 'view'], ['Menu', 'menu']].forEach((b, i) => this.button(b[0], 150 + i * 166, 278, 156, 42, b[1], 0, 26, b[1] === 'recall' && u.chan > 0)); if (afford) { g.fillStyle = C.green; g.beginPath(); g.arc(300, 282, 9, 0, 7); g.fill(); } return; }
     for (let i = 0; i < 6; i++) { const x = 988 + i % 3 * 78, y = 18 + (i / 3 | 0) * 78; this.card(x, y, 72, 72, C.slate, C.slate2, 2, 6); if (i < u.items.length) this.icon(ITEM_ICON0 + u.items[i], x + 3, y + 3, 66); } this.txt(`${u.dmg | 0} damage   ${u.armor | 0} armour`, 988, 248, 21, C.dust, M); this.txt(`${u.speed().toFixed(1)} speed`, 988, 276, 21, C.dust, M);
-    this.button('Shop', 1236, 18, 146, 62, 'shop', 0, 32); if (afford) { g.fillStyle = C.green; g.beginPath(); g.arc(1374, 26, 9, 0, 7); g.fill(); } this.button(u.chan > 0 ? u.chan.toFixed(1) : 'Recall', 1236, 88, 146, 56, 'recall', 0, 28, u.chan > 0); this.button(this.inside ? 'War table' : 'Step in', 1236, 152, 146, 56, 'view', 0, 26); this.button('Menu', 1236, 216, 146, 56, 'menu', 0, 28);
+    this.button('Shop', 1236, 18, 146, 62, 'shop', 0, 32); if (afford) { g.fillStyle = C.green; g.beginPath(); g.arc(1374, 26, 9, 0, 7); g.fill(); } this.button(way(u, S.time), 1236, 88, 146, 56, 'recall', 0, 28, u.chan > 0); this.button(this.inside ? 'War table' : 'Step in', 1236, 152, 146, 56, 'view', 0, 26); this.button('Menu', 1236, 216, 146, 56, 'menu', 0, 28);
   }
   map(x, y, s) {
     const g = this.x, S = this.sim, k = s / 120; g.globalAlpha = .84; g.drawImage(this.D.mini, x, y, s, s); g.globalAlpha = 1; const dot = (X, Y, r, c) => { g.fillStyle = c; g.beginPath(); g.arc(X, Y, r, 0, 7); g.fill(); };
+    HOME.forEach((h, t) => { const X = x + (h.x + 60) * k, Y = y + (h.y + 60) * k; dot(X, Y, 11, C.ink); dot(X, Y, 9, t ? '#6a4fc0' : '#3fb8d8'); dot(X, Y, 3.5, C.pale); });
     for (let n = 0; n < 2; n++) for (const u of S.units) { if (!u.alive || u.kind === K.FOUNTAIN || (u.kind === K.HERO) !== (n === 1) || !S.seen(u, S.me)) continue; const X = x + (u.x + 60) * k, Y = y + (u.y + 60) * k, c = [C.sun, C.dusk, '#d8d8b0'][u.team]; if (u.player && this.heading !== undefined) { const a = this.heading, sx = Math.sin(a), sy = Math.cos(a); g.fillStyle = 'rgba(241,230,204,.22)'; g.beginPath(); g.moveTo(X, Y); g.arc(X, Y, 40, Math.atan2(sy, sx) - .55, Math.atan2(sy, sx) + .55); g.fill(); g.fillStyle = C.green; g.strokeStyle = C.ink; g.lineWidth = 3; g.beginPath(); g.moveTo(X + sx * 15, Y + sy * 15); g.lineTo(X - sx * 8 - sy * 9, Y - sy * 8 + sx * 9); g.lineTo(X - sx * 8 + sy * 9, Y - sy * 8 - sx * 9); g.closePath(); g.stroke(); g.fill(); } else if (u.kind === K.HERO) { dot(X, Y, 9.5, C.ink); dot(X, Y, 7.5, u.player ? C.green : c); if (u.team === 1) dot(X, Y, 3, C.red); } else if (u.isBuilding) { const q = u.kind === K.CORE ? 9 : 5; g.fillStyle = C.ink; g.fillRect(X - q, Y - q, q * 2, q * 2); g.fillStyle = c; g.fillRect(X - q + 2, Y - q + 2, q * 2 - 4, q * 2 - 4); } else if (u.kind === K.BOSS) dot(X, Y, 6, '#c8e86a'); else dot(X, Y, 2.8, c); }
     for (const r of S.runes) if (r.kind >= 0) dot(x + (r.x + 60) * k, y + (r.y + 60) * k, 5, C.aqua); if (this.viewR) { g.save(); g.beginPath(); g.rect(x, y, s, s); g.clip(); g.strokeStyle = 'rgba(241,230,204,.8)'; g.lineWidth = 2; g.beginPath(); g.arc(x + (this.focus.x + 60) * k, y + (this.focus.y + 60) * k, Math.min(this.viewR * k, 60), 0, 7); g.stroke(); g.restore(); } g.strokeStyle = C.brass; g.lineWidth = 2; g.strokeRect(x, y, s, s); this.zones.push([x, y, s, s, 'map', 0]);
   }
