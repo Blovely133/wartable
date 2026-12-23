@@ -4,7 +4,7 @@ A five-a-side hero battle you fight from inside your hero, in a VR headset's bro
 
 **Play it:** open the site in the Quest browser and press **Enter VR**.
 
-Three lanes, two towers each, creeps every 26 seconds, last-hit gold, a shop with 12 items, a river boss, and seven heroes. Break the enemy Heart to win. The other nine heroes are bots with three skill levels.
+Three lanes, two towers each, creeps every 26 seconds, last-hit gold, a shop with 12 items, a river boss, and eight heroes. Break the enemy Heart to win. The other nine heroes are bots with three skill levels.
 
 ## Controls
 
@@ -12,9 +12,9 @@ Three lanes, two towers each, creeps every 26 seconds, last-hit gold, a shop wit
 |---|---|---|---|
 | Walk | left stick, or really walk | W A S D | left thumb |
 | Look | your head, right stick turns | mouse | right thumb |
-| Attack | hold right trigger | hold left click | hold the big button |
+| Attack | point with your right hand, hold the trigger | hold left click | hold the big button |
 | Abilities | hold A B X Y to aim, let go to cast | hold Q E R F (or 1 to 4) | hold, drag, let go |
-| Blink, dash or roll | hold left trigger, let go | hold Space or right click | hold its button |
+| Blink, dash, roll or leap | hold left trigger, let go | hold Space or right click | hold its button |
 | Cancel an aim | either grip | click | |
 | Shop, recall | point at your belt | B, H | top left |
 | War table | click left stick | M or Tab | War table button |
@@ -24,11 +24,13 @@ The **war table** shows the whole battle from above. You can give orders there t
 
 ## Heroes
 
-Garrun the Stone Warden, Wrenna the Longshot, Cindra the Ashcaller, Maelis the Tidemender, Sable the Nightblade, Solenne the Midnight Aria, Tamaya the Firework Witch. Names, designs, kits and map are original.
+Garrun the Stone Warden, Wrenna the Longshot, Cindra the Ashcaller, Maelis the Tidemender, Sable the Nightblade, Solenne the Midnight Aria, Tamaya the Firework Witch, Zeus the Sky Father. Names, designs, kits and map are original; Zeus is our own take on the old god.
 
 ## Comfort
 
-The view darkens at the edges while you move, turning is in 30 degree steps, nothing shakes a headset's view, and dying or recalling fades through black. A blink closes in colour and opens where the arc landed. No strobing effects.
+The view darkens at the edges while you move or something carries you off, turning is in 30 degree steps, nothing shakes a headset's view, and dying or recalling fades through black. A blink closes in colour and opens where the arc landed.
+
+Nothing strobes. Lightning brightens the view at most twice a second however many bolts fall, and big spells dim as they fill your view. A test measures every ability of every hero against the web's flashing limit (three a second). That is a measurement and not a medical promise, so take care if flashing light affects you.
 
 ## Running it yourself
 
@@ -37,16 +39,22 @@ Everything is static files: plain ES modules, no build step. Serve the folder (`
 ```
 js/sim.js abilities.js bots.js data.js   the match: pure data, 20 steps a second, no graphics
 js/field.js actors.js world.js           the life-size battlefield and its characters
-js/fps.js                                eyes, hands, aiming, the blink arc
+js/fps.js reticle.js thrown.js           eyes, hands, where you point, the blink arc, weapons in flight
 js/board.js                              the war table, plus sparks, marks and bars for both views
+js/bolts.js                              lightning
 js/vfx.js hud.js sfx.js main.js          effects, panels, sound, and what ties it together
 tests/match.mjs                          whole bot matches with no graphics: node tests/match.mjs 20
+tests/throw.mjs tests/zeus.mjs           hand-aimed throws, and Zeus's powers, also with no graphics
+tests/sound.mjs                          every sound the game asks for is there and has a level
 tests/headset.mjs tests/flat.mjs         plays through an emulated Quest 3, then mouse, keys and touch
+tests/heroes.mjs tests/light.mjs         every hero through every power, and how much each one flashes
 ```
 
-The browser tests need `playwright-core` and Chrome; the headset one also needs `iwer.min.js` from Meta's Immersive Web Emulator Runtime.
+The browser tests need `playwright-core` and Chrome; the headset one uses `iwer.min.js` from Meta's Immersive Web Emulator Runtime, which is in `tools/dev`.
 
 ## Credits
 
 - Base bodies, outfits, hair, motion library, trees and rocks: **Quaternius** (quaternius.com), CC0. Weapons, armour, creatures, buildings, painting and hero designs on top are made for this game.
+- Solenne's new body: an original design. The concept pictures and the rough sculpt come from image and 3D generators; the skeleton, cloth, painting and motions are the work of `tools/art`. The other heroes will follow.
+- Sounds, music and voices: made with **ElevenLabs** from the descriptions in `tools/sounds/prompts.mjs`. The voices are invented, not copies of real people.
 - three.js (MIT). Fonts: Grenze and Barlow (SIL Open Font License).
