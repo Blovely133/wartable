@@ -19,7 +19,7 @@ A five-a-side, three-lane hero battle played in first person in the Quest browse
 | Claudia, Marina, Gigi | Playable: a body, four powers, bots, sounds, a voice, portrait and table figure each. Rules in `abilities.js`, looks in `spells.js` |
 | Zeus | Playable, with his own body, bots, effects, sounds, voice and portrait |
 | Sounds | Done with ElevenLabs: 129 effects, 5 pieces of music, 88 spoken lines. Measured and checked, but nobody has listened to them yet |
-| New sculpted models | **Solenne, Claudia, Marina, Gigi, Garrun and Zeus are in the game.** Sable is being built |
+| New sculpted models | **Solenne, Claudia, Marina, Gigi, Garrun and Zeus are in the game.** Sable's is finished and comes together with the new rules for that hero |
 | Gentle light | Done, see section 3 |
 | Settings | Done: turning, and what each button does. `Settings` in `hud.js` is the panel in the headset, `settingsPage` in `main.js` the same for a flat screen. Whatever names a button asks `settings.js` for it (`buttonFor`, `powerOn`, `buttonOf`), and a panel that shows one needs `keys` in its key in `panels()`, or it goes on showing the old one. When a page changes under the pointer, a press on the same spot within half a second is the second half of a double click and does nothing (`turned`, `twice` in `main.js`) |
 | Basics like in Dota | The players play Dota 2 and want the basics to work as they know them, so when a rule is in doubt, look there. In since 23 December: half a minute together in the fountain, coming back and healing there, a recall that hits do not break, the way from the fountain to the front tower, an enemy fountain that kills, towers that turn on whoever strikes a hero beside them (a power does not count). Different on purpose: the shop works everywhere, no couriers, no recipes, no gold lost when you die, no wards, no day and night, and everything goes faster |
@@ -27,10 +27,10 @@ A five-a-side, three-lane hero battle played in first person in the Quest browse
 
 ### Next
 
-1. **What the players asked for and does not exist yet:** an assassin who is invisible most of the time (Sable's new body and rules), and new bodies for the jungle creeps and the river boss.
+1. **What the players asked for and does not exist yet:** an assassin who is invisible most of the time (Sable's new body and rules, both built), a second batch of basics like in Dota (built), and new bodies for the jungle creeps and the river boss (being built).
 2. **Bodies for the others.** The sculpts are made, each needs a recipe (section 4): the creeps badger, goblin, fox and hexer (they replace footman, acolyte, husk and priest), then wrenna, cindra and maelis. Fourteen sculpted weapons are ready too. Tamaya has no new sculpt.
 3. **A small thing the artists left:** from more than 17 m away Marina's face is a little blotchy.
-4. **Balance.** Over 260 matches between bots Tamaya wins 65% and Maelis 40%; everybody else is between 43 and 59. One side wins about 60% of the matches, and nobody has looked for the reason yet.
+4. **Balance.** Over 240 matches between bots Tamaya wins 60% and Wrenna 59%, Solenne and Gigi 40%; everybody else is between 44 and 55. The two sides are even: 132 to 148 over 280 matches.
 5. Trees, rocks and bushes are still from a free pack.
 
 ## 2. Run it and test it
