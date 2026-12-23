@@ -16,8 +16,8 @@ export const renderer = (() => { try { return new THREE.WebGLRenderer({ canvas: 
 renderer.xr.enabled = true; renderer.xr.setReferenceSpaceType('local-floor'); renderer.xr.setFramebufferScaleFactor(quest3 ? 1.1 : 1);
 const scene = new THREE.Scene(), rig = new THREE.Group(), cam = new THREE.PerspectiveCamera(50, 1, .04, 400), den = new THREE.Group(), hud = new THREE.Group(); scene.add(rig, den, hud); rig.add(cam);
 const sfx = new Sfx(); let board, field, fps, vfx, D, table, hall, under, veil, beam, dot, sceptre, orb, wrist, sky, stars, star = null;
-export const S = { state: 'load', view: 'fp', sim: null, acc: 0, alpha: 0, cmds: [], hero: 5, diff: 1, follow: true, aim: -1, aimHand: 'right', aimClick: false, aimAt: null, firing: false, trig: 0, belt: false, hotT: 0, xr: false, comfort: true, tableY: .8, seed: +query.get('seed') || 0, learnt: {}, time: 0, frames: 0 };
-const P = {}, small = () => innerWidth < 700 || innerHeight < 430; let aimP = V(), lastP = null, drag = null, dragT = 0, fade = 0, fadeGo = 0, fadeDo = null, hudT = 0, uiHot = '', wasDead = false, turnReady = true, grab = null;
+export const S = { state: 'load', view: 'fp', sim: null, acc: 0, alpha: 0, cmds: [], hero: 5, diff: 1, follow: true, aim: -1, aimHand: 'right', castHand: 'right', aimClick: false, aimAt: null, firing: false, trig: 0, belt: false, hotT: 0, xr: false, comfort: true, tableY: .8, seed: +query.get('seed') || 0, learnt: {}, time: 0, frames: 0 };
+const P = {}, small = () => innerWidth < 700 || innerHeight < 430; let aimP = V(), lastP = null, drag = null, dragT = 0, fade = 0, fadeGo = 0, fadeDo = null, dark = 0, hudT = 0, uiHot = '', wasDead = false, turnReady = true, grab = null;
 const hand = () => ({ m: new THREE.Matrix4(), g: new THREE.Matrix4(), lm: new THREE.Matrix4(), lg: new THREE.Matrix4(), o: V(), d: V(0, 0, -1), live: false, trigger: false, grip: false, sx: 0, sy: 0, a: false, b: false, click: false, sel: false, src: null }), H = { left: hand(), right: hand() }, H0 = { left: hand(), right: hand() }, headL = { p: V(0, 1.6, 0), yaw: 0, m: new THREE.Matrix4() };
 const inFP = () => S.view === 'fp', me = () => S.sim && S.sim.player;
 
@@ -56,8 +56,8 @@ function setPanes() {
 
 // ---------------------------------------------------------------- match flow
 export function newMatch(demo) {
-  S.state = demo ? 'menu' : 'play'; S.sim = new Sim(D.map, { pick: demo ? -1 : S.hero, diff: demo ? 1 : S.diff, seed: S.seed || Math.random() * 2 ** 31 | 0, allBots: demo, sight: 1.4 }); S.sim.towerH = 8.6; board.sim = S.sim; board.noFog = demo; for (const k of ['marks', 'sparks', 'meteors', 'texts', 'domes']) board[k] = []; Object.assign(S, { acc: 0, alpha: 0, cmds: [], overShown: false, aim: -1, firing: false }); wasDead = false; field.reset(); hud.userData.yaw = undefined; S.showAt = 0;
-  for (const n in P) P[n].p.sim = S.sim; P.over.p.paused = false; P.shop.p.visible = false; S.view = 'fp'; for (const m of [sceptre, orb, wrist]) m.visible = false; board.setFP(true, field); S.sim.heights = board.h; sfx.room(true);
+  S.state = demo ? 'menu' : 'play'; S.sim = new Sim(D.map, { pick: demo ? -1 : S.hero, diff: demo ? 1 : S.diff, seed: S.seed || Math.random() * 2 ** 31 | 0, allBots: demo, sight: 1.4 }); S.sim.towerH = 8.6; board.sim = S.sim; board.noFog = demo; for (const k of ['marks', 'sparks', 'meteors', 'texts', 'domes']) board[k] = []; Object.assign(S, { acc: 0, alpha: 0, cmds: [], overShown: false, aim: -1, firing: false }); wasDead = false; dark = 0; field.reset(); hud.userData.yaw = undefined; S.showAt = 0;
+  for (const n in P) P[n].p.sim = S.sim; P.over.p.paused = false; P.shop.p.visible = false; S.view = 'fp'; for (const m of [sceptre, orb, wrist]) m.visible = false; board.spells.clear(); board.setFP(true, field); S.sim.heights = board.h; sfx.room(true);
   if (demo) { fps.leave(); for (let i = 0; i < 700; i++) S.sim.step(); S.sim.events.length = 0; pose(); if (S.xr) S.seat = performance.now(); } else { fps.enter(2.356); board.focus = { x: -48, y: 46 }; board.zoom = .04; board.yaw = 0; S.follow = true; say('Creeps march in eight seconds', C.pale, 5); if (!S.xr && !coarse()) grabMouse(); } layout(); setPanes();
 }
 export function say(m, c = C.pale, t = 3.2) { const p = P.score.p; p.msg = m; p.msgC = c; p.msgT = t; }
@@ -80,9 +80,11 @@ function ui(id, a) {
 const pull = () => { const u = me(); S.trig = S.time + (u && u.cd < .5 ? u.cd + .12 : .2); };
 /** in a headset one hand aims an ability while the other goes on throwing */
 const leftAims = () => S.xr && S.aim >= 0 && S.aimHand === 'left';
+/** a beam follows the hand it pours from. On the war table it follows your pointer */
+function sweep(u) { if (!inFP()) { if (lastP) S.sim.cmds.push(['sweep', lastP.x, lastP.z]); return; } fps.aimHand = S.castHand; const { d } = fps.ray(), l = Math.hypot(d.x, d.z); if (l > .1) S.sim.cmds.push(['sweep', u.x + d.x / l * 20, u.y + d.z / l * 20]); }
 /** tells the match what the trigger is asking for: who or where, from which hand, and how long the wind-up is */
 function trigger() {
-  const u = me(), a = fps.aimAt; if (u && S.time < S.trig && (u.castt >= 0 || u.dashT > 0 || u.order === O.CAST || u.next.length)) S.trig += TICK;
+  const u = me(), a = fps.aimAt; if (u && u.beam && S.state === 'play') sweep(u); if (u && S.time < S.trig && (u.castt >= 0 || u.dashT > 0 || u.order === O.CAST || u.next.length)) S.trig += TICK;
   if (!inFP() || !u || !a || S.aim >= 0 && !leftAims() || S.state !== 'play') return; const thr = u.ps > 0; if (!(S.firing || S.time < S.trig || thr && u.wind >= 0) || !thr && !a.t) return;
   // the aim is as old as the last picture. If you blinked since then, it comes along with you
   let X = u.x - a.x, Y = u.y - a.y, h = 0; if (Math.hypot(X, Y) > 1) h = S.sim.hAt(u.x, u.y) - S.sim.hAt(a.x, a.y); else X = Y = 0; const o = a.o, own = S.xr && fps.inside; S.sim.cmds.push(['fp', a.t ? a.t.id : -1, a.p.x / U + X, a.p.z / U + Y, a.p.y / U + h, o.x / U + X, o.z / U + Y, o.y / U + h, own ? (thr ? 0 : .10) : thr ? .16 : .22]);
@@ -101,6 +103,7 @@ function tick(dt) {
 let prev = 0; const fwd = V(0, 0, -1), eyeB = V();
 function frame(t, xf) {
   const dt = Math.min(.25, (t - prev) / 1000 || .016); prev = t; if (S.state === 'load') return; S.time += dt; S.frames++; renderer.info.reset(); if (S.xr && xf) { readHands(xf); pace(dt); } if (S.xr) inFP() ? vrFP(dt) : vr(dt);
+  if (dark > 0) { dark = S.state === 'pause' ? dark : dark - dt; if (!fadeDo) { fade = 1; fadeGo = 0; } }
   if (fade !== fadeGo || fade > 0) { fade = fadeGo > fade ? Math.min(fadeGo, fade + dt * 9) : Math.max(fadeGo, fade - dt * 7); if (fade >= 1 && fadeGo === 1) { fadeGo = 0; const f = fadeDo; fadeDo = null; f && f(); } veil.visible = fade > 0; veil.material.opacity = fade; }
   if (S.state === 'over' && !S.overShown && performance.now() > S.overAt) { S.overShown = true; P.shop.p.visible = false; setPanes(); } hudT -= dt; if (hudT <= 0) { hudT = .1; panels(); } inFP() ? frameFP(dt) : frameTable(dt);
 }
@@ -221,12 +224,12 @@ function beginAim(i, click, hand = 'right') {
   if (a.aim === AIM.SELF) { S.learnt.cast = 1; S.cmds.push(['cast', i, 0, 0, -1]); buzz(hand, .7, 60); return; } if (S.aim === i && click) { S.aim = -1; return; } S.aim = i; S.aimHand = hand; S.aimClick = click; buzz(hand, .25, 20);
 }
 function commitAim() {
-  const i = S.aim, u = me(), a = HEROES[u.hero].ab[i]; if (inFP()) { const q = computeAim(i, false); S.aim = -1; fps.arc.visible = false; if (!q) { refuse(a.aim === AIM.ENEMY && fps.far ? 'Too far away' : 'Point at an enemy'); return; } S.learnt.cast = 1; if (i === DASH[u.hero]) S.learnt.dash = 1; const to = q.to || q; S.cmds.push(['cast', i, to.x, to.y, q.id]); buzz(S.aimHand, .7, 50); return; }
+  const i = S.aim, u = me(), a = HEROES[u.hero].ab[i]; S.castHand = S.aimHand; if (inFP()) { const q = computeAim(i, false); S.aim = -1; fps.arc.visible = false; if (!q) { refuse(a.aim === AIM.ENEMY && fps.far ? 'Too far away' : 'Point at an enemy'); return; } S.learnt.cast = 1; if (i === DASH[u.hero]) S.learnt.dash = 1; const to = q.to || q; S.cmds.push(['cast', i, to.x, to.y, q.id]); buzz(S.aimHand, .7, 50); return; }
   S.aim = -1; if (a.aim === AIM.ENEMY && !foe(board.hover)) { refuse('Point at an enemy'); return; } S.learnt.cast = 1; S.cmds.push(['cast', i, aimP.x, aimP.z, board.hover]); buzz(i < 2 ? 'right' : 'left', .7, 50);
 }
 function aiming() { board.aim = null; if (lastP) aimP.copy(lastP); const u = S.sim.player; if (S.state !== 'play' || !u) return; if (S.aim < 0) { if (lastP && S.xr) board.aim = { move: lastP }; return; } if (!u.alive) { S.aim = -1; return; } const a = HEROES[u.hero].ab[S.aim], t = board.hover >= 0 && board.pos.get(board.hover); if (t && a.aim >= AIM.ENEMY) aimP.copy(t); board.aim = { slot: S.aim, hero: u.hero, p: aimP, ok: a.aim !== AIM.ENEMY || foe(board.hover) }; }
 
-const isBlink = (h, i) => h === 5 && i === 1 || h === 2 && i === 2, isHop = (h, i) => isBlink(h, i) || h === 7 && i === 2;          // both are aimed with the arc. Only a blink hides the way there
+const isBlink = (h, i) => h === 5 && i === 1 || (h === 2 || h === 10) && i === 2, isHop = (h, i) => isBlink(h, i) || h === 7 && i === 2;          // both are aimed with the arc. Only a blink hides the way there
 /** what letting go right now would do: { x, y, id, t } on the board, or null when there is nobody to hit */
 function computeAim(i, show) {
   const u = me(), a = HEROES[u.hero].ab[i]; fps.aimHand = S.aimHand; fps.arc.visible = false; if (a.aim === AIM.DIR && !isHop(u.hero, i)) { const { d } = fps.ray(), t = fps.seek(a.range, S.xr ? .10 : .055), l = Math.hypot(d.x, d.z) || 1; if (t && t.kind === K.HERO) return { x: t.x + (t.vx || 0) * .18, y: t.y + (t.vy || 0) * .18, id: t.id, far: a.range, t }; return { x: u.x + d.x / l * a.range, y: u.y + d.z / l * a.range, id: -1 }; }
@@ -291,18 +294,22 @@ const iconPos = n => `${n % 8 / 7 * 100}% ${(n >> 3) / (ICON_ROWS - 1) * 100}%`;
 function note(s) { const n = $('note'); n.textContent = s; n.hidden = !s; }
 function menuSync() { document.querySelectorAll('[name=hero]').forEach(i => i.checked = +i.value === S.hero); document.querySelectorAll('[name=diff]').forEach(i => i.checked = +i.value === S.diff); const h = HEROES[S.hero]; $('blurb').textContent = h.blurb; $('skills').replaceChildren(...h.ab.map((a, i) => { const l = document.createElement('li'), c = document.createElement('i'), n = ICON(S.hero, i); c.style.backgroundPosition = iconPos(n); const b = document.createElement('b'), s = document.createElement('span'); b.textContent = a.name; s.textContent = a.desc; l.append(c, b, s); return l; })); $('play').textContent = 'Play as ' + h.name; const m = document.querySelector('#keys .mouse'), t = m.dataset.t ||= m.textContent, k = DASH[S.hero]; m.textContent = t.replace('Space blinks. ', k < 0 ? '' : `Space for ${h.ab[k].name}. `); }
 function menu() {
-  $('heroes').replaceChildren(...HEROES.map((h, i) => { const l = document.createElement('label'), r = document.createElement('input'), f = document.createElement('i'), b = document.createElement('b'), s = document.createElement('span'); r.type = 'radio'; r.name = 'hero'; r.value = i; r.id = 'hero-' + h.key; f.style.backgroundPosition = `${i % 4 / 3 * 100}% ${(i >> 2) * 100}%`; b.textContent = h.name; s.textContent = h.role.split(' · ')[0]; r.onchange = () => ui('hero', i); l.append(r, f, b, s); return l; })); document.querySelectorAll('[name=diff]').forEach(i => i.onchange = () => ui('diff', +i.value)); $('play').onclick = () => { sfx.start(); sfx.ui('press'); newMatch(false); resize(); }; for (const b of document.querySelectorAll('.vr')) b.onclick = enterVR; const mu = $('mute'), t = () => { mu.textContent = sfx.muted ? 'Sound off' : 'Sound on'; mu.setAttribute('aria-pressed', !sfx.muted); }; mu.onclick = () => { sfx.start(); sfx.mute(!sfx.muted); t(); }; t(); menuSync();
+  $('heroes').replaceChildren(...HEROES.map((h, i) => { const l = document.createElement('label'), r = document.createElement('input'), f = document.createElement('i'), b = document.createElement('b'), s = document.createElement('span'); r.type = 'radio'; r.name = 'hero'; r.value = i; r.id = 'hero-' + h.key; f.style.backgroundPosition = `${i % 4 / 3 * 100}% ${(i >> 2) / (Math.ceil(HEROES.length / 4) - 1) * 100}%`; b.textContent = h.name; s.textContent = h.role.split(' · ')[0]; r.onchange = () => ui('hero', i); l.append(r, f, b, s); return l; })); document.querySelectorAll('[name=diff]').forEach(i => i.onchange = () => ui('diff', +i.value)); $('play').onclick = () => { sfx.start(); sfx.ui('press'); newMatch(false); resize(); }; for (const b of document.querySelectorAll('.vr')) b.onclick = enterVR; const mu = $('mute'), t = () => { mu.textContent = sfx.muted ? 'Sound off' : 'Sound on'; mu.setAttribute('aria-pressed', !sfx.muted); }; mu.onclick = () => { sfx.start(); sfx.mute(!sfx.muted); t(); }; t(); menuSync();
   const ok = v => { document.body.classList.toggle('has-vr', v); if (!v) { $('novr').hidden = false; if (window.FLAT_ONLY) $('novr').textContent = 'This is the flat-screen preview. VR comes with the website version.'; } }; navigator.xr && !window.FLAT_ONLY ? navigator.xr.isSessionSupported('immersive-vr').then(ok, () => ok(false)) : ok(false);
 }
 const hook = {
   moved() { if (inFP()) { fade = 1; fadeGo = 0; fadeDo = null; veil.visible = true; veil.material.opacity = 1; fps.at(true); hud.userData.yaw = undefined; } },
+  /** somebody reels you in. In a headset it stays dark for that long: nobody else may move your eyes */
+  dragged(s) { if (S.xr && inFP() && fps.inside) { dark = s; fadeDo || (fade = 1, fadeGo = 0, veil.visible = true, veil.material.opacity = 1); } }, still(id, s) { const a = inFP() && field.live.get(id); if (a) field.still(a, s); },
+  /** how steeply the hand points that a beam pours from, in paces for each pace along the ground */
+  slope() { fps.aimHand = S.castHand; const { d } = fps.ray(); return clamp(d.y / Math.max(.3, Math.hypot(d.x, d.z)), -.4, .4); },
   own(x, y) { const u = me(); return !!u && inFP() && fps.inside && Math.hypot(u.x - x, u.y - y) < .3; }, tip(x, y) { return hook.own(x, y) && fps.actor && u_alive() ? fps.actor.tip(V()).multiplyScalar(1 / U) : null; }, hueAt(x, y) { const h = S.sim.heroes.find(h => Math.hypot(h.x - x, h.y - y) < .3) || S.sim.heroes.find(h => h.castt < 0 && h.cn && Math.hypot(h.px - x, h.py - y) < 13); return h ? h.hero : 5; }, held() { return fps.actor ? fps.actor.held : 1; } };
 const u_alive = () => me() && me().alive;
 async function boot() {
   try {
     let top = 0; const bar = window.loadBar = k => { top = Math.max(top, k); $('fill').style.transform = `scaleX(${top})`; $('pct').textContent = Math.round(top * 100) + '%'; }; D = await load(renderer, bar, get => loadField(renderer, get)); $('pct').textContent = 'Raising the towers'; await new Promise(r => setTimeout(r, 30)); field = new Field(D.extra, renderer, D.detail); field.extra = []; scene.add(field.root); board = new Board(D); scene.add(board); room(); panes();
     fps = new FirstPerson({ S, H, rig, cam, field, scene, headL, placeHands, fade: fadeTo, foot: u => { const p = V(u.x * U, 0, u.y * U), y = field.hAt(u.x, u.y); p.y = y * U; sfx.foot(p, vfx.ground(u.x, u.y)); if (y < -.7) board.burst(V(u.x, -.75, u.y), 4, 2.2, .35, .22, [.6, .8, .85], 9); }, moving: i => u_alive() && (isBlink(me().hero, i) || me().hero === 4 && i === 0) });
-    vfx = makeVfx({ board, S, say, buzz, sfx, refuse, hook }); controls(); menu(); S.state = 'menu'; newMatch(true); resize(); $('load').remove(); renderer.setAnimationLoop(frame); sfx.fill(); if (query.has('dev')) Object.assign(window, { W: { S, P, H, board, field, fps, sfx, renderer, scene, cam, rig, hud, THREE, newMatch, enterVR, setView, ui, K, G, U, W, beginAim, commitAim, computeAim, get lastP() { return lastP; }, set lastP(v) { lastP = v; }, frame, S3: V } });
+    board.spells.tip = hook.tip; board.spells.slope = hook.slope; vfx = makeVfx({ board, S, say, buzz, sfx, refuse, hook }); controls(); menu(); S.state = 'menu'; newMatch(true); resize(); $('load').remove(); renderer.setAnimationLoop(frame); sfx.fill(); if (query.has('dev')) Object.assign(window, { W: { S, P, H, board, field, fps, sfx, renderer, scene, cam, rig, hud, THREE, newMatch, enterVR, setView, ui, K, G, U, W, beginAim, commitAim, computeAim, get lastP() { return lastP; }, set lastP(v) { lastP = v; }, frame, S3: V } });
   } catch (e) { console.error(e); $('pct').textContent = 'Could not load: ' + e.message + '. Refresh to try again.'; }
 }
 boot();

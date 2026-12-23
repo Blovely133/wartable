@@ -26,10 +26,13 @@ export function approach(sim, u) {
   u.cn++; u.cs2 = s; u.act = 10; u.actLen = 10.55; sim.ev('castfx', u.x, u.y, u.hero, s, u.player);          // 10+ marks a cast animation
 }
 function area(sim, u, x, y, r, dmg, stun = 0, slow = 0, slowT = 0) { for (const e of sim.near(x, y, r)) { if (e.team === u.team || e.isBuilding) continue; if (stun) sim.stunUnit(e, stun); if (slow) sim.slowUnit(e, slow, slowT); sim.damage(u, e, dmg * (1 + u.spell), 1); } }
-function shot(sim, u, eff, dx, dy, a, speed, dmg, pierce, vis, v2 = 0, r = a.r, grow = 0) { const x = u.x + dx * .8, y = u.y + dy * .8, h = sim.hAt(x, y) + 1.1; sim.projs.push({ x, y, px: x, py: y, h, ph: h, dx, dy, left: a.range, r, speed, dmg, pierce, eff, src: u, team: u.team, vis, v2, grow, hit: new Set(), dead: false, tgt: null }); }
-/** follow: the unit it stays with. The event ends with whose it is: team, and whether the player cast it */
-function zone(sim, u, eff, x, y, r, first, every, life, v, v2 = 0, follow = null) { sim.zones.push({ x, y, r, t: 0, next: first, every, life, eff, src: u, v, v2, follow, dead: false }); sim.ev('zone', eff, x, y, r, first, life, follow ? follow.id : -1, u.team, u.player); }
-const dash = (u, dx, dy, d, speed) => { u.dashT = d / speed; u.dvx = dx * speed; u.dvy = dy * speed; u.dashHit = new Set(); };
+function shot(sim, u, eff, dx, dy, a, speed, dmg, pierce, vis, v2 = 0, r = a.r, grow = 0) { const x = u.x + dx * .8, y = u.y + dy * .8, h = sim.hAt(x, y) + 1.1, p = { x, y, px: x, py: y, h, ph: h, dx, dy, left: a.range, r, speed, dmg, pierce, eff, src: u, team: u.team, vis, v2, grow, hit: new Set(), dead: false, tgt: null }; sim.projs.push(p); return p; }
+/** follow: the unit it stays with. The event ends with whose it is (team, and whether the player cast it) and where the caster stood */
+function zone(sim, u, eff, x, y, r, first, every, life, v, v2 = 0, follow = null) { const z = { x, y, r, t: 0, next: first, every, life, eff, src: u, v, v2, follow, dead: false }; sim.zones.push(z); sim.ev('zone', eff, x, y, r, first, life, follow ? follow.id : -1, u.team, u.player, u.x, u.y); return z; }
+/** fx: what it looks like when he runs into somebody. A dash hurts and stuns only if its caster says so afterwards */
+const dash = (u, dx, dy, d, speed, fx = 'slamhit') => { u.dashT = d / speed; u.dvx = dx * speed; u.dvy = dy * speed; u.dashHit = new Set(); u.dashStun = 0; u.dashFx = fx; };
+/** hurled or dragged, for t seconds at (vx, vy): whatever they were doing is over */
+const fling = (e, vx, vy, t) => { e.knockT = t; e.dvx = vx; e.dvy = vy; e.wind = e.castt = -1; e.dashT = e.dashDmg = 0; e.leap = null; };
 /** Lightning that jumps to the nearest enemy it has not touched yet, n of them at most, a little weaker each time. One event carries its whole path: the caster, then everyone struck, in order. */
 function chain(sim, u, t, n, gap, dmg) {
   const path = [[u.x, u.y]], hit = new Set(); while (t) { path.push([t.x, t.y]); hit.add(t.id); sim.damage(u, t, dmg, 1); dmg *= .93; let next = null, bd = 1e9; if (hit.size < n) for (const e of sim.near(t.x, t.y, gap)) { if (e.team === u.team || e.isBuilding || hit.has(e.id) || !sim.canHit(u, e)) continue; const d = dist(e, t); if (d < bd) { bd = d; next = e; } } t = next; } sim.ev('chain', path, u.player);
@@ -80,6 +83,18 @@ export function fire(sim, u, s, ax, ay, t) {
     case 'zeus1': if (t && t.alive) zone(sim, u, 'thunderbolt', t.x, t.y, a.r, .22, 9, .3, v, val(u, s, 'v2'), t); break;
     case 'zeus2': { const p = leapSpot(sim, u, u.x + dx * hop, u.y + dy * hop), d = dist(u, p); dash(u, dx, dy, d, d / AIR); u.dashT = AIR - .01; u.leap = { v, slow: val(u, s, 'v2'), r: a.r }; u.leapAt = sim.time; sim.fx('leap', u.x, u.y, a.r, p.x, p.y); break; }
     case 'zeus3': zone(sim, u, 'storm', u.x, u.y, 0, .52, 9, .6, v); break;
+    case 'claudia0': shot(sim, u, 'embers', dx, dy, a, 19, v, true, 27, val(u, s, 'v2')).both = true; break;
+    case 'claudia1': zone(sim, u, 'hearth', ax, ay, a.r, .3, .5, 6, v, val(u, s, 'v2')); break;
+    case 'claudia2': dash(u, dx, dy, a.range, 26, 'singe'); u.dashDmg = v * amp; sim.fx('firefly', u.x, u.y, 1.5, u.x + dx * a.range, u.y + dy * a.range); break;
+    case 'claudia3': { const q = Math.atan2(dy, dx); u.beam = { t: val(u, s, 'v2'), next: .2, a: q, pa: q, x: u.x + dx * a.range, y: u.y + dy * a.range, len: a.range, r: a.r, v: v * .2 * amp }; sim.ev('beam', u.id, u.x, u.y, u.beam.t, u.player); break; }
+    case 'marina0': shot(sim, u, 'riptide', dx, dy, a, 22, v, false, 28); break;
+    case 'marina1': u.shield = Math.max(u.shield, val(u, s, 'v2')); u.shieldT = 7; zone(sim, u, 'pod', u.x, u.y, a.r, .35, .7, 7, v, 0, u); break;
+    case 'marina2': sim.fx('song', u.x, u.y, a.r); sim.reveal(u.team, u.x, u.y, a.r + 3, 3); for (const e of sim.near(u.x, u.y, a.r)) { if (e.isBuilding) continue; if (e.team === u.team) { sim.heal(e, v * amp); sim.ev('heal', e.x, e.y, v * amp | 0); } else { e.invis = e.invisBonus = 0; sim.slowUnit(e, .35, val(u, s, 'v2')); } } break;
+    case 'marina3': zone(sim, u, 'leviathan', ax, ay, a.r, 1.35, 9, 1.4, v, val(u, s, 'v2')); break;
+    case 'gigi0': if (t && t.alive) { t.fate = zone(sim, u, 'foretell', t.x, t.y, 1.3, 3, 9, 3.1, v, val(u, s, 'v2'), t); t.fate.taken = 0; } break;
+    case 'gigi1': for (const k of [-1, 1]) sim.echo(u, k, v, 8); break;
+    case 'gigi2': { const fx = u.x, fy = u.y; blink(sim, u, u.x + dx * hop, u.y + dy * hop); zone(sim, u, 'afterimage', fx, fy, a.r, 1.1, 9, 1.15, v, val(u, s, 'v2')); break; }
+    case 'gigi3': sim.fx('grace', u.x, u.y, a.r); for (const h of sim.heroes) if (h.alive && h.team === u.team && dist(h, u) <= a.r) { h.graceT = val(u, s, 'v2'); h.graceV = v * amp; } break;
   }
 }
 export function projHit(sim, p, e) {
@@ -90,7 +105,10 @@ export function projHit(sim, p, e) {
     case 'fireball': area(sim, u, p.x, p.y, 3, p.dmg); sim.fx('fireball', p.x, p.y, 3); break;
     case 'undertow': if (!e.isBuilding) e.root = Math.max(e.root, p.v2 * (e.kind === K.BOSS ? .4 : 1)); sim.damage(u, e, p.dmg * amp, 1); sim.fx('undertow', e.x, e.y, 1.6, p.v2); break;
     case 'thorn': sim.slowUnit(e, .4, 3); (e.dots ||= []).push({ t: 6.05, next: 1, dmg: p.v2 * amp, src: u }); sim.damage(u, e, p.dmg * amp, 1); sim.fx('thorn', e.x, e.y); break;
-    case 'crescendo': sim.damage(u, e, p.dmg * amp, 1); if (e.alive && e.kind !== K.BOSS) { e.knockT = .35; e.dvx = p.dx * 13; e.dvy = p.dy * 13; e.wind = e.castt = -1; e.dashT = e.dashDmg = 0; e.leap = null; } sim.fx('note', e.x, e.y); break;
+    case 'crescendo': sim.damage(u, e, p.dmg * amp, 1); if (e.alive && e.kind !== K.BOSS) fling(e, p.dx * 13, p.dy * 13, .35); sim.fx('note', e.x, e.y); break;
+    case 'embers': if (e.team === u.team) { sim.heal(e, p.v2 * amp); sim.ev('heal', e.x, e.y, p.v2 * amp | 0); sim.fx('warm', e.x, e.y); } else { sim.damage(u, e, p.dmg * amp, 1); sim.fx('singe', e.x, e.y); } break;
+    // reeled in to an arm's length in front of her, faster the further it is
+    case 'riptide': { const d = dist(u, e), L = d - 2.2 - e.radius * .5, n = Math.round(Math.min(.5, .15 + L / 28) / TICK); sim.damage(u, e, p.dmg * amp, 1); if (e.alive) { if (L > .3 && e.kind !== K.BOSS) { fling(e, (u.x - e.x) / d * L / (n * TICK), (u.y - e.y) / d * L / (n * TICK), n * TICK - .01); sim.ev('drag', e.id, u.id, n * TICK); } sim.slowUnit(e, .3, n * TICK + 1.2); } sim.fx('riptide', e.x, e.y, 1.4, u.x, u.y); break; }
     case 'sparkler': sim.damage(u, e, p.dmg * amp, 1); sim.fx('sparkhit', e.x, e.y); break;
   }
 }
@@ -105,6 +123,12 @@ export function zoneHit(sim, z) {
     case 'thunderbolt': { const t = z.follow; sim.fx('thunderbolt', z.x, z.y, z.r); sim.reveal(u.team, z.x, z.y, 6, 3); if (t.alive) { sim.stunUnit(t, z.v2); sim.damage(u, t, z.v * (1 + u.spell), 1); } break; }
     case 'storm': for (const e of sim.heroes) if (e.alive && e.team !== u.team) { sim.fx('stormstrike', e.x, e.y, 2, +e.player); sim.damage(u, e, z.v * (1 + u.spell), 1); } break;
     case 'starfall': area(sim, u, z.x, z.y, z.r, z.v, .4); sim.fx('meteor', z.x, z.y, z.r); break;
+    case 'hearth': for (const e of sim.near(z.x, z.y, z.r)) { if (e.isBuilding) continue; if (e.team === u.team) sim.heal(e, z.v2 * .5 * (1 + u.spell)); else sim.damage(u, e, z.v * .5 * (1 + u.spell), 1); } break;
+    case 'pod': area(sim, u, z.x, z.y, z.r, z.v, 0, .25, .8); break;
+    case 'leviathan': area(sim, u, z.x, z.y, z.r, z.v, z.v2); sim.fx('breach', z.x, z.y, z.r); break;
+    case 'afterimage': area(sim, u, z.x, z.y, z.r, z.v, 0, .35, z.v2); sim.fx('rewrite', z.x, z.y, z.r); break;
+    // what they lost in the meantime comes back at them undiminished: their armour against magic has had its say already
+    case 'foretell': { const t = z.follow; t.fate = null; sim.fx('fate', t.x, t.y, 2, z.taken | 0); sim.damage(u, t, z.v * (1 + u.spell) + z.v2 * z.taken / (1 - t.mres), 1); break; }
     case 'monsoon': for (const e of sim.near(z.x, z.y, z.r)) { if (e.isBuilding) continue; if (e.team === u.team) sim.heal(e, z.v * .5 * (1 + u.spell)); else { sim.damage(u, e, z.v * .5 * (1 + u.spell), 1); sim.slowUnit(e, .35, .7); } }
   }
 }

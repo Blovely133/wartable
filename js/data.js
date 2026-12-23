@@ -63,6 +63,27 @@ export const HEROES = [
       { name: 'Thunderbolt', aim: ENEMY, range: 12.5, r: 1.4, mana: [105, 115, 125, 135], cd: [9, 8.5, 8, 7.5], v: [110, 185, 260, 335], v2: [.3, .3, .3, .3], desc: 'A heavy strike from above. Stuns briefly and lights up the spot.' },
       { name: "Eagle's Leap", aim: DIR, range: 8, r: 3.5, mana: [60, 65, 70, 75], cd: [15, 13, 11, 9], v: [50, 90, 130, 170], v2: [1.4, 1.7, 2, 2.3], desc: 'Leap over their heads. Landing shocks and slows everyone close.' },
       { name: 'Storm of Olympus', aim: SELF, range: 0, r: 0, mana: [200, 300, 400], cd: [100, 85, 70], v: [220, 340, 460], desc: 'Lightning strikes every enemy hero, wherever they are on the map.' }] },
+  { key: 'claudia', name: 'Claudia', title: 'the Kindled Heart', role: 'Mage · Support', blurb: 'Warm to her friends, a furnace to everyone else. Hold the flare steady.', lane: 'side', color: [1.6, .85, .45],
+    hp: 540, hpl: 68, mp: 340, mpl: 42, dmg: 47, dl: 2.8, rng: 9, bat: 1.55, ms: 5.8, arm: 2, arl: .42, hpr: 1.9, ps: 24, asl: .018, build: [0, 3, 7, 10, 2, 11, 7], skills: [0, 1, 0, 2, 0, 3, 0, 1, 1, 3, 1, 2, 2, 3, 2],
+    ab: [
+      { name: 'Ember Wave', aim: DIR, range: 13, r: 1.9, mana: [85, 95, 105, 115], cd: [9, 8.5, 8, 7.5], v: [80, 145, 210, 275], v2: [50, 85, 120, 155], desc: 'A rolling wave of embers burns enemies and warms every friend it passes.' },
+      { name: 'Hearth', aim: POINT, range: 10, r: 4.2, mana: [90, 100, 110, 120], cd: [16, 15, 14, 13], v: [28, 44, 60, 76], v2: [18, 28, 38, 48], desc: 'Light a campfire for 6 seconds. It burns enemies and heals friends around it.' },
+      { name: 'Firefly', aim: DIR, range: 9, r: 1.7, mana: [60, 60, 60, 60], cd: [14, 12, 10, 8], v: [60, 105, 150, 195], desc: 'Dart forward as a spark and singe everyone you fly through.' },
+      { name: 'Solar Flare', aim: DIR, range: 17, r: 1.1, mana: [180, 260, 340], cd: [95, 80, 65], v: [160, 240, 320], v2: [2.6, 2.6, 2.6], desc: 'Sunlight pours from your hand for 2.6 seconds. Sweep it across them.' }] },
+  { key: 'marina', name: 'Marina', title: 'the Whalesinger', role: 'Mage · Catcher', blurb: 'Pull one of them out of line, then drop a whale on the rest.', lane: 'side', color: [.25, .7, 1.7],
+    hp: 600, hpl: 78, mp: 330, mpl: 38, dmg: 48, dl: 2.7, rng: 8.5, bat: 1.6, ms: 5.6, arm: 3, arl: .5, hpr: 2.2, ps: 22, asl: .015, build: [0, 2, 4, 7, 8, 11, 10], skills: [0, 1, 0, 1, 0, 3, 0, 1, 1, 3, 2, 2, 2, 3, 2],
+    ab: [
+      { name: 'Riptide', aim: DIR, range: 13, r: 1.1, mana: [90, 95, 100, 105], cd: [14, 13, 12, 11], v: [80, 145, 210, 275], desc: 'A rope of water drags the first enemy it catches to your feet.' },
+      { name: 'Pod', aim: SELF, range: 0, r: 3.6, mana: [80, 90, 100, 110], cd: [15, 14, 13, 12], v: [20, 32, 44, 56], v2: [80, 140, 200, 260], desc: 'Three small whales circle you for 7 seconds. They shield you and batter whoever comes close.' },
+      { name: 'Deep Song', aim: SELF, range: 0, r: 9, mana: [90, 105, 120, 135], cd: [14, 13, 12, 11], v: [70, 120, 170, 220], v2: [1.6, 2, 2.4, 2.8], desc: 'A song from the deep heals friends, slows enemies and uncovers anyone in hiding.' },
+      { name: 'Leviathan', aim: POINT, range: 17, r: 6, mana: [200, 280, 360], cd: [100, 85, 70], v: [290, 440, 590], v2: [1.1, 1.4, 1.7], desc: 'A great whale leaps over your head and comes down where you point, stunning everyone under it.' }] },
+  { key: 'gigi', name: 'Gigi', title: 'the Page Turner', role: 'Support · Trickster', blurb: 'She has read how this ends, and she is crossing it out.', lane: 'mid', color: [.35, 1.4, .7],
+    hp: 520, hpl: 65, mp: 350, mpl: 43, dmg: 46, dl: 2.8, rng: 9.5, bat: 1.55, ms: 5.7, arm: 2, arl: .4, hpr: 1.7, ps: 24, asl: .018, build: [0, 3, 7, 10, 2, 11, 7], skills: [0, 1, 0, 2, 0, 3, 0, 1, 1, 3, 1, 2, 2, 3, 2],
+    ab: [
+      { name: 'Foretell', aim: ENEMY, range: 11, r: 0, mana: [80, 90, 100, 110], cd: [10, 9, 8, 7], v: [80, 140, 200, 260], v2: [.2, .26, .32, .38], desc: 'Mark an enemy. Three seconds later their fate arrives, the worse for every wound since.' },
+      { name: 'Echoes', aim: SELF, range: 0, r: 0, mana: [90, 100, 110, 120], cd: [19, 18, 17, 16], v: [.4, .5, .6, .7], desc: 'Two echoes of you step off the page and fight at your side for 8 seconds.' },
+      { name: 'Revision', aim: DIR, range: 9, r: 3.4, mana: [70, 65, 60, 55], cd: [16, 14, 12, 10], v: [60, 105, 150, 195], v2: [1.5, 1.5, 1.5, 1.5], desc: 'Blink away. The you that stayed behind bursts a moment later and slows.' },
+      { name: 'Not the Ending', aim: SELF, range: 0, r: 10, mana: [180, 240, 300], cd: [110, 95, 80], v: [150, 250, 350], v2: [3, 4, 5], desc: 'For a few seconds no hero near you can fall. Then all of them are healed.' }] },
 ];
 
 export const ITEMS = [
@@ -86,8 +107,8 @@ export const xpNeed = level => 150 + 72 * level;
 /** Metres in one pace. The rules count in paces, everything you see is in metres */
 export const U = .7;
 /** which model number is whom (13 to 20 are buildings), and how tall they stand, in metres */
-export const CAST = ['garrun', 'wrenna', 'cindra', 'maelis', 'sable', 'solenne', 'tamaya', 'footman', 'acolyte', 'husk', 'priest', 'siege_sun', 'siege_dusk', , , , , , , , , 'boar', 'brute', 'fenmaw', 'zeus'];
-export const TALL = { garrun: 2.15, wrenna: 2.1, cindra: 2.2, maelis: 2.15, sable: 2.0, solenne: 2.15, tamaya: 2.1, footman: 1.52, acolyte: 1.58, husk: 1.6, priest: 1.7, siege_sun: 1.65, siege_dusk: 1.65, boar: 1.35, brute: 3.0, fenmaw: 3.1, zeus: 2.25 };
+export const CAST = ['garrun', 'wrenna', 'cindra', 'maelis', 'sable', 'solenne', 'tamaya', 'footman', 'acolyte', 'husk', 'priest', 'siege_sun', 'siege_dusk', , , , , , , , , 'boar', 'brute', 'fenmaw', 'zeus', 'claudia', 'marina', 'gigi'];
+export const TALL = { garrun: 2.15, wrenna: 2.1, cindra: 2.2, maelis: 2.15, sable: 2.0, solenne: 2.15, tamaya: 2.1, footman: 1.52, acolyte: 1.58, husk: 1.6, priest: 1.7, siege_sun: 1.65, siege_dusk: 1.65, boar: 1.35, brute: 3.0, fenmaw: 3.1, zeus: 2.25, claudia: 2.0, marina: 2.05, gigi: 2.05 };
 export const tall = u => TALL[CAST[u.model]] || [6.4, 6.4, 4.6, 4.6, 6.6, 6.6, 3, 3][u.model - 13] || 2;
 /** How wide somebody is to a throw, in paces from their middle. Slimmer than the room they take up among others: a throw hits the body you see, not the air beside it */
 export const girth = u => u.radius * (u.isBuilding ? .95 : .68);

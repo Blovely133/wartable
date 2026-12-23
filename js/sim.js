@@ -7,6 +7,8 @@ export const HOME = [{ x: -54, y: 54 }, { x: 54, y: -54 }];
 const CELL = 4, GN = 30, FN = 64, PI = Math.PI;
 export const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
 export const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
+/** what a hero's own shot looks like: a number for the drawing. 10 to 28 are creeps, towers and abilities */
+const look = h => h < 8 ? 1 + h : 30 + h;
 /** how far a hand-aimed throw flies before it drops out of the air: further than the reach where it finds its own way */
 export const carry = u => u.rng * 1.4 + 1;
 const PASS = { k: 0, h: 0, gap: 0 };
@@ -21,13 +23,13 @@ export class Unit {
   constructor() {
     Object.assign(this, { id: 0, kind: 0, team: 0, model: 0, name: '', x: 0, y: 0, px: 0, py: 0, vx: 0, vy: 0, face: 0, pface: 0, radius: .6, hp: 1, maxhp: 1, mp: 0, maxmp: 0, hpr: 0, mpr: 0, armor: 0, mres: 0, dmg: 0, rng: 2, bat: 1, ps: 0, ms: 0, vision: 12,
       alive: true, goldB: 0, xpB: 0, lane: -1, prog: 0, tier: 0, invuln: false, order: 0, ox: 0, oy: 0, target: null, cslot: -1, cx: 0, cy: 0, ct: null, path: null, pathI: 0, repath: 0, think: 0, cd: 0, wind: -1, act: -1, actLen: .6, castt: -1, phase: 0, pphase: 0, amp: 0, flash: 0,
-      stun: 0, root: 0, slowT: 0, slowP: 0, shield: 0, shieldT: 0, invis: 0, invisBonus: 0, nextBonus: 0, hasteT: 0, haste: 0, asT: 0, asB: 0, rageT: 0, regenT: 0, blessT: 0, dashT: 0, dvx: 0, dvy: 0, dashHit: null, dashDmg: 0, dashStun: 0, leap: null, leapAt: -9, knockT: 0, dots: null, fever: 0, feverT: 0,
+      stun: 0, root: 0, slowT: 0, slowP: 0, shield: 0, shieldT: 0, invis: 0, invisBonus: 0, nextBonus: 0, hasteT: 0, haste: 0, asT: 0, asB: 0, rageT: 0, regenT: 0, blessT: 0, dashT: 0, dvx: 0, dvy: 0, dashHit: null, dashDmg: 0, dashStun: 0, dashFx: 'slamhit', leap: null, beam: null, fate: null, graceT: 0, graceV: 0, echo: null, side: 0, life: 0, leapAt: -9, knockT: 0, dots: null, fever: 0, feverT: 0,
       hx: 0, hy: 0, camp: -1, lastHurt: -99, lastHurtHero: -99, lastAttacker: null, deadT: 0, hero: -1, player: false, level: 1, xp: 0, points: 1, gold: 0, worth: 0, kills: 0, deaths: 0, assists: 0, cs: 0, streak: 0, respawn: 0, aspd: 0, ls: 0, crit: 0, spell: 0, cdr: 0, chan: 0,
       bot: false, blane: 1, retreat: false, bthink: 0, an: 0, cn: 0, cs2: 0, sn: 0, gvx: 0, gvy: 0, fp: false, fpT: null, fpAt: -9, fpP: null, fpO: null, fpW: .32, free: false });
     this.ranks = [0, 0, 0, 0]; this.cds = [0, 0, 0, 0]; this.items = []; this.next = []; this.hurtBy = new Map();
   }
   get isBuilding() { return this.kind >= K.TOWER; }
-  get isCreep() { return this.kind >= K.MELEE && this.kind <= K.SIEGE; }
+  get isCreep() { return this.kind >= K.MELEE && this.kind <= K.SIEGE && !this.echo; }
   get hpf() { return this.hp / this.maxhp; }
   attackTime() { return this.bat / (1 + this.aspd + (this.asT > 0 ? this.asB : 0) + (this.fever ? this.fever * Ab.val(this, 2) : 0)); }
   speed() { let s = this.ms; if (this.slowT > 0) s *= 1 - this.slowP; if (this.hasteT > 0) s *= 1 + this.haste; if (this.fever) s *= 1 + this.fever * Ab.val(this, 2, 'v2'); return s; }
@@ -60,11 +62,11 @@ export class Sim {
   }
   rnd() { let t = this.s = (this.s + 0x6D2B79F5) | 0; t = Math.imul(t ^ t >>> 15, t | 1); t ^= t + Math.imul(t ^ t >>> 7, t | 61); return ((t ^ t >>> 14) >>> 0) / 4294967296; }
   rr(a, b) { return a + (b - a) * this.rnd(); }
-  /** Five different heroes, always with a front-liner and at least one side-lane shooter or healer. */
+  /** Five different heroes, always with a front-liner, a side-lane shooter or healer, and somebody for the middle. */
   draft(pick) {
     const pool = HEROES.map((_, i) => i).filter(i => i !== pick); for (let i = pool.length - 1; i > 0; i--) { const j = Math.floor(this.rnd() * (i + 1)); [pool[i], pool[j]] = [pool[j], pool[i]]; }
     const t = pick >= 0 ? [pick] : []; const need = f => { if (!t.some(f)) { const k = pool.findIndex(f); t.push(pool.splice(k, 1)[0]); } };
-    need(h => h === 0 || h === 4); need(h => h === 1 || h === 3); need(h => HEROES[h].lane === 'mid'); while (t.length < 5) t.push(pool.shift());
+    need(h => h === 0 || h === 4); need(h => h === 1 || h === 3 || h === 8 || h === 9); need(h => HEROES[h].lane === 'mid'); while (t.length < 5) t.push(pool.shift());
     return t;
   }
   assign(team, t) {
@@ -96,6 +98,11 @@ export class Sim {
     else Object.assign(u, { maxhp: 780 + 12 * m, dmg: 42 + 1.5 * m, rng: 10.8, bat: 2.4, ps: 15, armor: 4, mres: .5, goldB: 72, xpB: 88, model: 11 + team, name: 'Catapult' });
     if (this.raxDown[1 - team][lane]) { u.maxhp *= 1.6; u.dmg *= 1.7; u.armor += 3; u.goldB *= .6; u.tier = 1; }
     u.hp = u.maxhp; u.ms = 4.7; u.radius = kind === K.SIEGE ? 1 : .62; u.vision = 11;
+  }
+  /** A likeness of a hero that fights at her side for a while: share of her damage, a third of her health. What it does counts as hers, and nobody is paid for it */
+  echo(u, side, share, life) {
+    const a = PI / 2 - u.face - side * 1.35, p = this.openNear(u.x + Math.cos(a) * 1.8, u.y + Math.sin(a) * 1.8), e = this.make(K.RANGED, u.team, p.x, p.y);
+    Object.assign(e, { echo: u, side, life, model: u.model, name: u.name, maxhp: u.maxhp * .34, dmg: u.dmg * share, rng: u.rng - .5, bat: u.bat, aspd: u.aspd, ps: u.ps, ms: u.ms + .6, armor: u.armor, mres: u.mres, radius: .7, vision: 9, face: u.face, pface: u.face, think: 0 }); e.hp = e.maxhp; this.fx('echo', p.x, p.y, 1.2); return e;
   }
   neutral(kind, x, y, camp) {
     const u = this.make(kind, 2, x, y), m = this.time / 60; u.camp = camp; u.vision = 0; u.ms = 5.2; u.face = u.pface = this.rnd() * 6.283;
@@ -179,6 +186,8 @@ export class Sim {
       if (t.isBuilding) { if (src.kind === K.SIEGE) amt *= 2.4; else if (src.kind === K.HERO && !isAttack) amt *= .4; if (t.kind !== K.FOUNTAIN && !this.creepsNear(t.x, t.y, src.team, 15)) amt *= .3; } else if (t.kind === K.HERO && src.isCreep) amt *= .75;
     }
     if (t.shield > 0) { const a = Math.min(t.shield, amt); t.shield -= a; amt -= a; }
+    if (t.graceT > 0) amt = Math.min(amt, Math.max(0, t.hp - 1));          // it is not their ending yet
+    if (t.fate && src && src.team === t.fate.src.team) t.fate.taken += Math.min(amt, t.hp);
     t.hp -= amt; t.lastHurt = this.time; if (t.flash === 0) t.flash = 1;
     if (src) {
       t.lastAttacker = src;
@@ -192,9 +201,12 @@ export class Sim {
     if (t.hp <= 0) this.kill(src, t);
   }
   heal(t, v) { if (t.alive) t.hp = Math.min(t.maxhp, t.hp + v); }
-  creepsNear(x, y, team, r) { for (const u of this.near(x, y, r)) if (u.team === team && u.isCreep) return true; return false; }
+  creepsNear(x, y, team, r) { for (const u of this.near(x, y, r)) if (u.team === team && u.isCreep) return true; return false; }          // echoes do not count: a tower is not fooled
+  /** an echo goes back into the book: no body, no gold, nobody's kill */
+  fade(e) { e.alive = false; e.hp = 0; this.fx('echoend', e.x, e.y, 1.2); }
   kill(src, t) {
-    Object.assign(t, { alive: false, hp: 0, deadT: 0, target: null, order: 0, wind: -1, castt: -1, chan: 0, dashT: 0, leap: null, knockT: 0, dots: null, ct: null }); t.next.length = 0; const foe = t.team < 2 ? 1 - t.team : src ? src.team : 0; if (t.kind !== K.HERO) this.corpses.push(t);
+    if (t.echo) { this.fade(t); return; }
+    Object.assign(t, { alive: false, hp: 0, deadT: 0, target: null, order: 0, wind: -1, castt: -1, chan: 0, dashT: 0, leap: null, beam: null, fate: null, graceT: 0, knockT: 0, dots: null, ct: null }); t.next.length = 0; const foe = t.team < 2 ? 1 - t.team : src ? src.team : 0; if (t.kind !== K.HERO) this.corpses.push(t);
     if (t.kind === K.HERO) {
       t.deaths++; this.score[foe]++; t.respawn = 5 + 2.1 * t.level; let killer = src && src.kind === K.HERO ? src : null; const help = [];
       for (const h of this.heroes) if (h.team === foe && this.time - (t.hurtBy.get(h.id) ?? -99) < 12) { if (!killer) killer = h; else if (h !== killer) help.push(h); }
@@ -241,33 +253,48 @@ export class Sim {
     if (u.flash > 0) { u.flash -= DT * 6; if (u.flash <= 0) u.flash = -2.4; } else u.flash = Math.min(0, u.flash + DT * 6);
     if (u.act >= 0) { u.act += DT; if (u.act > u.actLen) u.act = -1; } u.vx = u.vy = 0;
     if (u.isBuilding) { if (u.kind === K.TOWER || u.kind === K.FOUNTAIN) this.tower(u); if (u.kind === K.CORE && this.time - u.lastHurt > 8) u.hp = Math.min(u.maxhp, u.hp + 6 * DT); return; }
+    if (u.echo) { u.life -= DT; if (u.life <= 0 || !u.echo.alive) { this.fade(u); return; } }
     u.hp = Math.min(u.maxhp, u.hp + u.hpr * DT);
     if (u.dots) { for (const d of u.dots) { d.t -= DT; d.next -= DT; if (d.next <= 0) { d.next += 1; this.damage(d.src, u, d.dmg, 1); this.fx('sting', u.x, u.y); if (!u.alive) return; } } if (u.dots) { u.dots = u.dots.filter(d => d.t > 0); if (!u.dots.length) u.dots = null; } }
-    if (u.kind === K.HERO) this.heroTick(u);
+    if (u.kind === K.HERO) this.heroTick(u); if (u.beam && !u.canAct()) this.unbeam(u);
     if (u.knockT > 0) { u.knockT -= DT; const nx = u.x + u.dvx * DT, ny = u.y + u.dvy * DT; if (!this.solid(nx, ny)) { u.x = nx; u.y = ny; } u.path = null; }
     else if (u.dashT > 0) this.dash(u);
     else if (u.canAct()) {
-      if (u.castt >= 0) { u.castt -= DT; if (u.castt < 0) { Ab.fire(this, u, u.cslot, u.cx, u.cy, u.ct); if (u.order === O.CAST) u.order = O.IDLE; u.cslot = -1; } }
+      if (u.beam) this.sweep(u);
+      else if (u.castt >= 0) { u.castt -= DT; if (u.castt < 0) { Ab.fire(this, u, u.cslot, u.cx, u.cy, u.ct); if (u.order === O.CAST) u.order = O.IDLE; u.cslot = -1; } }
       else if (u.wind >= 0) this.windup(u);
       else if (u.kind === K.HERO) {
         if (u.next.length && u.order !== O.CAST) Ab.begin(u, u.next.shift()); if (u.bot && this.winner < 0) { u.bthink -= DT; if (u.bthink <= 0) { u.bthink = .22; Bots.think(this, u); } }
         if (u.chan > 0 && u.order !== O.CHANNEL) this.stay(u); this.orders(u);          // whatever else he turned to, the way home is off
       }
-      else if (u.team === 2) this.neutralAi(u); else this.creepAi(u);
+      else if (u.team === 2) this.neutralAi(u); else if (u.echo) this.echoAi(u); else this.creepAi(u);
     } else u.wind = -1;
     const sp = Math.hypot(u.vx, u.vy), mv = Math.min(1, sp / Math.max(u.ms, .1)), d = DT * 6; u.amp += clamp(mv - u.amp, -d, d); u.phase += sp * DT * (u.kind === K.BOSS ? 1 : 2.1);
   }
   heroTick(u) {
     for (let i = 0; i < 4; i++) u.cds[i] = Math.max(0, u.cds[i] - DT); u.mp = Math.min(u.maxmp, u.mp + u.mpr * DT); u.shieldT -= DT; if (u.shieldT <= 0) u.shield = 0;
     for (const k of ['invis', 'hasteT', 'asT', 'rageT', 'blessT', 'feverT']) if (u[k] > 0) u[k] = Math.max(0, u[k] - DT); if (u.feverT <= 0) u.fever = 0;
+    if (u.graceT > 0) { u.graceT -= DT; if (u.graceT <= 0) { u.graceT = 0; this.heal(u, u.graceV); this.ev('heal', u.x, u.y, u.graceV | 0); this.fx('graceend', u.x, u.y, 1.6); } }
     if (u.regenT > 0) { u.regenT -= DT; u.hp = Math.min(u.maxhp, u.hp + u.maxhp * .05 * DT); u.mp = Math.min(u.maxmp, u.mp + u.maxmp * .05 * DT); }
     if (dist(u, HOME[u.team]) < 9) { u.hp = Math.min(u.maxhp, u.hp + u.maxhp * .14 * DT); u.mp = Math.min(u.maxmp, u.mp + u.maxmp * .16 * DT); }
     for (const r of this.runes) if (r.kind >= 0 && dist(u, r) < 1.8) { if (r.kind === 0) { u.hasteT = 14; u.haste = .55; } else if (r.kind === 1) u.rageT = 16; else u.regenT = 14; this.ev('rune', u.x, u.y, r.kind, u.player); r.kind = -1; }
   }
   dash(u) {
     u.dashT -= DT; const nx = u.x + u.dvx * DT, ny = u.y + u.dvy * DT; if (this.solid(nx, ny)) u.dashT = 0; else { u.x = nx; u.y = ny; } u.vx = u.dvx * .4; u.vy = u.dvy * .4;
-    if (u.dashDmg > 0) for (const e of this.near(u.x, u.y, 1.7)) if (e.team !== u.team && !e.isBuilding && !u.dashHit.has(e.id)) { u.dashHit.add(e.id); this.damage(u, e, u.dashDmg, 1); this.stunUnit(e, u.dashStun); this.fx('slamhit', e.x, e.y, 1.6); }
+    if (u.dashDmg > 0) for (const e of this.near(u.x, u.y, 1.7)) if (e.team !== u.team && !e.isBuilding && !u.dashHit.has(e.id)) { u.dashHit.add(e.id); this.damage(u, e, u.dashDmg, 1); if (u.dashStun > 0) this.stunUnit(e, u.dashStun); this.fx(u.dashFx, e.x, e.y, 1.6); }
     if (u.dashT <= 0) { u.dashDmg = 0; if (u.leap) Ab.land(this, u); }          // an order given on the way still stands
+  }
+  /** A beam that pours from a hand. It turns after the spot it is held on (b.x, b.y), quickly for a person, heavily for a bot, who holds it on whichever hero is nearest to its line. Every .2 s it burns all it lies on */
+  sweep(u) {
+    const b = u.beam; b.pa = b.a; b.t -= DT; b.next -= DT; if (u.bot) { let t = null, bd = 1e9; for (const h of this.heroes) { if (h.team === u.team || !h.alive || !this.canHit(u, h) || dist(h, u) > b.len + 1) continue; const q = Math.abs(angDiff(b.a, Math.atan2(h.y - u.y, h.x - u.x))) + dist(h, u) * .03; if (q < bd) { bd = q; t = h; } } if (t) { b.x = t.x; b.y = t.y; } }
+    const m = (u.bot ? 1.1 : 4.5) * DT; if (Math.hypot(b.x - u.x, b.y - u.y) > .3) b.a += clamp(angDiff(b.a, Math.atan2(b.y - u.y, b.x - u.x)), -m, m); if (!u.fp) u.face = PI / 2 - b.a; const c = Math.cos(b.a), s = Math.sin(b.a);
+    if (b.next <= 1e-6) { b.next += .2; for (const e of this.near(u.x + c * b.len / 2, u.y + s * b.len / 2, b.len / 2 + 1)) { const x = e.x - u.x, y = e.y - u.y, k = x * c + y * s; if (e.team === u.team || e.isBuilding || k < 0 || k > b.len + e.radius || Math.abs(y * c - x * s) > b.r + e.radius * .6) continue; this.damage(u, e, b.v, 1); this.fx('sunhit', e.x, e.y, 1); } } if (b.t <= 1e-6) this.unbeam(u);
+  }
+  unbeam(u) { u.beam = null; this.ev('beamend', u.id); }
+  /** An echo shoots at whatever she shoots at, or else at the nearest enemy, and otherwise walks at her side */
+  echoAi(u) {
+    const o = u.echo; u.think -= DT; if (u.think <= 0) { u.think = .25; const w = o.fp && this.tick - o.fpAt < 10 ? o.fpT : o.target; u.target = w && w.team !== u.team && this.canHit(u, w) && dist(w, u) < u.rng + 5 ? w : this.acquire(u, u.rng + 1); }
+    if (u.target && this.canHit(u, u.target) && dist(u, o) < 14) { this.attack(u, u.target); return; } const a = PI / 2 - o.face - u.side * 2, x = o.x + Math.cos(a) * 2, y = o.y + Math.sin(a) * 2; if (Math.hypot(u.x - x, u.y - y) > .8) this.walkTo(u, x, y, .5);
   }
   /** breaks off a recall */
   stay(u) { u.chan = 0; if (u.order === O.CHANNEL) u.order = O.IDLE; this.ev('recall_stop', u.id); }
@@ -291,7 +318,7 @@ export class Sim {
   canHit(u, t) { return !!t && t.alive && !t.invuln && (u.team < 2 ? this.seen(t, u.team) : t.invis <= 0); }
   attack(u, t, chase = true) {
     if (this.inRange(u, t)) { this.turn(u, Math.atan2(t.y - u.y, t.x - u.x)); if (u.cd <= 0) { const at = u.attackTime(); u.target = t; u.wind = .32 * Math.min(1, at); u.an++; u.act = 0; u.actLen = clamp(at * .85, .3, .75); u.cd = at; if (!u.ps) this.ev('swing', u.x, u.y, u.kind, u.hero, u.player); } }
-    else if (chase) { if (u.kind === K.HERO) this.walkTo(u, t.x, t.y); else this.moveDir(u, t.x, t.y); }
+    else if (chase) { if (u.kind === K.HERO || u.echo) this.walkTo(u, t.x, t.y); else this.moveDir(u, t.x, t.y); }
   }
   windup(u) {
     u.wind -= DT; let t = u.target; if (!t || !t.alive) { if (u.fp && u.ps > 0 && u.fpP) { u.free = true; t = u.target = null; } else { u.wind = -1; return; } } if (!u.fp) this.turn(u, Math.atan2(t.y - u.y, t.x - u.x)); if (u.wind >= 0) return; u.wind = -1; let d = u.dmg * this.rr(.93, 1.07), crit = false;
@@ -299,12 +326,12 @@ export class Sim {
     if (u.ps > 0 && u.fp && u.fpO) { this.hurl(u, t, d, crit); return; }
     if (u.ps > 0) {
       const a = u.fp ? Math.atan2(t.y - u.y, t.x - u.x) : PI / 2 - u.face, x = u.x + Math.cos(a) * .9, y = u.y + Math.sin(a) * .9, h = this.hAt(u.x, u.y) + (u.isBuilding ? this.towerH : 1.7);
-      const vis = u.kind === K.HERO ? 1 + u.hero : u.kind === K.RANGED ? 10 + u.team : u.kind === K.SIEGE ? 12 + u.team : 14 + u.team; this.projs.push({ x, y, px: x, py: y, h, ph: h, tgt: t, src: u, team: u.team, speed: u.ps, dmg: d, attack: true, vis, dead: false }); this.ev('shot', u.x, u.y, u.kind, u.hero);
+      const vis = u.kind === K.HERO ? look(u.hero) : u.echo ? look(u.echo.hero) : u.kind === K.RANGED ? 10 + u.team : u.kind === K.SIEGE ? 12 + u.team : 14 + u.team; this.projs.push({ x, y, px: x, py: y, h, ph: h, tgt: t, src: u, team: u.team, speed: u.ps, dmg: d, attack: true, vis, dead: false }); this.ev('shot', u.x, u.y, u.kind, u.hero);
     } else this.strike(u, t, d, crit);
   }
   /** From the real hand (or the point level with the hero on the line somebody looks down) towards the real aim. With a target it bends the last little way, without one it flies dead straight. Either way it knows where it is going and how far it still carries */
   hurl(u, t, d, crit) {
-    const o = u.fpO, P = u.fpP, far = Math.hypot(o[0] - u.x, o[1] - u.y), k = far > 2.4 ? 2.4 / far : 1, x = u.x + (o[0] - u.x) * k, y = u.y + (o[1] - u.y) * k, g = this.hAt(u.x, u.y), h = clamp(o[2], g + .3, g + 5), q = { x, y, px: x, py: y, h, ph: h, tgt: t, src: u, team: u.team, speed: u.ps, dmg: d, crit, attack: true, own: true, vis: 1 + u.hero, free: !t, left: carry(u), dead: false };
+    const o = u.fpO, P = u.fpP, far = Math.hypot(o[0] - u.x, o[1] - u.y), k = far > 2.4 ? 2.4 / far : 1, x = u.x + (o[0] - u.x) * k, y = u.y + (o[1] - u.y) * k, g = this.hAt(u.x, u.y), h = clamp(o[2], g + .3, g + 5), q = { x, y, px: x, py: y, h, ph: h, tgt: t, src: u, team: u.team, speed: u.ps, dmg: d, crit, attack: true, own: true, vis: look(u.hero), free: !t, left: carry(u), dead: false };
     let dx = (t ? t.x : P[0]) - x, dy = (t ? t.y : P[1]) - y, L = Math.hypot(dx, dy); if (L < .05) { L = .05; dx = Math.sin(u.face) * L; dy = Math.cos(u.face) * L; } q.dx = dx / L; q.dy = dy / L; q.dh = clamp(((t ? this.hAt(t.x, t.y) + 1.2 : P[2]) - h) / L, -20, 20); this.projs.push(q); this.ev('shot', x, y, u.kind, u.hero, u.player);
   }
   /** is a throw under the ground f paces further on? */
@@ -317,16 +344,17 @@ export class Sim {
     gf = Math.min(gf, this.trunkOn(p.x, p.y, p.dx, p.dy, s)); const f = Math.min(s, bf, gf); p.x += p.dx * f; p.y += p.dy * f; p.h += p.dh * f; p.left -= s * l;
     if (best && bf <= gf) { p.dead = true; if (best.invuln) this.ev('clink', p.x, p.y, p.h); else this.strike(p.src, best, p.dmg, p.crit); } else if (gf <= s) { p.dead = true; this.ev('stick', p.x, p.y, p.h, p.src.hero, p.dx, p.dy, p.dh); } else if (p.left <= 1e-6) p.dead = true;
   }
-  strike(u, t, d, crit = false) { if (!t.alive) return; this.damage(u, t, d, 0, true); if (u.ls > 0 && !t.isBuilding) this.heal(u, d * u.ls); this.ev('hit', t.x, t.y, u.kind === K.HERO, crit, u.player, u.kind, u.hero, t.kind, t.player); }
+  strike(u, t, d, crit = false) { if (!t.alive) return; this.damage(u.echo || u, t, d, 0, true); if (u.ls > 0 && !t.isBuilding) this.heal(u, d * u.ls); this.ev('hit', t.x, t.y, u.kind === K.HERO, crit, u.player, u.kind, u.hero, t.kind, t.player); }
   /** Attacks for a hero someone is standing inside. Melee swings need somebody in reach. Throwers let fly whenever the trigger is held: at the one they point at, or straight down the line of the hand. */
   hands(u) {
     if (u.order === O.CAST) { Ab.approach(this, u); return; } if (u.order === O.CHANNEL) return false; u.order = O.IDLE; if (this.tick - u.fpAt > 1 || u.cd > 0) return true; let t = u.fpT; if (t && (!this.canHit(u, t) || t.team === u.team && t.hpf > .5 || !this.inRange(u, t, .5))) t = null; const free = !t && u.ps > 0 && !!u.fpP; if (!t && !free) return true;
     const at = u.attackTime(); u.target = t; u.free = free; u.wind = u.fpW * Math.min(1, at); u.an++; u.act = 0; u.actLen = clamp(at * .85, .3, .75); u.cd = at; if (!u.ps) this.ev('swing', u.x, u.y, u.kind, u.hero, u.player); if (u.wind < DT) this.windup(u); return true;
   }
-  /** Moves that hero every frame, sliding round trees, walls and bodies. Speeds in board units a second. */
+  /** Moves that hero every frame, sliding round trees, walls and bodies. Speeds in board units a second.
+      A friend in your way slides you along no faster than you walk yourself: whoever stands still in the lane is walked around, never carried off by their own creeps */
   glide(u, vx, vy, dt, push = 1) {
-    if (!u.alive || !u.canAct() || u.root > 0) { u.gvx = u.gvy = 0; return; } const L = Math.hypot(vx, vy), busy = u.wind >= 0 || u.castt >= 0, cap = u.speed() * (busy ? .6 : 1); if (L > cap && push === 1) { vx *= cap / L; vy *= cap / L; } if (L > .6 && u.chan > 0) this.stay(u);
-    let x = u.x + vx * dt, y = u.y + vy * dt; for (const o of this.near(u.x, u.y, 1.6)) { if (o === u || o.isBuilding || o.invis > 0 && o.team !== u.team) continue; const dx = x - o.x, dy = y - o.y, m = (u.radius + o.radius) * (o.team === u.team ? .8 : 1.05), q = Math.hypot(dx, dy); if (q < m && q > .001) { const k = Math.min(m - q, 3.4 * dt) / q; x += dx * k; y += dy * k; } }
+    if (!u.alive || !u.canAct() || u.root > 0) { u.gvx = u.gvy = 0; return; } const L = Math.hypot(vx, vy), busy = u.wind >= 0 || u.castt >= 0 || u.beam, cap = u.speed() * (busy ? .6 : 1); if (L > cap && push === 1) { vx *= cap / L; vy *= cap / L; } if (L > .6 && u.chan > 0) this.stay(u);
+    let x = u.x + vx * dt, y = u.y + vy * dt; for (const o of this.near(u.x, u.y, 1.6)) { if (o === u || o.isBuilding || o.invis > 0 && o.team !== u.team) continue; const dx = x - o.x, dy = y - o.y, m = (u.radius + o.radius) * (o.team === u.team ? .8 : 1.05), q = Math.hypot(dx, dy); if (q < m && q > .001) { const k = Math.min(m - q, (o.team === u.team ? Math.min(3.4, L) : 3.4) * dt) / q; x += dx * k; y += dy * k; } }
     for (let i = 0; i < 2; i++) { const cx = Math.floor(x + 60), cy = Math.floor(y + 60); for (let b = -1; b < 2; b++) for (let a = -1; a < 2; a++) { const X = cx + a, Y = cy + b; if (X < 0 || Y < 0 || X > 119 || Y > 119 || !this.blocked[Y * 120 + X]) continue; const dx = x - (X - 59.5), dy = y - (Y - 59.5), q = Math.hypot(dx, dy), m = .90; if (q < m) { if (q < .01) { x += m; continue; } x += dx * (m - q) / q; y += dy * (m - q) / q; } } }
     x = clamp(x, -56.6, 56.6); y = clamp(y, -56.6, 56.6); const k = 1 / Math.max(dt, .001); u.gvx = (x - u.x) * k; u.gvy = (y - u.y) * k; u.x = x; u.y = y;
   }
@@ -341,7 +369,7 @@ export class Sim {
       default: u.think -= DT; if (u.think <= 0 && u.invis <= 0 && !u.bot) { u.think = .3; u.target = this.acquire(u, u.rng); } if (u.target && u.invis <= 0 && this.canHit(u, u.target) && u.target.team !== u.team && this.inRange(u, u.target)) this.attack(u, u.target, false);
     }
   }
-  acquire(u, r) { let best = null, bs = 1e9; for (const e of this.near(u.x, u.y, r)) { if (e.team === u.team || e.kind === K.FOUNTAIN || !this.canHit(u, e) || e.team === 2 && u.isCreep) continue; let s = dist(e, u) - e.radius; if (e.team === 2) s += 6; if (e.isBuilding) s += 3; else if (e.kind === K.HERO) s += u.isCreep ? 2 : -2; if (s < bs) { bs = s; best = e; } } return best; }
+  acquire(u, r) { let best = null, bs = 1e9; for (const e of this.near(u.x, u.y, r)) { if (e.team === u.team || e.kind === K.FOUNTAIN || !this.canHit(u, e) || e.team === 2 && (u.isCreep || u.echo)) continue; let s = dist(e, u) - e.radius; if (e.team === 2) s += 6; if (e.isBuilding) s += 3; else if (e.kind === K.HERO) s += u.isCreep ? 2 : -2; if (s < bs) { bs = s; best = e; } } return best; }
   creepAi(u) {
     u.think -= DT; if (u.think <= 0) { u.think = .3; if (!this.canHit(u, u.target) || dist(u, u.target) > 9 || !this.inRange(u, u.target)) u.target = this.acquire(u, Math.max(7, u.rng)); u.prog = this.laneProg(u.lane, u.team, u.x, u.y); }
     if (u.target && this.canHit(u, u.target)) { this.attack(u, u.target); return; } const L = this.laneLen[u.lane].at(-1), p = this.lanePos(u.lane, u.team, Math.min(L, u.prog + 4)); this.moveDir(u, p.x, p.y, .5); u.prog = Math.min(L, u.prog + u.speed() * DT);
@@ -362,19 +390,19 @@ export class Sim {
         if (p.own) { if (!t.alive || L > p.left + t.radius) { p.tgt = null; p.free = true; this.fly(p); continue; } p.dx = dx / L; p.dy = dy / L; p.dh = (ty - p.h) / L; p.left -= s; }          // whoever it was meant for has fallen, or is suddenly far away: it flies on the way it was going
         if (L <= s + t.radius * .5) { p.dead = true; if (p.attack) this.strike(p.src, t, p.dmg, p.crit); else if (t.alive) Ab.projHit(this, p, t); } else { p.h += (ty - p.h) * s / L; p.x += dx / L * s; p.y += dy / L * s; } if (!t.alive) p.dead = true; continue; }
       p.x += p.dx * p.speed * DT; p.y += p.dy * p.speed * DT; p.left -= p.speed * DT; if (p.grow) p.r += p.grow * p.speed * DT; p.h = this.hAt(p.x, p.y) + 1.1; if (p.left <= 0) p.dead = true;
-      for (const e of this.near(p.x, p.y, p.r)) { if (e.team === p.team || e.isBuilding || p.hit.has(e.id) || p.dead && !p.pierce) continue; p.hit.add(e.id); Ab.projHit(this, p, e); if (!p.pierce) { p.dead = true; break; } }
+      for (const e of this.near(p.x, p.y, p.r)) { if (e.team === p.team && (!p.both || e === p.src) || e.isBuilding || p.hit.has(e.id) || p.dead && !p.pierce) continue; p.hit.add(e.id); Ab.projHit(this, p, e); if (!p.pierce) { p.dead = true; break; } }
       if (p.dead && p.eff === 'fireball' && !p.hit.size) Ab.projHit(this, p, null);
     }
     this.projs = this.projs.filter(p => !p.dead);
   }
-  zoneTick() { for (const z of this.zones) { if (z.follow) { z.x = z.follow.x; z.y = z.follow.y; if (z.follow === z.src && !z.src.alive) { z.dead = true; continue; } } z.t += DT; z.next -= DT; if (z.next <= 0) { z.next += z.every; Ab.zoneHit(this, z); } if (z.t >= z.life) z.dead = true; } this.zones = this.zones.filter(z => !z.dead); }
+  zoneTick() { for (const z of this.zones) { if (z.follow) { z.x = z.follow.x; z.y = z.follow.y; if (!z.follow.alive && (z.follow === z.src || z.eff === 'foretell')) { z.dead = true; continue; } } z.t += DT; z.next -= DT; if (z.next <= 0) { z.next += z.every; Ab.zoneHit(this, z); } if (z.t >= z.life) z.dead = true; } this.zones = this.zones.filter(z => !z.dead); }
   // ---------------------------------------------------------------- player commands
   command(c) {
     const u = this.player; if (!u || this.winner >= 0) return; if (c[0] === 'buy') this.ev('ui', this.buy(u, c[1]) ? 'buy' : 'error'); else if (c[0] === 'sell') { this.sell(u, c[1]); this.ev('ui', 'gold'); } else if (c[0] === 'rank') this.ev('ui', this.rankUp(u, c[1]) ? 'level' : 'error');
     if (!u.alive) return; if (['move', 'attack', 'amove', 'stop', 'recall'].includes(c[0])) { u.next.length = 0; if (u.chan > 0 && c[0] !== 'recall') this.stay(u); }          // a new order replaces what was still waiting. An ability only does once it is accepted
-    if (c[0] === 'fp') { u.fpT = this.byId(c[1]); u.fpAt = this.tick; if (c.length > 8) { u.fpP = [c[2], c[3], c[4]]; u.fpO = [c[5], c[6], c[7]]; u.fpW = c[8]; } } else if (c[0] === 'move') this.setMove(u, c[1], c[2]); else if (c[0] === 'amove') { const p = this.openNear(c[1], c[2]); Object.assign(u, { order: O.AMOVE, ox: p.x, oy: p.y, path: null, wind: -1 }); } else if (c[0] === 'attack') { const t = this.byId(c[1]); if (t) Object.assign(u, { order: O.ATTACK, target: t, path: null }); } else if (c[0] === 'stop') Object.assign(u, { order: 0, target: null, wind: -1 }); else if (c[0] === 'cast') this.ev('cast_try', c[1], Ab.request(this, u, c[1], c[2], c[3], this.byId(c[4]))); else if (c[0] === 'recall') this.startRecall(u);
+    if (c[0] === 'fp') { u.fpT = this.byId(c[1]); u.fpAt = this.tick; if (c.length > 8) { u.fpP = [c[2], c[3], c[4]]; u.fpO = [c[5], c[6], c[7]]; u.fpW = c[8]; } } else if (c[0] === 'move') this.setMove(u, c[1], c[2]); else if (c[0] === 'amove') { const p = this.openNear(c[1], c[2]); Object.assign(u, { order: O.AMOVE, ox: p.x, oy: p.y, path: null, wind: -1 }); } else if (c[0] === 'attack') { const t = this.byId(c[1]); if (t) Object.assign(u, { order: O.ATTACK, target: t, path: null }); } else if (c[0] === 'stop') Object.assign(u, { order: 0, target: null, wind: -1 }); else if (c[0] === 'cast') this.ev('cast_try', c[1], Ab.request(this, u, c[1], c[2], c[3], this.byId(c[4]))); else if (c[0] === 'recall') this.startRecall(u); else if (c[0] === 'sweep' && u.beam) { u.beam.x = c[1]; u.beam.y = c[2]; }
   }
   setMove(u, x, y) { const p = this.openNear(x, y); Object.assign(u, { order: O.MOVE, ox: p.x, oy: p.y, path: null, repath: 0, target: null }); if (u.wind >= 0) { u.wind = -1; u.cd = 0; u.act = -1; } }
-  startRecall(u) { Object.assign(u, { order: O.CHANNEL, chan: 3.5, target: null, wind: -1 }); this.ev('recall', u.x, u.y, u.id); }
+  startRecall(u) { if (u.beam) this.unbeam(u); Object.assign(u, { order: O.CHANNEL, chan: 3.5, target: null, wind: -1 }); this.ev('recall', u.x, u.y, u.id); }
   byId(i) { return i < 0 ? null : this.units.find(u => u.id === i) || null; }
 }
