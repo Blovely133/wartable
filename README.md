@@ -23,13 +23,15 @@ Three lanes, two towers each, creeps every 26 seconds, gold for last hits, a sho
 
 The **war table** shows the whole battle from above. You can give orders there too.
 
+**Settings**, in the lobby and in the pause, change the headset's controls: how fast the right stick turns you, or steps of 30 or 45 degrees instead, and what each of the ten buttons does. You can try out the turning right there. It is all kept in your browser, and one press puts everything back to usual.
+
 ## Heroes
 
 Garrun the Stone Warden, Wrenna the Longshot, Cindra the Ashcaller, Maelis the Tidemender, Sable the Nightblade, Solenne the Midnight Aria, Tamaya the Firework Witch, Zeus the Sky Father, Claudia the Kindled Heart, Marina the Whalesinger, Gigi the Page Turner. Names, designs, kits and map are original; Zeus is our own take on the old god.
 
 ## Comfort
 
-Turning is smooth, and as long as you live nothing darkens, tints or narrows what you see. The view goes black for a moment when you die, come back or recall, when you change to the war table or look at yourself from outside, and while an enemy Marina reels you in, because nobody else moves your eyes. Your own creeps walk around you. A blink closes in colour and opens where the arc landed.
+Turning is smooth, or in steps if you set it so, and as long as you live nothing darkens, tints or narrows what you see. The view goes black for a moment when you die, come back or recall, when you change to the war table or look at yourself from outside, and while an enemy Marina reels you in, because nobody else moves your eyes. Your own creeps walk around you. A blink closes in colour and opens where the arc landed.
 
 Nothing strobes. Lightning brightens the view at most twice a second however many bolts fall, and big spells dim as they fill your view. A test measures every ability of every hero against the web's flashing limit (three a second). That is a measurement and not a medical promise, so take care if flashing light affects you.
 

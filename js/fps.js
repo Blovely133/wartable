@@ -88,7 +88,11 @@ export class FirstPerson {
     rig.rotation.set(0, this.rigYaw, 0); rig.position.set(p.x + ox - rx(headL.p.x, headL.p.z), p.y + this.lift + .35 * bk, p.z + oz - rz(headL.p.x, headL.p.z)); rig.updateMatrixWorld(true); this.g.placeHands(); this.headYaw = wrap(this.rigYaw + headL.yaw + Math.PI); const d = wrap(this.headYaw - this.body), lim = this.speedV > .4 ? .12 : .62; if (Math.abs(d) > lim) this.body = wrap(this.body + clamp(d - Math.sign(d) * lim, -dt * 7, dt * 7)); this.yaw = this.headYaw; this.crouch = clamp(this.lift + headL.p.y - this.eye, -.7, .12);
   }
   /** the right stick: turns you on the spot, round your own head */
-  turnBy(a) { if (this.rigYaw === undefined) return; this.rigYaw = wrap(this.rigYaw + a); this.body = wrap(this.body + a); }
+  turnBy(a) {
+    const { S, rig, headL } = this.g, u = this.u; if (u) { if (this.rigYaw === undefined) return; this.rigYaw = wrap(this.rigYaw + a); this.body = wrap(this.body + a); if (S.state !== 'pause') return; this.yaw = this.headYaw = wrap(this.headYaw + a); }
+    // in the lobby and while the match waits nobody else moves the space you stand in, so it turns right here: round your head, or round your hero if you are looking on from outside
+    const o = u && this.backV > .5 ? this.pos : headL.p.clone().applyMatrix4(rig.matrixWorld); rig.position.sub(o).applyAxisAngle(rig.up, a).add(o); rig.rotation.y = wrap(rig.rotation.y + a); rig.updateMatrixWorld(true); this.g.placeHands();
+  }
   // ---------------------------------------------------------------- targets
   /** the throwing hand itself, in metres: the real one in a headset, the drawn one on a flat screen */
   handAt(side = 'right') {

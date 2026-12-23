@@ -21,11 +21,12 @@ A five-a-side, three-lane hero battle played in first person in the Quest browse
 | Sounds | Done with ElevenLabs: 129 effects, 5 pieces of music, 88 spoken lines. Measured and checked, but nobody has listened to them yet |
 | New sculpted models | **Solenne, Claudia, Marina, Gigi, Garrun and Zeus are in the game.** Sable is being built |
 | Gentle light | Done, see section 3 |
+| Settings | Done: turning, and what each button does. `Settings` in `hud.js` is the panel in the headset, `settingsPage` in `main.js` the same for a flat screen. Whatever names a button asks `settings.js` for it (`buttonFor`, `powerOn`, `buttonOf`), and a panel that shows one needs `keys` in its key in `panels()`, or it goes on showing the old one |
 | Real headset | Played on a Quest since 23 December, and people have fun. They asked for smooth turning, no dark edges, more gold for last hits, a trigger that always attacks (melee too), picking powers with their buttons, a fountain like in Dota and easy enemies by default: all done. Still unknown is the frame rate. The pause menu shows, bottom left, how many pictures a second you got (it asks for 72) and how much detail was left (100% is everything, 50% the least): ask a player for those two numbers |
 
 ### Next
 
-1. **What the players asked for and does not exist yet:** a settings menu (turning speed or steps, what each button does; `js/settings.js` already holds and saves both), an assassin who is invisible most of the time (Sable's new body and rules), and new bodies for the jungle creeps and the river boss.
+1. **What the players asked for and does not exist yet:** an assassin who is invisible most of the time (Sable's new body and rules), and new bodies for the jungle creeps and the river boss.
 2. **Bodies for the others.** The sculpts are made, each needs a recipe (section 4): the creeps badger, goblin, fox and hexer (they replace footman, acolyte, husk and priest), then wrenna, cindra and maelis. Fourteen sculpted weapons are ready too. Tamaya has no new sculpt.
 3. **A small thing the artists left:** from more than 17 m away Marina's face is a little blotchy.
 4. **Balance.** Over 260 matches between bots Tamaya wins 65% and Maelis 40%; everybody else is between 43 and 59. One side wins about 60% of the matches, and nobody has looked for the reason yet.
@@ -49,8 +50,8 @@ npx http-server . -a 127.0.0.1 -p 8099 -c-1        # then http://127.0.0.1:8099
 | `node tests/sound.mjs` | every sound the code asks for exists and has a level | 9 of 9 |
 | `node tests/paint.mjs` | every figure's shape and paint come from the same model, and nobody loses their head in the far version | all 20 |
 | `node tests/net.mjs` | the game starts although files fail to arrive at first | 4 of 4 |
-| `node tests/flat.mjs` | mouse, keys and touch | 48 of 48 |
-| `node tests/headset.mjs` | every control in an emulated Quest 3 | 90 of 90 |
+| `node tests/flat.mjs` | mouse, keys and touch | 55 of 55 |
+| `node tests/headset.mjs` | every control in an emulated Quest 3 | 110 of 110 |
 | `node tests/heroes.mjs` | every hero through every power, seen from inside and above | 11 of 11 |
 | `node tests/light.mjs` | nothing flashes or whites out, no power and no running (section 3) | 15 of 15 |
 
