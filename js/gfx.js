@@ -95,9 +95,13 @@ function tryAstc(r) {
   } catch (e) { r.setRenderTarget(null); return false; } finally { for (const t of made) t.dispose(); }
 }
 /** Fetches a file as bytes. Binaries are stored gzipped and opened here; bump(n) hears about every n bytes that arrive. */
+/** A busy server, or a headset's Wi-Fi that drops out for a moment, must not stop the whole game from loading: five tries, each after a longer wait */
 export async function grab(url, bump = () => 0) {
-  const z = /\.(bin|astc)$/.test(url), r = await fetch(z ? url + '.gz' : url); if (!r.ok) throw Error(url.split('/').pop() + ' ' + r.status); let b; if (!r.body) { b = await r.arrayBuffer(); bump(b.byteLength); } else { const rd = r.body.getReader(), parts = []; let n = 0; for (;;) { const { done, value } = await rd.read(); if (done) break; parts.push(value); n += value.length; bump(value.length); } const out = new Uint8Array(n); let o = 0; for (const p of parts) { out.set(p, o); o += p.length; } b = out.buffer; }
-  const h = new Uint8Array(b, 0, Math.min(2, b.byteLength)); if (!z || h[0] !== 31 || h[1] !== 139) return b; if (typeof DecompressionStream === 'undefined') throw Error('this browser is too old, please update it'); return new Response(new Blob([b]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer();
+  for (let i = 0; ; i++) { let n = 0; try { return await once(url, v => { n += v; bump(v); }); } catch (e) { bump(-n); if (e.final || i > 3) throw e; await new Promise(r => setTimeout(r, [400, 1200, 3000, 6000][i])); } }
+}
+async function once(url, bump) {
+  const z = /\.(bin|astc)$/.test(url), r = await fetch(z ? url + '.gz' : url); if (!r.ok) throw Object.assign(Error(url.split('/').pop() + ' ' + r.status), { final: r.status < 500 && r.status !== 429 }); let b; if (!r.body) { b = await r.arrayBuffer(); bump(b.byteLength); } else { const rd = r.body.getReader(), parts = []; let n = 0; for (;;) { const { done, value } = await rd.read(); if (done) break; parts.push(value); n += value.length; bump(value.length); } const out = new Uint8Array(n); let o = 0; for (const p of parts) { out.set(p, o); o += p.length; } b = out.buffer; }
+  const h = new Uint8Array(b, 0, Math.min(2, b.byteLength)); if (!z || h[0] !== 31 || h[1] !== 139) return b; if (typeof DecompressionStream === 'undefined') throw Object.assign(Error('this browser is too old, please update it'), { final: true }); return new Response(new Blob([b]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer();
 }
 export async function load(renderer, onProgress, more) {
   const A = new URL('../assets/', import.meta.url).href, astc = astcWorks(renderer); let got = 0; const total = astc ? 31.5e6 : 23.5e6, bump = n => { got += n; onProgress(Math.min(1, got / total)); };

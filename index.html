@@ -62,5 +62,6 @@ body:not(.has-vr) #play{background:var(--brass);color:var(--ink);font-size:24px;
   <p id="novr" hidden>For VR, open this page in your headset's browser.</p><p id="note" role="status" hidden></p>
 </div></main>
 <div id="load"><h1>Wartable</h1><div id="track"><div id="fill"></div></div><div id="pct">0%</div></div>
+<script>/* a script that got lost on the way is never asked for again, so the page starts over, three times at most */ addEventListener('error', e => { if (e.target.tagName !== 'SCRIPT') return; let n = 3; try { n = +sessionStorage.tries || 0; sessionStorage.tries = n + 1; } catch { } if (n < 3) setTimeout(() => location.reload(), 700 * (n + 1)); else document.getElementById('pct').textContent = 'Could not load the game. Refresh to try again.'; }, true);</script>
 <script type="module" src="js/main.js"></script>
 </body></html>

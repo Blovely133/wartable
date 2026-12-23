@@ -47,7 +47,7 @@ export class Sfx {
   // ---------------------------------------------------------------- files
   /** Four at a time: what your hands and feet do, then the fight, then the rest, then voices, and music last of all. Effects may come before the first press, so even that one is heard. */
   async fill() {
-    if (this.muted) return; if (!this.list) { this.list = { sfx: {}, music: {}, voice: {} }; const L = await fetch(at('list.json'), { cache: 'no-cache' }).then(r => r.ok ? r.json() : null).catch(() => null); Object.assign(this.list, L); const { sfx, voice } = this.list, music = this.list.music = Object.fromEntries(Object.entries(this.list.music).map(([n, e]) => [n.replace(/^music_/, ''), e])), J = this.jobs;
+    if (this.muted) return; if (!this.list) { this.list = { sfx: {}, music: {}, voice: {} }; let L = null; for (let i = 0; i < 4 && !L; i++) { if (i) await new Promise(r => setTimeout(r, 900 * i)); L = await fetch(at('list.json'), { cache: 'no-cache' }).then(r => r.ok ? r.json() : null).catch(() => null); } Object.assign(this.list, L); const { sfx, voice } = this.list, music = this.list.music = Object.fromEntries(Object.entries(this.list.music).map(([n, e]) => [n.replace(/^music_/, ''), e])), J = this.jobs;
       for (const n in sfx) { const k = sfx[n].n || 1; for (let i = 0; i < k; i++) J.push({ k: 'sfx', n, i, f: k > 1 ? `${n}_${i + 1}` : n }); } for (const w in voice) for (const l in voice[w]) J.push({ k: 'voice', n: w, id: w + '_' + l, f: `voice/${w}_${l}` }); for (const n in music) J.push({ k: 'music', n, f: 'music_' + n }); this.rank(); }
     for (let i = this.busy; i < 4; i++) this.work();
   }
