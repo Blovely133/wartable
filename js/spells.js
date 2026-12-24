@@ -98,7 +98,7 @@ void main(){ // iA: where on the ground, and how wide. iB: how tall, a number of
 void main(){          // all of them are cut out of the same drifting clouds, so they melt into one
   float y = near > .5 ? (vW.y - max(texture2D(hMap, (vW.xz / .7 + 75.5) / 151.).r, -.55)) / .7 : vH, d = length(vT); vec2 p = vP.xz + vP.y * vec2(.6, -.8) + vK.x * .12; float n = texture2D(map, p * .11 + vec2(time * .012, -time * .017)).r * .5 + texture2D(map, p * .29 - vec2(time * .029, time * .010)).r * .5;
   float a = smoothstep(1., .12, d) * smoothstep(.22, .64, n + .20 * (1. - d)) * smoothstep(-.02, .22, y) * smoothstep(.84, .46, y); if (a < .004) discard;
-  float l = clamp(y * .75 + (n - .30) * 1.5, 0., 1.); vec3 c = mix(vec3(.13,.10,.22), vec3(.55,.49,.78), l); c = mix(c, mix(vec3(.17,.05,.09), vec3(.62,.30,.37), l), vK.z); gl_FragColor = lit(c, a * vK.y * .80 * fair(vW, .5, 1.35), .86);
+  float l = clamp(y * .75 + (n - .30) * 1.5, 0., 1.); vec3 c = mix(vec3(.34,.30,.46), vec3(.62,.56,.84), l); c = mix(c, mix(vec3(.40,.22,.26), vec3(.70,.40,.46), l), vK.z); gl_FragColor = lit(c, a * vK.y * .80 * fair(vW, .5, 1.35), .86);
 #include <colorspace_fragment>
 }`];
 // ---------------------------------------------------------------- the bomb on its way: a small dark ball with a glowing seam

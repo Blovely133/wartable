@@ -53,7 +53,6 @@ js/vfx.js hud.js sfx.js main.js          effects, panels, sound, and what ties i
 js/settings.js                           how the stick turns you and what each button does, kept between visits
 tests/match.mjs                          whole bot matches with no graphics: node tests/match.mjs 20
 tests/throw.mjs tests/zeus.mjs           hand-aimed throws, and Zeus's powers, also with no graphics
-tests/home.mjs                           fountain, recall, towers and the first half minute, also with no graphics
 tests/trio.mjs                           the twelve powers of Claudia, Marina and Gigi, also with no graphics
 tests/home.mjs tests/basics.mjs          the fountain and the way out, and the other basic rules, also with no graphics
 tests/cloak.mjs                          Sable: who sees them, blows from behind and the smoke, also with no graphics
