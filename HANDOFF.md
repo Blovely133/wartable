@@ -18,6 +18,7 @@ A five-a-side, three-lane hero battle played in first person in the Quest browse
 | Aim with the controller, throw with the trigger | Done: ring and line where the hand points, real weapons in flight, a throw needs no target |
 | Claudia, Marina, Gigi | Playable: a body, four powers, bots, sounds, a voice, portrait and table figure each. Rules in `abilities.js`, looks in `spells.js` |
 | Zeus | Playable, with his own body, bots, effects, sounds, voice and portrait |
+| Basic rules as in Dota | Two batches, done. First: half a minute together in the fountain, the way out to the front tower, a recall that hits do not break, the deadly enemy fountain. Second: the dead buy themselves back, creeps turn on whoever strikes a hero beside them, towers reach 12 paces and shrug off what is thrown from further away, Old Fenmaw gives a second life, gold runes, first blood. Matches between bots last 16, 20 and 18 minutes on the three levels, at most a minute longer than before. What the game explains only once a match goes through `once()` in `vfx.js` |
 | Sounds | Done with ElevenLabs: 129 effects, 5 pieces of music, 88 spoken lines. Measured and checked, but nobody has listened to them yet |
 | New sculpted models | **Solenne, Claudia, Marina, Gigi, Garrun and Zeus are in the game.** Sable's is finished and comes together with the new rules for that hero |
 | Gentle light | Done, see section 3 |
@@ -49,6 +50,8 @@ npx http-server . -a 127.0.0.1 -p 8099 -c-1        # then http://127.0.0.1:8099
 | `node tests/home.mjs` | the first half minute, fountain, recall, towers | all good |
 | `node tests/zeus.mjs` | his four powers, and that no lightning flickers | 46 of 46 |
 | `node tests/trio.mjs` | the twelve powers of Claudia, Marina and Gigi, and bots that use them | all good |
+| `node tests/home.mjs` | the start in the fountain, the way back into the fight, what a tower answers | all good |
+| `node tests/basics.mjs` | buying yourself back, creeps that turn on you, reach of towers, second life, gold runes, first blood | all good |
 | `node tests/sound.mjs` | every sound the code asks for exists and has a level | 9 of 9 |
 | `node tests/paint.mjs` | every figure's shape and paint come from the same model, and nobody loses their head in the far version | all 20 |
 | `node tests/net.mjs` | the game starts although files fail to arrive at first | 4 of 4 |
