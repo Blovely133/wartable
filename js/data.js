@@ -85,7 +85,7 @@ export const HEROES = [
       { name: 'Echoes', aim: SELF, range: 0, r: 0, mana: [90, 100, 110, 120], cd: [19, 18, 17, 16], v: [.4, .5, .6, .7], desc: 'Two echoes of you step off the page and fight at your side for 8 seconds.' },
       { name: 'Revision', aim: DIR, range: 9, r: 3.4, mana: [70, 65, 60, 55], cd: [16, 14, 12, 10], v: [60, 105, 150, 195], v2: [1.5, 1.5, 1.5, 1.5], desc: 'Blink away. The you that stayed behind bursts a moment later and slows.' },
       { name: 'Not the Ending', aim: SELF, range: 0, r: 10, mana: [180, 240, 300], cd: [110, 95, 80], v: [150, 250, 350], v2: [3, 4, 5], desc: 'For a few seconds no hero near you can fall. Then all of them are healed.' }] },
-  { key: 'rowan', name: 'Rowan', title: 'the Grove Shepherd', role: 'Summoner · Traveller', blurb: 'Wherever a root grows he can be there. He never comes alone.', lane: 'side', color: [1.15, 1.2, .35],
+  { key: 'rowan', soon: true, name: 'Rowan', title: 'the Grove Shepherd', role: 'Summoner · Traveller', blurb: 'Wherever a root grows he can be there. He never comes alone.', lane: 'side', color: [1.15, 1.2, .35],
     hp: 540, hpl: 68, mp: 330, mpl: 40, dmg: 49, dl: 3.6, rng: 9.5, bat: 1.5, ms: 5.9, arm: 2.5, arl: .45, hpr: 1.8, ps: 24, asl: .028, build: [0, 1, 5, 3, 9, 7, 6], skills: [2, 1, 2, 0, 2, 3, 2, 0, 0, 3, 0, 1, 1, 3, 1],
     ab: [
       { name: 'Bramble Ring', aim: POINT, range: 11, r: 2.2, mana: [85, 95, 105, 115], cd: [13, 12, 11, 10], v: [60, 110, 160, 210], v2: [2, 2.5, 3, 3.5], desc: 'Thorns shoot up in a ring. Enemies inside are caught and cannot walk out.' },
@@ -123,7 +123,7 @@ export const SWING = .32, HEFT = { [K.BRUTE]: .42, [K.BOSS]: .5 };
 export const U = .7;
 /** which model number is whom (13 to 20 are buildings, 28 is Rowan, and 28 to 59 are kept for heroes: their number and 17), and how tall they stand, in metres */
 export const CAST = ['garrun', 'wrenna', 'cindra', 'maelis', 'sable', 'solenne', 'tamaya', 'footman', 'acolyte', 'husk', 'priest', 'siege_sun', 'siege_dusk', , , , , , , , , 'boar', 'brute', 'fenmaw', 'zeus', 'claudia', 'marina', 'gigi', 'rowan']; CAST[60] = 'treeling';
-export const TALL = { garrun: 2.15, wrenna: 2.1, cindra: 2.2, maelis: 2.15, sable: 2.0, solenne: 2.15, tamaya: 2.1, footman: 1.52, acolyte: 1.58, husk: 1.6, priest: 1.7, siege_sun: 1.65, siege_dusk: 1.65, boar: 1.9, brute: 2.6, fenmaw: 3.8, zeus: 2.25, claudia: 2.0, marina: 2.05, gigi: 2.05, rowan: 2.3, treeling: 1.25 };
+export const TALL = { garrun: 2.15, wrenna: 2.1, cindra: 2.2, maelis: 2.15, sable: 2.0, solenne: 2.15, tamaya: 2.1, footman: 1.5, acolyte: 1.62, husk: 1.42, priest: 1.78, siege_sun: 1.65, siege_dusk: 1.65, boar: 1.9, brute: 2.6, fenmaw: 3.8, zeus: 2.25, claudia: 2.0, marina: 2.05, gigi: 2.05, rowan: 2.3, treeling: 1.25 };
 export const tall = u => TALL[CAST[u.model]] || [6.4, 6.4, 4.6, 4.6, 6.6, 6.6, 3, 3][u.model - 13] || 2;
 /** How wide somebody is to a throw, in paces from their middle. Slimmer than the room they take up among others: a throw hits the body you see, not the air beside it */
 export const girth = u => u.radius * (u.isBuilding ? .95 : .68);

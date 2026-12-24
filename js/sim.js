@@ -69,7 +69,7 @@ export class Sim {
   rr(a, b) { return a + (b - a) * this.rnd(); }
   /** Five different heroes, always with a front-liner, a side-lane shooter or healer, and somebody for the middle. */
   draft(pick) {
-    const pool = HEROES.map((_, i) => i).filter(i => i !== pick); for (let i = pool.length - 1; i > 0; i--) { const j = Math.floor(this.rnd() * (i + 1)); [pool[i], pool[j]] = [pool[j], pool[i]]; }
+    const pool = HEROES.map((_, i) => i).filter(i => i !== pick && !HEROES[i].soon); for (let i = pool.length - 1; i > 0; i--) { const j = Math.floor(this.rnd() * (i + 1)); [pool[i], pool[j]] = [pool[j], pool[i]]; }
     const t = pick >= 0 ? [pick] : []; const need = f => { if (!t.some(f)) { const k = pool.findIndex(f); t.push(pool.splice(k, 1)[0]); } };
     need(h => h === 0 || h === 4); need(h => h === 1 || h === 3 || h === 8 || h === 9 || h === 11); need(h => HEROES[h].lane === 'mid'); while (t.length < 5) t.push(pool.shift());
     return t;
