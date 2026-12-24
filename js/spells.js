@@ -1,4 +1,4 @@
-// What Claudia, Marina and Gigi conjure up that sparks alone cannot show: fire that pours and rolls, a rope of water, ghostly whales, and lines of writing that hang in the air.
+// What Claudia, Marina, Gigi and Sable conjure up that sparks alone cannot show: fire that pours and rolls, a rope of water, ghostly whales, lines of writing that hang in the air, and smoke that lies on the ground.
 // Everything is in paces, like the rest of the board, so the same spells work at life size and on the war table. They are drawn anew every frame from what is going on; nothing here changes the match.
 // Kind to the eyes: each of them comes and goes softly and keeps one brightness in between. What flickers inside is small and never pulses as a whole, and it thins out before it could fill your view.
 import { THREE, G, SOFT } from './gfx.js';
@@ -90,6 +90,43 @@ void main(){
 #include <colorspace_fragment>
 }`];
 
+// ---------------------------------------------------------------- Sable's smoke: soft puffs that lie on the ground. None of it rises above a knee, so it never hides what is in front of your eyes
+const SMOKE = [`attribute vec4 iA, iB; varying vec2 vT; varying vec3 vW; varying vec3 vP; varying float vH; flat varying vec3 vK;
+void main(){ // iA: where on the ground, and how wide. iB: how tall, a number of its own, how visible, and a friend's 0 or an enemy's 1
+  float s = length(modelMatrix[0].xyz), h = iB.x * .62; vec3 o = (modelMatrix * vec4(iA.xyz + vec3(0., h, 0.), 1.)).xyz, f = normalize(cameraPosition - o), r = normalize(cross(vec3(0., 1., 0.), f)), u = cross(f, r); vT = uv * 2. - 1.; vK = iB.yzw;
+  vec3 q = r * vT.x * iA.w + u * vT.y * mix(iB.x, iA.w * .8, smoothstep(.12, .80, f.y)); vP = iA.xyz + q; vW = o + q * s; vH = h + q.y; gl_Position = projectionMatrix * viewMatrix * vec4(vW, 1.); }`, `uniform highp sampler2D hMap; varying vec2 vT; varying vec3 vW; varying vec3 vP; varying float vH; flat varying vec3 vK;
+void main(){          // all of them are cut out of the same drifting clouds, so they melt into one
+  float y = near > .5 ? (vW.y - max(texture2D(hMap, (vW.xz / .7 + 75.5) / 151.).r, -.55)) / .7 : vH, d = length(vT); vec2 p = vP.xz + vP.y * vec2(.6, -.8) + vK.x * .12; float n = texture2D(map, p * .11 + vec2(time * .012, -time * .017)).r * .5 + texture2D(map, p * .29 - vec2(time * .029, time * .010)).r * .5;
+  float a = smoothstep(1., .12, d) * smoothstep(.22, .64, n + .20 * (1. - d)) * smoothstep(-.02, .22, y) * smoothstep(.84, .46, y); if (a < .004) discard;
+  float l = clamp(y * .75 + (n - .30) * 1.5, 0., 1.); vec3 c = mix(vec3(.13,.10,.22), vec3(.55,.49,.78), l); c = mix(c, mix(vec3(.17,.05,.09), vec3(.62,.30,.37), l), vK.z); gl_FragColor = lit(c, a * vK.y * .80 * fair(vW, .5, 1.35), .86);
+#include <colorspace_fragment>
+}`];
+// ---------------------------------------------------------------- the bomb on its way: a small dark ball with a glowing seam
+const BOMB = [`attribute vec4 iA, iB; varying vec3 vN; varying vec3 vW; varying vec3 vP;
+void main(){ // iA: where, and how big. iB: how far it has rolled, and which way it flies
+  float s = sin(iB.x), c = cos(iB.x), l = dot(position.xz, iB.yz); vec2 q = position.xz - l * iB.yz; vec3 p = vec3(q + iB.yz * (l * c + position.y * s), position.y * c - l * s).xzy; vP = position; vN = mat3(modelMatrix) * p; vec4 w = modelMatrix * vec4(iA.xyz + p * iA.w, 1.); vW = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }`, `varying vec3 vN; varying vec3 vW; varying vec3 vP;
+void main(){
+  vec3 N = normalize(vN), V = normalize(cameraPosition - vW); float nv = max(dot(N, V), 0.), seam = smoothstep(.15, .06, abs(vP.x)), fuse = smoothstep(.86, .95, vP.y); vec3 c = vec3(.055,.045,.085) + vec3(.20,.17,.30) * (.5 + .5 * N.y) + vec3(.34,.26,.55) * pow(1. - nv, 3.); c = mix(c, vec3(.78,.52,1.), max(seam, fuse)); gl_FragColor = lit(c, 1., 1.);
+#include <colorspace_fragment>
+}`];
+// ---------------------------------------------------------------- the small knives it throws
+const KNIFE = [`attribute vec4 iA, iB; varying vec3 vW; varying float vZ; flat varying float vS;
+void main(){ // iA: where, and how long. iB: which way it flies, how steeply, and how visible
+  float a = time * 19. + iA.w * 40. + iB.x * 5., s = sin(a), c = cos(a); vec3 d = normalize(vec3(iB.x, iB.z, iB.y)), r = normalize(cross(vec3(0., 1., 0.), d)), u = cross(d, r); vec2 q = vec2(position.x * c - position.y * s, position.x * s + position.y * c); vZ = position.z; vS = iB.w; vec4 w = modelMatrix * vec4(iA.xyz + (r * q.x + u * q.y + d * position.z) * iA.w, 1.); vW = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }`, `varying vec3 vW; varying float vZ; flat varying float vS;
+void main(){
+  vec3 N = normalize(cross(dFdx(vW), dFdy(vW))), V = normalize(cameraPosition - vW); float g = abs(dot(N, normalize(V + vec3(.25, .9, .15)))); vec3 c = vZ < -.20 ? vec3(.10,.07,.16) : mix(vec3(.34,.33,.48), vec3(.90,.90,1.), g * g); gl_FragColor = lit(c, vS * fair(vW, .4, .9), 1.);
+#include <colorspace_fragment>
+}`];
+// ---------------------------------------------------------------- the mark of a blow from behind: two cuts, one across the other
+const CUT = [`attribute vec4 iA, iB; varying vec2 vT; varying vec3 vW; flat varying vec2 vK;
+void main(){ // iA: where, and how big. iB: how far it has got, and how visible
+  vec3 o = (modelMatrix * vec4(iA.xyz, 1.)).xyz, f = normalize(cameraPosition - o), r = normalize(cross(vec3(0., 1., 0.), f)), u = cross(f, r); vT = uv * 2. - 1.; vK = iB.xy; vW = o + (r * vT.x + u * vT.y) * length(modelMatrix[0].xyz) * iA.w; gl_Position = projectionMatrix * viewMatrix * vec4(vW, 1.); }`, `varying vec2 vT; varying vec3 vW; flat varying vec2 vK;
+void main(){
+  float a = 0., h = 0.; for (int i = 0; i < 2; i++) { vec2 p = i < 1 ? vec2(vT.x + vT.y, vT.y - vT.x) * .7071 : vec2(vT.y - vT.x, -vT.x - vT.y) * .7071; float s = p.x, t = p.y + .16 * (1. - s * s) - .10, w = .085 * (1. - s * s), g = smoothstep(s - .06, s + .06, (vK.x * 2.6 - float(i) * .7) * 2. - 1.) * step(abs(s), 1.); a = max(a, g * smoothstep(w * 3.2 + .001, 0., abs(t))); h = max(h, g * smoothstep(w, w * .4, abs(t)) * step(.004, w)); }
+  if (a < .004) discard; gl_FragColor = lit(mix(vec3(.56,.30,1.), vec3(.97,.92,1.), h), max(a * a * .6, h * .85) * vK.y * fair(vW, .22, .5), .85);
+#include <colorspace_fragment>
+}`];
+
 /** a whale one pace long, nose at 0 and tail at 1: its body in rings, then the fins as single leaves (aF 1: the long arms, 2: tail and back) */
 function whaleShape() {
   const Z = [0, .018, .05, .10, .16, .23, .31, .40, .49, .58, .67, .75, .83, .90, .95, 1], W = [.010, .033, .053, .073, .089, .099, .102, .098, .089, .075, .058, .043, .029, .019, .014, .009], T = [.006, .018, .030, .043, .055, .065, .072, .073, .068, .059, .048, .038, .028, .021, .017, .011], D = [.010, .035, .057, .078, .093, .099, .096, .086, .073, .059, .045, .034, .025, .019, .015, .010], N = 18, P = [], F = [], I = [];
@@ -121,7 +158,7 @@ export class Spells {
     const sheet = (nx, ny) => { const P = [], I = [], n = nx + 1; for (let y = 0; y <= ny; y++) for (let x = 0; x <= nx; x++) { P.push(x / nx * 2 - 1, y / ny, 0); if (x < nx && y < ny) { const a = y * n + x; I.push(a, a + 1, a + n, a + 1, a + n + 1, a + n); } } const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setIndex(I); return g; };
     const pipe = (() => { const P = [], T = [], I = [], N = 12, S = 30; for (let i = 0; i <= S; i++) for (let j = 0; j <= N; j++) { const a = j / N * 2 * PI; P.push(Math.cos(a), Math.sin(a), i / S); T.push(j / N, i / S); if (i < S && j < N) { const q = i * (N + 1) + j; I.push(q, q + 1, q + N + 1, q + 1, q + N + 2, q + N + 1); } } const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(T, 2)); g.setIndex(I); return g; })(), hoop = (() => { const P = [], T = [], I = [], N = 40; for (let i = 0; i <= N; i++) for (const y of [0, 1]) { P.push(0, y, 0); T.push(i / N, y); if (i < N && y) { const a = i * 2; I.push(a, a + 1, a + 2, a + 2, a + 1, a + 3); } } const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(T, 2)); g.setIndex(I); return g; })();
     this.streams = pool(6, inst(pipe, 3), 'stream', STREAM, () => ({ A: { value: V() }, B: { value: V() }, k: { value: new THREE.Vector4() }, mine: { value: 0 } }), 6); const fl = () => ({ at: { value: V() }, dir: { value: V() }, k: { value: new THREE.Vector4() } }); this.waves = pool(4, inst(sheet(20, 7), 2), 'flame', FLAME, fl, 6); this.fires = pool(3, inst(sheet(6, 6), 4), 'flame', FLAME, fl, 6); const lm = new THREE.MeshBasicMaterial({ vertexColors: true }), lg = logs(); this.logs = this.fires.all.map(() => add(lg, lm, 0));
-    this.whales = crowd(12, whaleShape(), 'whale', WHALE, ['iA', 'iB', 'iC'], 6); this.lines = crowd(16, inst(hoop, 0), 'writing', WRITING, ['iA', 'iB'], 7); this.pages = crowd(8, inst(new THREE.PlaneGeometry(1, 1), 0), 'page', PAGE, ['iA', 'iB'], 9);
+    this.whales = crowd(12, whaleShape(), 'whale', WHALE, ['iA', 'iB', 'iC'], 6); this.lines = crowd(16, inst(hoop, 0), 'writing', WRITING, ['iA', 'iB'], 7); this.pages = crowd(8, inst(new THREE.PlaneGeometry(1, 1), 0), 'page', PAGE, ['iA', 'iB'], 9); this.puffs = crowd(72, inst(new THREE.PlaneGeometry(1, 1), 0), 'smoke', SMOKE, ['iA', 'iB'], 6); this.puffs.m.material.uniforms.hMap = G.hMap; this.bombs = crowd(4, inst(new THREE.SphereGeometry(1, 16, 12), 0), 'bomb', BOMB, ['iA', 'iB'], 6); const blade = new THREE.OctahedronGeometry(1); blade.scale(.085, .032, .5); this.knives = crowd(64, inst(blade, 0), 'knives', KNIFE, ['iA', 'iB'], 7); this.cuts = crowd(6, inst(new THREE.PlaneGeometry(1, 1), 0), 'cut', CUT, ['iA', 'iB'], 9);
   }
   clear() { this.on.length = 0; this.warm = 2; }
   // ---------------------------------------------------------------- one of each, for this frame
@@ -162,9 +199,26 @@ export class Spells {
   fate(sim, id, sec) { const b = this.board; this.start(t => { const e = sim.byId(id); if (!e || !e.alive || !e.fate) return false; const p = b.pos.get(id); if (!p) return true; const h = b.tall(e) + (b.fp ? .75 : 2.2), s = b.fp ? clamp(Math.hypot(p.x - b.eye.x, p.y + h - b.eye.y, p.z - b.eye.z) * .045, .42, 1.3) : 1.3; this.put(this.pages, p.x, p.y + h + s * .6 + .08 * Math.sin(t * 2.4), p.z, s, clamp(t / sec, 0, 1), sm(t, 0, .3), 0, 0); return true; }); }
   /** what she leaves behind when she turns the page: lines that wind faster and faster round the place, until they fly apart */
   still(x, z, sec) { const b = this.board, y = b.hAt(x, z); this.start(t => { const k = t / sec; if (k > 1.22) return false; const v = sm(t, 0, .2) * (1 - sm(k, 1, 1.22)), g = 1 + Math.max(0, k - 1) * 9; for (let i = 0; i < 3; i++) this.writing(x, y + .35 + i * .72, z, (1.05 + .12 * i) * g, .34, (i & 1 ? -1 : 1) * (t * 1.2 + k * k * 2.4) + i * 2, v * .95); return true; }); }
+  /** Sable's bomb: out of the hand and down on p in sec seconds. id: who throws it */
+  bomb(sim, id, p, sec) {
+    const b = this.board, A = V(), r = b.fp ? .115 : .30; let from = false; const at = (k, o) => { const L = Math.hypot(p.x - A.x, p.z - A.z); return o.set(mix(A.x, p.x, k), mix(A.y, p.y + .1, k * k * .35 + k * .65) + (.7 + L * .32) * k * (1 - k), mix(A.z, p.z, k)); };
+    this.start(t => { const u = sim.byId(id); if (!from) { if (!u) return false; this.hand(u, A); from = true; } const k = t / sec; if (k > 1) return false; const dx = p.x - A.x, dz = p.z - A.z, L = Math.hypot(dx, dz) || 1; at(k, v1); this.put(this.bombs, v1.x, v1.y, v1.z, r, t * 17, dx / L, dz / L, 0); for (let i = 1; i < 6; i++) { if (k < i * .06) break; at(k - i * .06, v2); b.glow(v2.x, v2.y, v2.z, (b.fp ? .24 : .42) - i * .025, [.46, .22, 1, .5 - i * .08]); } return true; });
+  }
+  /** What it leaves, from wait to end: small knives in every direction, low over the ground, and the smoke. It rolls outwards, turns very slowly, and thins out. foe: an enemy threw it */
+  smoke(x, z, r, wait, end, foe) {
+    const b = this.board, N = 28, P = Array.from({ length: N }, (_, i) => { const q = Math.sqrt((i + .5) / N), a = i * 2.39996 + rnd(-.25, .25); return { a, q: q * (r - .72), w: rnd(.92, 1.3) * (b.fp ? 1 : 1.12), h: rnd(.40, .54), n: rnd(0, 9), s: rnd(.05, .13) * (i & 1 ? 1 : .6) }; }), K = Array.from({ length: 16 }, (_, i) => ({ a: i * PI / 8 + rnd(-.12, .12), l: rnd(.88, 1.04), h: rnd(.25, .62), s: rnd(.9, 1.2) }));
+    this.start(t => {
+      if (t > end) return false; const g = t - wait; if (g < 0) return true; const k = 1 - Math.exp(-g * 6.5), v = sm(g, 0, .22) * (1 - sm(t, end - .75, end)); for (const e of P) { const a = e.a + g * e.s, X = x + Math.cos(a) * e.q * k, Z = z + Math.sin(a) * e.q * k; this.put(this.puffs, X, b.hAt(X, Z), Z, e.w * (.45 + .55 * k), e.h, e.n, v, foe); }
+      if (g < .42) { const q = 1 - (1 - clamp(g / .34, 0, 1)) ** 2, y = b.hAt(x, z), w = 1 - sm(g, .28, .42); for (const e of K) { const c = Math.cos(e.a), s = Math.sin(e.a), d = .2 + q * r * e.l, X = x + c * d, Z = z + s * d, Y = mix(y, b.hAt(X, Z), q) + .18 + e.h * 4 * q * (1 - q * .82) * .55; this.put(this.knives, X, Y, Z, e.s * (b.fp ? .46 : .75), c, s, e.h * (1 - q * 2.2), w); b.glow(X - c * .3, Y, Z - s * .3, b.fp ? .2 : .26, [.5, .34, 1, (b.fp ? .30 : .10) * w], 2, c, 0, s, 2.6); } } return true;
+    });
+  }
+  /** The cloak closes: threads of dusk are drawn in from all round. own: round yourself, and well below your eyes */
+  dusk(sim, id, own) { const b = this.board, N = own ? 26 : 20, T = .55, S = Array.from({ length: N }, (_, i) => ({ a: i * 6.2832 / N + rnd(-.2, .2), y: rnd(0, 1), d: rnd(0, .12), l: rnd(.8, 1.15) })); this.start(t => { const p = b.pos.get(id), u = sim.byId(id); if (t > T + .12 || !p || !u || !u.alive) return false; for (const e of S) { const k = clamp((t - e.d) / T, 0, 1); if (k <= 0 || k >= 1) continue; const q = 1 - k * k, a = e.a + k * 1.5, R = (own ? .5 : .12) + 1.35 * e.l * q, y = own ? .1 + .75 * e.y * k : .15 + mix(.25, 1.5, e.y) * (.4 + .6 * k), c = Math.cos(a), s = Math.sin(a); b.glow(p.x + c * R, p.y + y, p.z + s * R, b.fp ? .11 : .14, [.40, .20, 1, (b.fp ? .85 : .30) * sm(k, 0, .25) * (1 - sm(k, .7, 1))], 2, -c * k - s * .8, .25, -s * k + c * .8, 5); } return true; }); }
+  /** Where a blow from behind landed */
+  cut(x, y, z, size) { this.start(t => { if (t > .40) return false; this.put(this.cuts, x, y, z, size, Math.min(1, t / .13), 1 - sm(t, .18, .40), 0, 0); return true; }); }
   // ---------------------------------------------------------------- once a frame, after the board has placed everybody
   frame(dt, sim, fp, inside) {
-    this.near.value = +fp; const b = this.board, al = b.alpha; for (const p of [this.streams, this.waves, this.fires]) p.n = 0; for (const c of [this.whales, this.lines, this.pages]) c.n = 0; for (const l of this.logs) l.visible = false;
+    this.near.value = +fp; const b = this.board, al = b.alpha; for (const p of [this.streams, this.waves, this.fires]) p.n = 0; for (const c of [this.whales, this.lines, this.pages, this.puffs, this.bombs, this.knives, this.cuts]) c.n = 0; for (const l of this.logs) l.visible = false;
     this.on = this.on.filter(e => { const r = e.f(e.t); e.t += dt; return r; });
     for (const q of sim.projs) if (q.vis === 27 || q.vis === 28) {
       const x = q.px + (q.x - q.px) * al, z = q.py + (q.y - q.py) * al; q.age = (q.age || 0) + dt; if (q.vis === 27) { this.crest(x, b.hAt(x, z), z, q.dx, q.dy, q.r * 1.05, sm(q.age, 0, .18) * sm(q.left, 0, 2.5)); if (Math.random() < .8) { const k = rnd(-1, 1); b.spark(x - q.dy * k * q.r, b.hAt(x, z) + rnd(.3, 1.5), z + q.dx * k * q.r, q.dx * 5, rnd(1.5, 4), q.dy * 5, rnd(.35, .7), rnd(.18, .4), [1.6, .62, .16], 1); } }
@@ -176,6 +230,6 @@ export class Spells {
       if (h.dashT > 0 && h.dashFx === 'singe') { const x = p.x, y = p.y + 1.25, z = p.z; if (!own) { b.glow(x, y, z, 1.25, [1.5, .95, .3, .85]); b.glow(x, y, z, .5, [1.5, 1.3, .8, .9]); } for (let i = 0; i < 3; i++) b.spark(x + rnd(-.4, .4), y + rnd(-.5, .4), z + rnd(-.4, .4), rnd(-1, 1), rnd(-.3, 1.2), rnd(-1, 1), rnd(.4, .8), rnd(.16, .3), [1.5, .9, .25], 1); }
     }
     for (const p of [this.streams, this.waves, this.fires]) p.all.forEach((m, i) => { m.visible = i < p.n || this.warm > 0; if (i >= p.n) m.material.uniforms.k.value.x = 0; });          // in a match's first frames everything is drawn once, unseen, so that the first spell finds its shader ready and does not halt the picture
-    for (const c of [this.whales, this.lines, this.pages]) { if (!c.n && this.warm > 0) { c.b.array.fill(0); c.b.array[c.w - 3] = 1e-4; c.n = 1; } c.g.instanceCount = c.n; c.m.visible = c.n > 0; if (c.n) { c.b.clearUpdateRanges(); c.b.addUpdateRange(0, c.n * c.w); c.b.needsUpdate = true; } } if (this.warm > 0) this.warm--;
+    for (const c of [this.whales, this.lines, this.pages, this.puffs, this.bombs, this.knives, this.cuts]) { if (!c.n && this.warm > 0) { c.b.array.fill(0); c.b.array[c.w - 3] = 1e-4; c.n = 1; } c.g.instanceCount = c.n; c.m.visible = c.n > 0; if (c.n) { c.b.clearUpdateRanges(); c.b.addUpdateRange(0, c.n * c.w); c.b.needsUpdate = true; } } if (this.warm > 0) this.warm--;
   }
 }
