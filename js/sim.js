@@ -1,5 +1,5 @@
 // The whole match as plain data: no rendering, fixed 20 ticks a second, all input arrives as commands.
-import { K, HEROES, ITEMS, MAX_LEVEL, TICK as DT, rankCap, xpNeed, TEAM_NAME, U, tall, girth, SLAM, ROAR } from './data.js';
+import { K, HEROES, ITEMS, MAX_LEVEL, TICK as DT, rankCap, xpNeed, TEAM_NAME, U, tall, girth, SLAM, ROAR, SWING, HEFT } from './data.js';
 import * as Ab from './abilities.js';
 import * as Bots from './bots.js';
 export const O = { IDLE: 0, MOVE: 1, ATTACK: 2, AMOVE: 3, CAST: 4, CHANNEL: 5 };
@@ -373,7 +373,7 @@ export class Sim {
   inRange(u, t, e = 0) { return dist(u, t) <= u.rng + t.radius + e; }
   canHit(u, t) { return !!t && t.alive && !t.invuln && (u.kind === K.FOUNTAIN || (u.team < 2 ? this.seen(t, u.team) : t.invis <= 0)); }
   attack(u, t, chase = true) {
-    if (this.inRange(u, t)) { this.turn(u, Math.atan2(t.y - u.y, t.x - u.x)); if (u.cd <= 0) { const at = u.attackTime(); u.target = t; u.wind = .32 * Math.min(1, at); u.an++; u.act = 0; u.actLen = clamp(at * .85, .3, .75); u.cd = at; if (!u.ps) this.ev('swing', u.x, u.y, u.kind, u.pet ? 60 : u.hero, u.player); } }
+    if (this.inRange(u, t)) { this.turn(u, Math.atan2(t.y - u.y, t.x - u.x)); if (u.cd <= 0) { const at = u.attackTime(); u.target = t; u.wind = (HEFT[u.kind] || SWING) * Math.min(1, at); u.an++; u.act = 0; u.actLen = clamp(at * .85, .3, .75); u.cd = at; if (!u.ps) this.ev('swing', u.x, u.y, u.kind, u.pet ? 60 : u.hero, u.player); } }
     else if (chase) { if (u.kind === K.HERO || u.echo || u.pet) this.walkTo(u, t.x, t.y); else this.moveDir(u, t.x, t.y); }
   }
   windup(u) {

@@ -1,5 +1,5 @@
 // Turns what the simulation reports into sparks, light and rumble, and further down into sound. Same effects on the table and at life size.
-import { K, HEROES, TEAM_NAME, TICK } from './data.js';
+import { K, HEROES, TEAM_NAME, TICK, SWING, HEFT } from './data.js';
 import { C } from './hud.js';
 import { U } from './world.js';
 import { HOP } from './field.js';
@@ -159,7 +159,7 @@ const plated = (kind, x, y) => kind >= K.TOWER || kind === K.SIEGE || kind === K
 function heard(ev) {
   me = S.sim.player; live = S.state === 'play'; inside = !!me && hook.own(me.x, me.y); lift = (S.state === 'menu' ? -9 : 0) + (board.fp ? 0 : Math.max(-10, Math.min(0, 20 * Math.log10(board.zoom / .04) - 2))); const now = S.sim.time;
   for (let i = 0; i < ev.length; i++) { const e = ev[i], x = e[1], y = e[2]; switch (e[0]) {
-    case 'swing': case 'shot': { const h = e[3] === K.HERO, my = h && (e[5] || me && me.hero === e[4] && here(x, y)), n = h ? LETS[e[4]] : e[4] === 60 ? 'twig_hit' : KIND[e[3]][0]; if (e[0] === 'swing') { put(n, x, y, 0, my, { land: my ? Math.max(.02, me.wind) : .32, rate: e[3] === K.BOSS ? .75 : 1 }); break; } if (my) empty = 1; put(n, my ? me.x : x, my ? me.y : y, 0, my); break; }
+    case 'swing': case 'shot': { const h = e[3] === K.HERO, my = h && (e[5] || me && me.hero === e[4] && here(x, y)), n = h ? LETS[e[4]] : e[4] === 60 ? 'twig_hit' : KIND[e[3]][0]; if (e[0] === 'swing') { put(n, x, y, 0, my, { land: my ? Math.max(.02, me.wind) : HEFT[e[3]] || SWING, rate: e[3] === K.BOSS ? .75 : 1 }); break; } if (my) empty = 1; put(n, my ? me.x : x, my ? me.y : y, 0, my); break; }
     case 'hit': { const h = e[6] === K.HERO, my = e[5] || e[9], k = KIND[e[6]]; if (h) put(LANDS[e[7]], x, y, 0, my); else if (k && k[1]) put(k[1], x, y, k[2], my); if (e[4]) put('hit_crit', x, y, 0, my); if (my || h && !LANDS[e[7]]) put(plated(e[8], x, y) ? 'hit_armor' : 'hit_flesh', x, y, e[9] ? 3 : h && !LANDS[e[7]] ? 5 : 0, my); break; }
     case 'stick': put(LANDS[e[4]], x, y, -11, true); break; case 'clink': put('hit_armor', x, y, 3, true); break;
     // a cast is heard at its loudest as it leaves, .16 s after it begins

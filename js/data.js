@@ -116,12 +116,14 @@ export const DASH = [1, 1, 2, -1, 0, 1, -1, 2, 2, -1, 2, 1];
 
 /** Old Fenmaw's slam. r: how far it reaches from his middle, in paces: the ring on the ground is drawn just there. warn: seconds from the ring to the blow. first and every: seconds from waking up to his first ring, and from one ring to the next. dmg, and how much more of it with every second of the match. stun: seconds. ROAR: how long he stands and roars */
 export const SLAM = { r: 6.3, warn: .9, first: .5, every: 5.4, dmg: 90, more: .08, stun: .5 }, ROAR = 1.2;
+/** seconds from the start of a swing to the blow. What is heavy takes longer; everybody else needs SWING */
+export const SWING = .32, HEFT = { [K.BRUTE]: .42, [K.BOSS]: .5 };
 
 /** Metres in one pace. The rules count in paces, everything you see is in metres */
 export const U = .7;
 /** which model number is whom (13 to 20 are buildings, 28 is Rowan, and 28 to 59 are kept for heroes: their number and 17), and how tall they stand, in metres */
 export const CAST = ['garrun', 'wrenna', 'cindra', 'maelis', 'sable', 'solenne', 'tamaya', 'footman', 'acolyte', 'husk', 'priest', 'siege_sun', 'siege_dusk', , , , , , , , , 'boar', 'brute', 'fenmaw', 'zeus', 'claudia', 'marina', 'gigi', 'rowan']; CAST[60] = 'treeling';
-export const TALL = { garrun: 2.15, wrenna: 2.1, cindra: 2.2, maelis: 2.15, sable: 2.0, solenne: 2.15, tamaya: 2.1, footman: 1.52, acolyte: 1.58, husk: 1.6, priest: 1.7, siege_sun: 1.65, siege_dusk: 1.65, boar: 1.35, brute: 3.0, fenmaw: 3.1, zeus: 2.25, claudia: 2.0, marina: 2.05, gigi: 2.05, rowan: 2.3, treeling: 1.25 };
+export const TALL = { garrun: 2.15, wrenna: 2.1, cindra: 2.2, maelis: 2.15, sable: 2.0, solenne: 2.15, tamaya: 2.1, footman: 1.52, acolyte: 1.58, husk: 1.6, priest: 1.7, siege_sun: 1.65, siege_dusk: 1.65, boar: 1.5, brute: 2.6, fenmaw: 3.8, zeus: 2.25, claudia: 2.0, marina: 2.05, gigi: 2.05, rowan: 2.3, treeling: 1.25 };
 export const tall = u => TALL[CAST[u.model]] || [6.4, 6.4, 4.6, 4.6, 6.6, 6.6, 3, 3][u.model - 13] || 2;
 /** How wide somebody is to a throw, in paces from their middle. Slimmer than the room they take up among others: a throw hits the body you see, not the air beside it */
 export const girth = u => u.radius * (u.isBuilding ? .95 : .68);

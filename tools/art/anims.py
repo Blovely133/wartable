@@ -15,19 +15,20 @@ def m2q(M):
 def eul(yaw=0, pitch=0, roll=0):
     """yaw left, pitch forward/down, roll towards the character's right"""
     return qmul(qmul(aa((0, 1, 0), yaw), aa((1, 0, 0), pitch)), aa((0, 0, 1), roll))
-def limb(S, T, l1, l2, pole, a0, n0):
+OWN = False          # True while a beast with joints of its own is worked out: its bones are not quite straight at rest, and that is taken into account
+def limb(S, T, l1, l2, pole, a0, n0, b0=None):
     d = T-S; L = np.linalg.norm(d); L2 = np.clip(L, abs(l1-l2)+.01, (l1+l2)*.9985); u = d/max(L, 1e-6); T = S+u*L2; p = pole-u*(pole@u); p /= max(np.linalg.norm(p), 1e-6); c = (l1*l1+L2*L2-l2*l2)/(2*l1*L2); E = S+u*l1*c+p*l1*np.sqrt(max(0, 1-c*c)); n = np.cross(E-S, T-E)
     if np.linalg.norm(n) < 1e-5: n = np.cross(-p, u)
-    R0 = frame3(np.array(a0, float), np.array(n0, float)); return m2q(frame3(E-S, n)@R0.T), m2q(frame3(T-E, n)@R0.T), T
+    R0 = frame3(np.array(a0, float), np.array(n0, float)); R1 = R0 if b0 is None else frame3(np.array(b0, float), np.array(n0, float)); return m2q(frame3(E-S, n)@R0.T), m2q(frame3(T-E, n)@R1.T), T
 def arm(D, P, s, T, pole, grip=None, fing=None, clav=(0, 0), twist=.55):
     """turns one arm so the hand lands on T; grip = where the thumb side of the fist points"""
-    k = 'lr'.index(s); sg = 1 if s == 'l' else -1; ci, ui, li, hi = (I_[f'{b}_{s}'] for b in ('clavicle', 'upperarm', 'lowerarm', 'hand')); sp = I_['spine_03']; cq = qmul(aa((0, 0, 1), sg*clav[0]), aa((0, 1, 0), -sg*clav[1])); D[ci] = qmul(D[sp], cq); P[ci] = P[sp]+qrot(D[sp], J[ci]-J[sp]); P[ui] = P[ci]+qrot(D[ci], J[ui]-J[ci]); l1 = np.linalg.norm(J[li]-J[ui]); l2 = np.linalg.norm(J[hi]-J[li]); D[ui], D[li], T = limb(P[ui], np.asarray(T, float), l1, l2, np.asarray(pole, float), (sg, 0, 0), (0, -sg, 0)); P[li] = P[ui]+qrot(D[ui], J[li]-J[ui]); P[hi] = P[li]+qrot(D[li], J[hi]-J[li]); fa = (P[hi]-P[li])/l2
+    k = 'lr'.index(s); sg = 1 if s == 'l' else -1; ci, ui, li, hi = (I_[f'{b}_{s}'] for b in ('clavicle', 'upperarm', 'lowerarm', 'hand')); sp = I_['spine_03']; cq = qmul(aa((0, 0, 1), sg*clav[0]), aa((0, 1, 0), -sg*clav[1])); D[ci] = qmul(D[sp], cq); P[ci] = P[sp]+qrot(D[sp], J[ci]-J[sp]); P[ui] = P[ci]+qrot(D[ci], J[ui]-J[ci]); l1 = np.linalg.norm(J[li]-J[ui]); l2 = np.linalg.norm(J[hi]-J[li]); D[ui], D[li], T = limb(P[ui], np.asarray(T, float), l1, l2, np.asarray(pole, float), *((J[li]-J[ui], (0, -sg, 0), J[hi]-J[li]) if OWN else ((sg, 0, 0), (0, -sg, 0)))); P[li] = P[ui]+qrot(D[ui], J[li]-J[ui]); P[hi] = P[li]+qrot(D[li], J[hi]-J[li]); fa = (P[hi]-P[li])/l2
     if grip is None: D[hi] = D[li].copy(); return
     g = np.asarray(grip, float); g = g/np.linalg.norm(g); f = np.asarray(fing, float) if fing is not None else fa; f = f-g*(f@g); f = f/max(np.linalg.norm(f), 1e-6); D[hi] = m2q(np.stack([f, g, np.cross(f, g)], 1)@np.stack([[sg, 0, 0], [0, 0, 1], np.cross([sg, 0, 0], [0, 0, 1])], 1).T); r = qmul(D[hi], qinv(D[li])); w = r[:3]@fa; t = 2*np.arctan2(w, r[3]); t = (t+np.pi) % (2*np.pi)-np.pi; D[li] = qmul(aa(fa, np.degrees(t)*twist), D[li])
 def leg(D, P, s, T, yaw, pitch, pole):
-    ti, ci, fi, bi = (I_[f'{b}_{s}'] for b in ('thigh', 'calf', 'foot', 'ball')); pv = I_['pelvis']; P[ti] = P[pv]+qrot(D[pv], J[ti]-J[pv]); l1 = np.linalg.norm(J[ci]-J[ti]); l2 = np.linalg.norm(J[fi]-J[ci]); D[ti], D[ci], T = limb(P[ti], np.asarray(T, float), l1, l2, np.asarray(pole, float), (0, -1, 0), (1, 0, 0)); P[ci] = P[ti]+qrot(D[ti], J[ci]-J[ti]); P[fi] = P[ci]+qrot(D[ci], J[fi]-J[ci]); D[fi] = eul(yaw, pitch); D[bi] = eul(yaw, max(0, 0)); P[bi] = P[fi]+qrot(D[fi], J[bi]-J[fi])
-KEYS = dict(hip=3, hr=3, sp=3, nk=3, rh=3, rg=3, rp=3, rc=2, lh=3, lg=3, lp=3, lc=2, rf=3, rfr=2, lf=3, lfr=2, two=1, rk=3, lk=3)
-STAND = dict(hip=(0, -.012, 0), hr=(0, 0, 0), sp=(0, 0, 0), nk=(0, 0, 0), rh=(-.27, .88, .06), rg=(0, .1, 1), rp=(-.5, -.3, -1), rc=(0, 0), lh=(.27, .88, .06), lg=(0, .1, 1), lp=(.5, -.3, -1), lc=(0, 0), rf=(-.12, .10, -.09), rfr=(-14, 0), lf=(.12, .10, .03), lfr=(10, 0), two=0, rk=(-.12, 0, 1), lk=(.12, 0, 1))
+    ti, ci, fi, bi = (I_[f'{b}_{s}'] for b in ('thigh', 'calf', 'foot', 'ball')); pv = I_['pelvis']; P[ti] = P[pv]+qrot(D[pv], J[ti]-J[pv]); l1 = np.linalg.norm(J[ci]-J[ti]); l2 = np.linalg.norm(J[fi]-J[ci]); D[ti], D[ci], T = limb(P[ti], np.asarray(T, float), l1, l2, np.asarray(pole, float), *((J[ci]-J[ti], (1, 0, 0), J[fi]-J[ci]) if OWN else ((0, -1, 0), (1, 0, 0)))); P[ci] = P[ti]+qrot(D[ti], J[ci]-J[ti]); P[fi] = P[ci]+qrot(D[ci], J[fi]-J[ci]); D[fi] = eul(yaw, pitch); D[bi] = eul(yaw, max(0, 0)); P[bi] = P[fi]+qrot(D[fi], J[bi]-J[fi])
+KEYS = dict(hip=3, hr=3, sp=3, nk=3, rh=3, rg=3, rp=3, rc=2, lh=3, lg=3, lp=3, lc=2, rf=3, rfr=2, lf=3, lfr=2, two=1, rk=3, lk=3, rw=3, lw=3)
+STAND = dict(hip=(0, -.012, 0), hr=(0, 0, 0), sp=(0, 0, 0), nk=(0, 0, 0), rh=(-.27, .88, .06), rg=(0, .1, 1), rp=(-.5, -.3, -1), rc=(0, 0), lh=(.27, .88, .06), lg=(0, .1, 1), lp=(.5, -.3, -1), lc=(0, 0), rf=(-.12, .10, -.09), rfr=(-14, 0), lf=(.12, .10, .03), lfr=(10, 0), two=0, rk=(-.12, 0, 1), lk=(.12, 0, 1), rw=(0, 0, 0), lw=(0, 0, 0))          # rw, lw: where the fingers point. Nowhere: straight on from the forearm
 def vec(d): return np.concatenate([np.atleast_1d(np.array(d[k], float)) for k in KEYS])
 def split(v):
     out = {}; i = 0
@@ -37,9 +38,9 @@ def solve(p, loop_t=0.):
     D = np.zeros((NB, 4)); D[:, 3] = 1; P = J.copy(); D[0] = eul(*p['hr']); P[0] = J[0]+p['hip']; 
     for i, b in enumerate(('spine_01', 'spine_02', 'spine_03')): q = I_[b]; w = (.30, .34, .36)[i]; D[q] = qmul(D[PARI[q]], eul(*(p['sp']*w))); P[q] = P[PARI[q]]+qrot(D[PARI[q]], J[q]-J[PARI[q]])
     for i, b in enumerate(('neck_01', 'Head')): q = I_[b]; w = (.4, .6)[i]; D[q] = qmul(D[PARI[q]], eul(*(p['nk']*w))); P[q] = P[PARI[q]]+qrot(D[PARI[q]], J[q]-J[PARI[q]])
-    arm(D, P, 'r', p['rh'], p['rp'], p['rg'], None, p['rc']); two = float(p['two'][0])
+    way = lambda v: v if abs(v).sum() > .01 else None; arm(D, P, 'r', p['rh'], p['rp'], p['rg'], way(p['rw']), p['rc']); two = float(p['two'][0])
     if abs(two) > .01: g = p['rg']/np.linalg.norm(p['rg']); lh = P[I_['hand_r']]+g*two+np.array([.03, 0, .0]); arm(D, P, 'l', lh, p['lp'], g, None, p['lc'])
-    else: arm(D, P, 'l', p['lh'], p['lp'], p['lg'], None, p['lc'])
+    else: arm(D, P, 'l', p['lh'], p['lp'], p['lg'], way(p['lw']), p['lc'])
     leg(D, P, 'r', p['rf'], p['rfr'][0], p['rfr'][1], p['rk']); leg(D, P, 'l', p['lf'], p['lfr'][0], p['lfr'][1], p['lk'])
     L = D.copy()
     for i in range(NB):
@@ -161,6 +162,75 @@ add('zo_atkB', keyed([(0, ZI), (.17, dict(hip=(.02, -.07, -.04), hr=(22, 2, 0), 
 FL = up(SI, hip=(0, .10, 0), hr=(0, 2, 0), sp=(0, 6, 0), rh=(-.38, 1.22, .22), lh=(.34, 1.02, .16), rf=(-.08, .16, -.10), rfr=(0, 40), lf=(.08, .14, -.04), lfr=(0, 40)); add('fl_idle', keyed([(0, FL), (1.1, dict(hip=(.01, .15, 0), sp=(0, 8, 0), rh=(-.38, 1.25, .22), lh=(.35, 1.06, .17))), (2.2, {})], True), True); add('fl_run', keyed([(0, up(FL, hr=(0, 16, 0), sp=(0, 8, 0), nk=(0, -20, 0), rh=(-.36, 1.20, .34), rg=(.05, .85, .45), lh=(.38, 1.00, -.06), rf=(-.08, .20, -.38), rfr=(0, 60), lf=(.08, .18, -.32), lfr=(0, 60))), (.8, dict(hip=(0, .15, 0), rh=(-.36, 1.23, .34), lh=(.39, 1.03, -.08))), (1.6, {})], True), True, speed=3.5)
 fix = lambda d: {**d, 'rf': FL['rf'], 'rfr': FL['rfr'], 'lf': FL['lf'], 'lfr': FL['lfr']}
 add('fl_atkA', keyed([(0, FL), (.17, dict(hip=(0, .13, -.06), sp=(-20, -6, 0), nk=(16, 0, 0), rh=(-.42, 1.52, -.04), rg=(0, .92, -.36), rc=(14, -10), lh=(.18, 1.24, .38), lg=(-.6, .7, .3))), (.32, dict(hip=(0, .06, .11), sp=(18, 14, 0), nk=(-14, -8, 0), rh=(-.12, 1.36, .60), rg=(.02, .40, .92), rc=(4, 20), lh=(.36, 1.06, -.06))), (.46, dict(hold=True)), (.9, dict(FL))]), False, .32)
+# ---------------------------------------------------------------- the beasts of the wood: arms, legs and backs of their own, so each is solved on its own joints, in its own metres
+JH, PH = J, 1.
+def on(name=None):
+    """whose joints hands and feet are solved with from here on. Without a name: everybody else's"""
+    global J, PH, OWN; OWN = name is not None; J = JH if name is None else np.asarray(pickle.load(open(f'{_P.OUT}/{name}.pkl', 'rb'))['J'][:NB], float); PH = J[0][1]/JH[0][1]
+def beast(name, c, *a, **k): add(name, (c[0], c[1]/PH), *a, **k)          # the game makes the hip's way longer for long legs, so it is stored for short ones
+def mir(d):
+    """the same pose with left and right exchanged"""
+    x = lambda v: (-v[0], v[1], v[2]); o = {}
+    for k, v in d.items():
+        q = {'r': 'l', 'l': 'r'}[k[0]]+k[1:] if k in ('rh', 'rg', 'rp', 'rc', 'rw', 'rf', 'rfr', 'rk', 'lh', 'lg', 'lp', 'lc', 'lw', 'lf', 'lfr', 'lk') else k; o[q] = (-v[0], v[1], -v[2]) if k in ('hr', 'sp', 'nk') else (-v[0], v[1]) if k in ('rfr', 'lfr') else x(v) if k not in ('rc', 'lc', 'two', 'hold') else v
+    return o
+def made(f, T, base):
+    """a loop whose every moment is worked out: f(0..1) gives what differs from the base"""
+    N = int(round(T*FPS))+1; L = []; h = []
+    for k in range(N): l, o = solve({a: np.atleast_1d(np.array(v, float)) for a, v in {**STAND, **base, **f(k/(N-1) % 1)}.items()}); L.append(l); h.append(o)
+    return tidy(L), np.array(h)
+wv = lambda p, at=0.: np.cos(2*np.pi*(p-at))
+def tread(p, reach, up, y, stay=.5, toe=34):
+    """one foot through one stride: on the ground it goes back as fast as the ground does, so it never slides. Returns z, y, pitch"""
+    if p < stay: u = p/stay; return reach*(1-2*u), y+max(0, u-.7)*.22*y, max(0, u-.62)/.38*toe
+    u = (p-stay)/(1-stay); e = u*u*(3-2*u); return reach*(2*e-1), y+up*np.sin(np.pi*u**.8), toe*(1-u)**2-16*np.sin(np.pi*u)*u
+# Old Fenmaw: almost four metres of stone. Nothing he does is quick except the end of a blow
+on('fenmaw')
+BO = dict(hip=(0, -.17, 0), hr=(0, 2, 0), sp=(0, 10, 0), nk=(0, -13, 0), rh=(-1.36, 1.86, .46), rg=(.95, .22, .24), rw=(-.26, -.12, .96), rp=(-1, .15, -.6), rc=(0, 0), lh=(1.36, 1.86, .46), lg=(-.95, .22, .24), lw=(.26, -.12, .96), lp=(1, .15, -.6), lc=(0, 0), rf=(-.58, .26, -.24), rfr=(-20, 0), lf=(.58, .26, .10), lfr=(16, 0), rk=(-.35, 0, 1), lk=(.35, 0, 1))
+beast('bs_idle', keyed([(0, BO), (1.5, dict(hip=(.015, -.13, .01), sp=(1, 4, 0), nk=(-1, -6, 0), rh=(-1.46, 1.97, .38), lh=(1.46, 1.97, .38), rw=(-.30, .02, .95), lw=(.30, .02, .95), rc=(5, 0), lc=(5, 0))), (2.1, dict(hip=(.012, -.135, .01), sp=(1, 4.5, 0), nk=(-2, -7, 0))), (3.6, {})], True), True)
+def walk(p):
+    r, l = tread(p, .66, .34, .26), tread((p+.5) % 1, .66, .34, .26); c, s = wv(p), np.sin(2*np.pi*p); b = wv(2*p, .16)
+    return dict(hip=(-.09*s, -.21-.055*b, .02), hr=(9*c, 7, -4*s), sp=(-21*c, 15+3*b, 8*s), nk=(12*c, -20-3*b, -4*s), rf=(-.50, r[1], r[0]-.06), rfr=(-8, r[2]), lf=(.50, l[1], l[0]-.06), lfr=(8, l[2]), rh=(-1.36-.06*c, 1.82+.14*c*c, .44-.60*c), lh=(1.36-.06*c, 1.82+.14*c*c, .44+.60*c), rw=(-.22, -.42-.34*c, .8), lw=(.22, -.42+.34*c, .8))
+beast('bs_run', made(walk, .80, BO), True, speed=round(2.64/.8/PH, 3))
+SA = [(.24, dict(hip=(-.12, -.13, -.14), hr=(-24, -2, 3), sp=(-36, -6, 5), nk=(52, 0, 0), rh=(-1.62, 3.05, -.72), rg=(.35, .62, .70), rw=(-.62, .72, -.30), rp=(-1, -.3, -.6), rc=(12, -16), lh=(1.12, 1.92, .86), lw=(.05, -.05, 1), lf=(.60, .40, .34), lfr=(10, -10))),
+      (.36, dict(hip=(.0, -.20, .16), hr=(-4, 6, 0), sp=(-6, 8, 0), nk=(8, -10, 0), rh=(-1.66, 2.35, .62), rg=(.10, .98, .05), rw=(-.80, .02, .60), rp=(-1, .2, -.4), rc=(2, 8), lf=(.60, .26, .66), lfr=(8, 0))),
+      (.44, dict(hip=(.08, -.30, .36), hr=(14, 9, 0), sp=(24, 17, 0), nk=(-32, -20, 0), rh=(-.42, 1.62, 1.70), rg=(.02, .98, .12), rw=(-.02, -.12, .99), rp=(-1, .3, -.1), rc=(0, 22), lh=(1.55, 1.85, -.02), lw=(.55, -.35, .75))),
+      (.58, dict(hip=(.10, -.33, .36), hr=(22, 9, 0), sp=(38, 19, 0), nk=(-50, -20, 0), rh=(.52, 1.28, 1.42), rg=(.0, .92, .34), rw=(.86, -.24, .44), rc=(0, 26))),
+      (.80, dict(hip=(.08, -.29, .30), sp=(33, 17, 0), nk=(-43, -19, 0), rh=(.40, 1.30, 1.30)))]
+beast('bs_atkA', keyed([(0, BO), *SA, (1.42, dict(BO))]), False, .44); MB = up(mir(BO), rf=BO['rf'], lf=BO['lf'], rfr=BO['rfr'], lfr=BO['lfr'])
+def other(d): d = mir(d); [d.pop(k, 0) for k in ('rf', 'rfr', 'lf', 'lfr')]; return d
+SB = [(t, up(other(d), **f)) for (t, d), f in zip(SA, ({}, {}, dict(rf=(-.60, .26, .02), rfr=(-14, 0)), {}, {}))]; SB[1][1].update(lh=(1.62, 2.85, .62), lw=(.62, .35, .70), lg=(-.55, .80, .1)); SB[0][1].update(lh=(1.50, 3.40, -.55)); SB[2][1].update(lh=(.42, 1.86, 1.62), lw=(.10, -.10, .99), lg=(-.55, .82, .1)); SB[3][1].update(lh=(-.46, 1.18, 1.34), lw=(-.70, -.45, .55), lg=(-.45, .80, .3))
+beast('bs_atkB', keyed([(0, BO), *SB, (1.42, dict(BO))]), False, .44)
+UP = dict(hip=(0, -.06, -.14), hr=(0, -4, 0), sp=(0, -17, 0), nk=(0, 4, 0), rh=(-1.12, 3.86, -.42), rg=(.94, .10, .30), rw=(-.10, .92, -.38), rp=(-1, .1, -.2), rc=(26, -8), lh=(1.12, 3.86, -.42), lg=(-.94, .10, .30), lw=(.10, .92, -.38), lp=(1, .1, -.2), lc=(26, -8), rf=(-.66, .26, -.16), lf=(.66, .26, .10))
+DN = dict(hip=(0, -.62, .12), hr=(0, 22, 0), sp=(0, 46, 0), nk=(0, -54, 0), rh=(-.92, .72, 1.60), rg=(.98, .0, -.05), rw=(-.08, .04, 1), rp=(-1, .5, -.2), rc=(-8, 22), lh=(.92, .72, 1.60), lg=(-.98, .0, -.05), lw=(.08, .04, 1), lp=(1, .5, -.2), lc=(-8, 22), rk=(-.6, 0, 1), lk=(.6, 0, 1))
+beast('bs_slam', keyed([(0, BO), (.12, dict(hip=(0, -.36, .02), sp=(0, 18, 0), nk=(0, -16, 0), rh=(-1.34, 1.62, .46), lh=(1.34, 1.62, .46))), (.27, dict(hip=(0, -.12, -.08), sp=(0, -4, 0), rh=(-1.78, 2.80, .30), rw=(-.55, .55, .5), lh=(1.78, 2.80, .30), lw=(.55, .55, .5), rc=(14, 0), lc=(14, 0))), (.46, UP), (.70, dict(hip=(0, -.03, -.18), sp=(0, -21, 0), nk=(0, 7, 0), rh=(-1.08, 3.90, -.52), lh=(1.08, 3.90, -.52))), (.80, dict(hip=(0, -.22, .04), hr=(0, 8, 0), sp=(0, 12, 0), nk=(0, -18, 0), rh=(-1.42, 2.70, 1.00), rg=(.96, .2, .1), rw=(.0, .25, .96), rc=(4, 14), lh=(1.42, 2.70, 1.00), lg=(-.96, .2, .1), lw=(.0, .25, .96), lc=(4, 14))), (.90, DN), (1.00, dict(hip=(0, -.68, .12), sp=(0, 50, 0))), (1.32, dict(hip=(0, -.63, .12), sp=(0, 47, 0))), (2.0, dict(BO))]), False, .90)
+RO = dict(hip=(0, -.24, .26), hr=(0, 6, 0), sp=(0, 17, 0), nk=(0, -40, 0), rh=(-1.80, 2.42, .10), rg=(.60, .70, .30), rw=(-.55, .72, .42), rp=(-.5, -.8, -.6), rc=(10, -14), lh=(1.80, 2.42, .10), lg=(-.60, .70, .30), lw=(.55, .72, .42), lp=(.5, -.8, -.6), lc=(10, -14), lf=(.60, .26, .30))
+beast('bs_roar', keyed([(0, BO), (.26, dict(hip=(0, -.40, -.10), hr=(0, 4, 0), sp=(0, 22, 0), nk=(0, 10, 0), rh=(-.86, 1.72, .72), rw=(.4, -.6, .7), lh=(.86, 1.72, .72), lw=(-.4, -.6, .7), rc=(0, 14), lc=(0, 14))), (.44, RO)]+[(.44+.10*(i+1), dict(sp=((-1)**i*3, 17+(i % 2)*2, 0), nk=((-1)**i*7, -40+(i % 2)*4, (-1)**i*4), rh=(-1.82, 2.42+.05*(i % 2), .08), lh=(1.82, 2.47-.05*(i % 2), .08))) for i in range(7)]+[(1.75, dict(BO))]), False, .44)
+KN = dict(hip=(0, -.70, .16), hr=(0, 4, 0), sp=(0, 20, 0), nk=(0, 16, 0), rh=(-1.12, .98, .62), rw=(0, -.7, .7), lh=(1.12, 1.02, .55), lw=(0, -.7, .7), rf=(-.52, .22, -.74), rfr=(-6, 62), lf=(.52, .22, -.70), lfr=(6, 62), rk=(-.2, -1, .6), lk=(.2, -1, .6))
+LY = dict(hip=(.05, -.70, .42), hr=(2, 74, 0), sp=(0, 2, 3), nk=(12, -62, 8), rh=(-1.55, .36, 1.62), rg=(.10, .99, 0), rw=(-.45, .06, .89), rp=(-.6, .8, -.3), rc=(0, 10), lh=(1.62, .36, .95), lg=(-.10, .99, 0), lw=(.65, .06, .76), lp=(.7, .8, -.3), rf=(-.46, .24, -1.10), rfr=(-14, 82), lf=(.50, .24, -1.04), lfr=(14, 82), rk=(-.2, -1, .2), lk=(.2, -1, .2))
+beast('bs_death', keyed([(0, BO), (.22, dict(hip=(0, -.14, -.16), hr=(0, -6, 0), sp=(8, -14, 6), nk=(-12, -28, 10), rh=(-1.55, 2.30, .10), lh=(1.62, 2.05, .20), rw=(-.5, .3, .8), lw=(.5, .1, .8))), (.72, KN), (.84, dict(hip=(0, -.74, .18), sp=(0, 25, 0), nk=(0, 22, 0))), (1.18, dict(hip=(.02, -.69, .16), hr=(2, 6, 0), sp=(4, 15, 5), nk=(6, 10, 8))), (1.62, LY), (1.72, dict(hip=(.05, -.67, .42), nk=(12, -56, 8))), (1.84, LY), (2.3, dict(hold=True))]), False)
+
+def ring(p, *K):
+    """a value that goes round: K are (moment 0..1, value), smoothly joined, the last to the first"""
+    K = sorted(K, key=lambda k: k[0]); n = len(K); T = np.array([K[-1][0]-1]+[k[0] for k in K]+[K[0][0]+1, K[1 % n][0]+1]); V = [np.atleast_1d(np.array(v, float)) for v in [K[-1][1]]+[k[1] for k in K]+[K[0][1], K[1 % n][1]]]; V0 = np.atleast_1d(np.array(K[-2][1], float)); T = np.r_[K[-2][0]-1, T]; V = [V0]+V; i = int(np.searchsorted(T, p, 'right')-1); i = min(max(i, 1), len(T)-3); a, b = T[i], T[i+1]; x = (p-a)/(b-a); m0 = (V[i+1]-V[i-1])/(T[i+1]-T[i-1])*(b-a); m1 = (V[i+2]-V[i])/(T[i+2]-T[i])*(b-a); r = (2*x**3-3*x*x+1)*V[i]+(x**3-2*x*x+x)*m0+(3*x*x-2*x**3)*V[i+1]+(x**3-x*x)*m1; return r if len(r) > 1 else float(r[0])
+# Mossback: one arm is a boulder. He leans on it, vaults over it when he runs, and hits with it
+on('brute')
+TR = dict(hip=(-.03, -.05, 0), hr=(-6, 2, 1), sp=(4, 5, 5), nk=(4, -4, -4), rh=(-.94, 1.21, .10), rg=(.35, .10, .93), rw=(-.36, -.91, .20), rp=(-1, .4, -.4), rc=(-9, 0), lh=(1.12, 1.18, .26), lg=(-.5, .2, .85), lw=(.12, -.86, .5), lp=(1, .1, -.7), lc=(-4, 0), rf=(-.41, .192, -.14), rfr=(-14, 0), lf=(.39, .192, .12), lfr=(16, 0), rk=(-.3, 0, 1), lk=(.3, 0, 1))
+beast('tr_idle', keyed([(0, TR), (1.0, dict(hip=(-.035, -.025, .005), sp=(5, 2, 5), nk=(-6, -2, -3), lh=(1.17, 1.24, .22), lc=(2, 0))), (1.6, dict(hip=(-.03, -.03, .005), sp=(5, 2.5, 5), nk=(-9, -1, -2), lh=(1.13, 1.27, .32), lw=(.0, -.72, .69))), (2.3, dict(hip=(-.03, -.048, 0), sp=(4, 5, 5), nk=(8, -5, -5), lh=(1.11, 1.19, .29), lw=(.1, -.84, .53))), (3.2, {})], True), True)
+def vault(p):
+    """he plants the boulder, swings himself over it, lands on both feet and leaps on. 2.4 metres each time"""
+    D = 2.4; c = .62-D*p if p < .45 else None; q = ((p-.45)/.55) if p >= .45 else 0; e = q*q*(3-2*q); cz = c if c is not None else -.46+1.08*e; cy = .62+(.34*np.sin(np.pi*q) if q else 0); an = np.radians(30-60*p/.45 if p < .45 else -30+60*e); ax = np.array([-.24, -np.cos(an), np.sin(an)]); ax /= np.linalg.norm(ax); w = np.array([-1.0, cy, cz])-ax*.66
+    def foot(at, x):
+        u = (p-at) % 1; st = .28
+        if u < st: v = u/st; return (x, .192+max(0, v-.6)*.12, .34-D*u), max(0, v-.55)/.45*38
+        v = (u-st)/(1-st); g = v*v*(3-2*v); return (x, .24+.34*np.sin(np.pi*v**.8), .34-D*st+D*st*g), 38*(1-v)**1.5-18*np.sin(np.pi*v)*v
+    r, rp = foot(.58, -.38); l, lp = foot(.50, .38); hy = ring(p, (0, -.05), (.20, .07), (.48, -.07), (.66, -.13), (.86, .02)); pt = ring(p, (0, 25), (.30, 6), (.50, 8), (.74, 24), (.90, 30)); y = ring(p, (0, 16), (.42, -10), (.75, 4)); a = ring(p, (0, (1.05, 1.30, .62)), (.35, (1.28, 1.42, -.05)), (.62, (1.18, 1.02, -.18)), (.85, (1.12, 1.35, .42)))
+    return dict(hip=(-.04, hy, .02), hr=(y*.6, pt*.35, ring(p, (.2, 5), (.7, -2))), sp=(y*.4, pt*.75, ring(p, (.2, 5), (.7, -1))), nk=(-y*.9, -pt*1.05, -3), rh=tuple(w), rw=tuple(ax), rg=(.3, .25*np.sin(an), .92), rc=(ring(p, (.2, 6), (.7, -8)), 8), lh=tuple(a), lw=(.15, -.75, .6), rf=r, rfr=(-8, rp), lf=l, lfr=(8, lp))
+beast('tr_run', made(vault, .70, TR), True, speed=round(2.4/.70/PH, 3))
+beast('tr_atkA', keyed([(0, TR), (.20, dict(hip=(-.06, -.12, -.10), hr=(-22, -2, 5), sp=(-24, -8, 9), nk=(40, 0, -8), rh=(-1.02, 1.78, -.28), rg=(.5, .6, -.2), rw=(-.55, .48, -.68), rp=(-1, -.2, -.5), rc=(12, -14), lh=(1.10, 1.42, .66), lw=(.1, -.1, 1), lf=(.40, .192, .30))), (.32, dict(hip=(-.02, .0, .10), hr=(-8, 0, 2), sp=(-10, -6, 4), nk=(16, -2, -4), rh=(-.86, 2.12, .06), rg=(.8, .1, -.4), rw=(-.22, .97, .08), rc=(24, 0), lf=(.40, .192, .52), lfr=(12, -8))), (.44, dict(hip=(.06, -.17, .34), hr=(12, 14, 0), sp=(16, 22, -2), nk=(-22, -28, 0), rh=(-.42, 1.10, .92), rg=(.95, .1, .1), rw=(.14, -.52, .84), rp=(-1, .5, -.2), rc=(-6, 24), lh=(1.22, 1.15, -.10), lw=(.4, -.7, -.2), lf=(.40, .192, .60), lfr=(12, 0), rf=(-.41, .22, -.16), rfr=(-14, 16))), (.52, dict(hip=(.06, -.21, .36), sp=(17, 25, -2), rh=(-.41, 1.00, .90), rw=(.14, -.62, .77))), (.78, dict(hip=(.06, -.19, .35), sp=(16, 23, -2), hold=True)), (1.32, dict(TR))]), False, .44)
+beast('tr_atkB', keyed([(0, TR), (.21, dict(hip=(-.08, -.14, -.12), hr=(-34, 2, 2), sp=(-38, 4, 4), nk=(66, -4, -4), rh=(-1.00, 1.44, -.52), rg=(.55, .30, -.65), rw=(-.70, -.10, -.70), rp=(-1, .3, .2), rc=(4, -18), lh=(1.00, 1.34, .74), lw=(-.2, -.1, 1), lf=(.40, .192, .30))), (.35, dict(hip=(.0, -.13, .10), hr=(-6, 6, 0), sp=(-8, 10, 0), nk=(14, -12, 0), rh=(-1.10, 1.40, .32), rg=(.45, .60, .55), rw=(-.80, -.06, .60), rc=(2, 6), lf=(.40, .192, .50), lfr=(10, -6))), (.44, dict(hip=(.07, -.16, .30), hr=(16, 8, 0), sp=(24, 13, 0), nk=(-36, -17, 0), rh=(-.52, 1.36, .96), rg=(.55, .80, .1), rw=(.18, -.10, .98), rp=(-1, .5, 0), rc=(0, 24), lh=(1.30, 1.20, -.20), lw=(.5, -.6, -.3), lf=(.40, .192, .56), lfr=(10, 0), rf=(-.41, .22, -.16), rfr=(-10, 16))), (.57, dict(hip=(.09, -.17, .28), hr=(28, 7, 0), sp=(40, 12, -2), nk=(-58, -16, 0), rh=(.02, 1.28, .92), rg=(.2, .95, .2), rw=(.86, -.16, .48))), (.78, dict(sp=(37, 11, -2), hold=True)), (1.32, dict(TR))]), False, .44)
+beast('tr_death', keyed([(0, TR), (.18, dict(hip=(-.02, -.08, -.14), hr=(-4, -8, -3), sp=(8, -12, -8), nk=(-10, -16, 8), rh=(-1.05, 1.35, .10), lh=(1.30, 1.55, .20), lw=(.5, .4, .7))), (.55, dict(hip=(.0, -.24, .10), hr=(0, 12, 0), sp=(0, 18, 0), nk=(0, 10, 0), rh=(-.92, 1.05, .42), rw=(-.2, -.75, .62), lh=(1.10, .85, .52), lw=(.1, -.6, .78), rf=(-.40, .20, -.36), rfr=(-6, 48), lf=(.38, .20, -.30), lfr=(6, 44), rk=(-.2, -.6, 1), lk=(.2, -.6, 1))), (.80, dict(hip=(.01, -.25, .12), sp=(3, 14, 3), nk=(6, 14, 6))), (1.22, dict(hip=(.04, -.11, .62), hr=(4, 76, 2), sp=(2, 8, 2), nk=(8, -26, 4), rh=(-1.06, .36, 1.58), rg=(.6, .8, 0), rw=(-.15, .0, .99), rp=(-.7, .7, 0), rc=(0, 10), lh=(1.30, .14, 1.55), lg=(-.3, .95, 0), lw=(.35, .05, .93), lp=(.7, .7, 0), rf=(-.40, .22, -.42), rfr=(-14, 80), lf=(.42, .22, -.34), lfr=(18, 78), rk=(-.2, -1, .2), lk=(.2, -1, .2))), (1.32, dict(hip=(.04, -.07, .62), nk=(8, -22, 4))), (1.44, dict(hip=(.04, -.11, .62), nk=(8, -26, 4))), (1.9, dict(hold=True))]), False)
+on()
 if __name__ == '__main__':
     pickle.dump((CL, META, J), open((_P.OUT+'/clips.pkl'), 'wb')); print(len(CL), 'clips', round(sum(len(v[0]) for v in CL.values())/30, 1), 's')
     import cv2; names = [k for k in CL if k not in ('idle', 'death', 'hit', 'kneel', 'win', 'dance', 'roll')]; cell = 124; nf = 8; cols = 2; rows = (len(names)+1)//2
