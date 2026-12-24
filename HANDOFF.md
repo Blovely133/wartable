@@ -11,7 +11,7 @@ A five-a-side, three-lane hero battle played in first person in the Quest browse
 
 **Everything pushed here is public.** Keep keys and private files out.
 
-## 1. Where things stand (23 December 2026)
+## 1. Where things stand (24 December 2026)
 
 | Job | State |
 |---|---|
@@ -19,8 +19,11 @@ A five-a-side, three-lane hero battle played in first person in the Quest browse
 | Claudia, Marina, Gigi | Playable: a body, four powers, bots, sounds, a voice, portrait and table figure each. Rules in `abilities.js`, looks in `spells.js` |
 | Zeus | Playable, with his own body, bots, effects, sounds, voice and portrait |
 | Sable | New powers: a cloak that closes by itself when they neither strike nor cast, harder blows from behind, and a smoke bomb in which enemies cannot cast. The rules and all their numbers are in `abilities.js` (`NIGHT`, `cloak`, `stab`) and `data.js`, the looks in `spells.js` and `actors.js` (`GLASS`) |
-| Sounds | Done with ElevenLabs: 133 effects, 5 pieces of music, 88 spoken lines. Measured and checked, but nobody has listened to them yet |
-| New sculpted models | **Solenne, Claudia, Marina, Gigi, Garrun, Zeus and Sable are in the game** |
+| Rowan | The forest hero the players asked for: a ring of thorns nobody inside can walk out of, a way through the roots to any place on the map, up to five trees that fight beside him, and a white stag that leaps from enemy to enemy. Rules and numbers in `abilities.js` (`GROVE`, `rootSpot`, `quarry`) and `sim.js` (`hunt`), looks in `grove.js` and `spells.js`. **He is hidden until he has a body of his own:** `soon: true` in `data.js` keeps him off the page and out of the bots' draft. On a page with `?dev`, `W.ui('hero', 11)` still plays him |
+| The beasts of the wood | Thorn boars, the stone troll Mossback and Old Fenmaw, the boss at the river, each with a body, motions and sounds of its own. Whoever is only woken by the others of the pack strikes a moment later. Heavy blows take longer to land (`HEFT` in `data.js`). Old Fenmaw roars when somebody breaks his peace, and between two blows he lifts both fists over his head: everybody sees the ring they will come down on and has nine tenths of a second to step out of it (`SLAM` and `ROAR` in `data.js`, `fenmaw` and `slamAt` in `sim.js`, `duck` in `bots.js`: bots on the easy level hardly ever do) |
+| Powers that ask for a place on the map | `AIM.MAP`: the button opens a map in front of you and you shoot the place, with the controller, the mouse, a finger, or on the war table itself. `Chart` in `hud.js` draws it, `mapped`, `chart` and `intoMap` in `main.js` run it, `rootSpot` turns the place you hit into open ground nearby. A new power gets all of that by saying `aim: MAP` |
+| Sounds | Done with ElevenLabs: 151 effects, 5 pieces of music, 95 spoken lines. Measured and checked, but nobody has listened to them yet |
+| New sculpted models | **In the game:** Solenne, Claudia, Marina, Gigi, Garrun, Zeus and Sable, the beasts of the wood, and the soldiers of the lanes: a badger knight (`footman`), a fox with a lantern (`acolyte`), a goblin raider (`husk`) and a hexer (`priest`) |
 | Lines across the view | `say` is for what answers the player and comes at once. `tell` is for news: it waits while an important line is being read and is dropped once it is old. `once()` in `vfx.js` explains something a single time per match |
 | Gentle light | Done, see section 3 |
 | Settings | Done: turning, and what each button does. `Settings` in `hud.js` is the panel in the headset, `settingsPage` in `main.js` the same for a flat screen. Whatever names a button asks `settings.js` for it (`buttonFor`, `powerOn`, `buttonOf`), and a panel that shows one needs `keys` in its key in `panels()`, or it goes on showing the old one. When a page changes under the pointer, a press on the same spot within half a second is the second half of a double click and does nothing (`turned`, `twice` in `main.js`) |
@@ -29,11 +32,10 @@ A five-a-side, three-lane hero battle played in first person in the Quest browse
 
 ### Next
 
-1. **What the players asked for and does not exist yet:** new bodies for the jungle creeps and the river boss (being built), and a hero of the forest who calls walking trees and can step out of the ground anywhere on the map (begun).
-2. **Bodies for the others.** The sculpts are made, each needs a recipe (section 4): the creeps badger, goblin, fox and hexer (they replace footman, acolyte, husk and priest), then wrenna, cindra and maelis. Fourteen sculpted weapons are ready too. Tamaya has no new sculpt.
-3. **A small thing the artists left:** from more than 17 m away Marina's face is a little blotchy.
-4. **Balance.** Over 240 matches between bots Wrenna wins 63% and Cindra 58%, Maelis 40%, Solenne and Gigi 42%; everybody else is between 46 and 55. Since the rules of 23 December the side of the player also wins about 60% of the matches between bots on the middle level (before that it was even, 132 to 148). Nobody knows yet why.
-5. Trees, rocks and bushes are still from a free pack.
+1. **What the players asked for and does not exist yet:** Rowan's body, his staff, the trees that walk with him (`treeling`), his portrait and his figure for the war table. The drawings are described in `tools/art/figures/designs.mjs` and `weapons.mjs`. Then take `soon` off him.
+2. **Bodies for the others.** The sculpts of wrenna, cindra and maelis are made, each needs a recipe (section 4). Their weapons are ready too. Tamaya has no new sculpt.
+3. **Balance.** Over 240 matches between bots the two sides are even (127 to 113) and a match takes 18.5 minutes. Tamaya wins 63%, Rowan 58%, Wrenna 57% and Sable 56%, Garrun, Marina and Solenne 43 or 44%, Gigi 41%; everybody else is between 47 and 50. Each of these can be 3 or 4 off.
+4. Trees, rocks and bushes are still from a free pack.
 
 ## 2. Run it and test it
 
@@ -52,14 +54,16 @@ npx http-server . -a 127.0.0.1 -p 8099 -c-1        # then http://127.0.0.1:8099
 | `node tests/trio.mjs` | the twelve powers of Claudia, Marina and Gigi, and bots that use them | all good |
 | `node tests/home.mjs` | the start in the fountain, the way back into the fight, what a tower answers | all good |
 | `node tests/basics.mjs` | buying yourself back, creeps that turn on you, reach of towers, second life, gold runes, first blood | all good |
+| `node tests/grove.mjs` | Rowan's ring, his way through the roots, his trees and his stag, and bots that use all of it | all good |
+| `node tests/boss.mjs` | Old Fenmaw's roar and ring, who is struck and who is spared, and bots that step out | all good |
 | `node tests/cloak.mjs` | when Sable's cloak closes and what opens it, who sees through it, blows from behind, the smoke, and bots that use all of it | all good |
 | `node tests/sound.mjs` | every sound the code asks for exists and has a level | 9 of 9 |
 | `node tests/paint.mjs` | every figure's shape and paint come from the same model, and nobody loses their head in the far version | all 20 |
 | `node tests/net.mjs` | the game starts although files fail to arrive at first | 4 of 4 |
-| `node tests/flat.mjs` | mouse, keys and touch | 90 of 90 |
-| `node tests/headset.mjs` | every control in an emulated Quest 3 | 128 of 128 |
-| `node tests/heroes.mjs` | every hero through every power, seen from inside and above | 11 of 11 |
-| `node tests/light.mjs` | nothing flashes, whites out or darkens the view, no power and no running (section 3) | 19 of 19 |
+| `node tests/flat.mjs` | mouse, keys and touch | 107 of 107 |
+| `node tests/headset.mjs` | every control in an emulated Quest 3 | 146 of 146 |
+| `node tests/heroes.mjs` | every hero through every power, seen from inside and above | 12 of 12 |
+| `node tests/light.mjs` | nothing flashes, whites out or darkens the view, no power, no running and no boss (section 3) | 22 of 22 |
 
 The browser tests need `playwright-core`, Chrome and a local server (`GAME`, port 8099 if you say nothing). Run all of them before anything goes to `main`, and `heroes` and `light` whenever a hero or an effect changes. Run `headset` by itself: it works in real time and misses things when the computer is busy. `node tools/dev/soak.mjs 8` plays a long match with one hero and says whether anything keeps growing. `node tools/dev/crowd.mjs 9,10,8,0,1 10,8,9,2,5` counts what one eye has to draw when ten chosen heroes fight in front of you: about 650,000 triangles at worst, and only the nearest four or five heroes get their finest version (`ration` in `field.js`).
 
@@ -73,8 +77,9 @@ No flashing above 3 a second, no strobe, no forced camera motion. The measure is
 - **Domes** (`board.js`) level off the same way.
 - **Rain** is thin and pale from inside.
 - **Lightning** (`bolts.js`) brightens the view at most twice a second, however many strokes there are.
+- **Rowan's stag** (`hunt` in `spells.js`) takes shape five paces in front of you, strikes you from in front of you and runs past beside you. When it still ran through your eyes, its white body flickered in 7% of the view.
 - **Smoke** (`SMOKE` in `spells.js`) is measured from the ground up in every pixel and ends at the knee, on slopes too. Whoever stands in it sees as well as before; the powers on their belt look switched off instead.
-- **Nobody else moves your eyes.** Your own creeps walk around you instead of carrying you along (`glide` in `sim.js`), and when Marina's Riptide reels you in, the view stays dark until you are there.
+- **Nobody else moves your eyes.** Your own creeps and trees walk around you instead of carrying you along (`glide` in `sim.js`: a friend slides you along no faster than you walk yourself), and when Marina's Riptide reels you in, the view stays dark until you are there.
 - **The ground evens out while you move** (`calm` in `world.js`, used by `TERRAIN` in `field.js`): stones and patches of straw that pass under you one after the other become equally bright, while every crack stays sharp. Without it the ground flickers over a sixth of the view when you run, and over a quarter at home.
 - **Nothing darkens, tints or narrows the view of somebody alive.** There used to be dark edges for this. The players do not want them, so please do not bring them back: `headset.mjs` fails if anything covers the view, `light.mjs` fails if a power takes a quarter of the light from more than a fifth of it, and `light.mjs run` measures running.
 
@@ -82,12 +87,15 @@ No flashing above 3 a second, no strobe, no forced camera motion. The measure is
 
 Read `tools/art/FIGURE_GUIDE.md` first; it has the whole road from an idea to a hero you can stand inside, and `tools/art/figures/solenne.py` is the finished example. `tools/art/ART_BRIEF.md` has the look and the budgets.
 
-- A recipe ends with `far(F.finish(...))`. `far.py` cuts the farthest version again when it came out torn, and `python tools/art/far.py <name>:<triangles>` repairs a finished one.
+- A recipe ends with `far(F.finish(...))`. `far.py` cuts the farthest version again when it came out torn, looks at every triangle that is left, and lays those that show something else than the near version anew on the picture. Look at `lods` afterwards: for a hero with a large smooth cloak the old cut can be the better one, and `python tools/art/far.py <name>:<triangles>` repairs a finished one.
 - `pack.py <name>` packs the shapes of all figures and the paint of those you name, `squash.py` compresses them. Point `WARTABLE_ART` at a folder that holds finished models only (`wartable-art/finished` on this computer, which `ship.sh` in `wartable-tools` fills for you), never at the folder somebody is still working in: a draft of Garrun once went live that way, new shape in old paint. `tests/paint.mjs` notices it now. Afterwards look at everybody with `node tools/dev/look.mjs all line`. Packing needs ARM's `astcenc`.
+- Small bodies (soldiers, beasts) have their own box of tools, `tools/art/squad.py`: paws that close round a handle, things that only touch cut apart, legs that stand close kept apart, hidden skin found and dropped. `goblin.py` and `hexer.py` show all of it. `part.thin = True` belongs in every new recipe: without it the paint of the inside of a thin sheet can end up on its outside.
 - In `actors.js`, `CASTS` says which motions a hero uses for the four powers and `SETS` which set goes with the weapon.
 - What a recipe says about its figure (`meta`) goes into the game as it is: `eye` height, `weapon` set, `throw`, `lift` (degrees the left arm hangs further out at rest, for wide hips), `solid` (closed everywhere, cloth with a lining: drawn from the front only, so a coat never shows through its own lining), `slide` (metres a long shaft slides forward through the hand in a blow and on the run, so that its end does not go through the body). Set `solid` only after looking at the figure from all sides, also running.
 - `node tools/dev/stretch.mjs <name>` counts skin and cloth that tears in motion. Fewer than 150 torn triangles and none longer than 20 cm is good; more needs a look.
-- War table figures: `node tools/dev/pieces.mjs <name>` makes one from the packed model.
+- Rowan's stag is no figure with bones: `python tools/art/stag.py` sculpts it by calculation and writes `assets/fp/stag.bin`, in which every point knows how far it goes with a leg and with what is below the knee. The shader `STAG` in `grove.js` moves it. The file is only loaded when a Rowan is in the match.
+- Motions: `python tools/art/anims.py` works out every motion and writes `out/clips.pkl`. The beasts have sets of their own (`hg_` boar, `tr_` troll, `bs_` Old Fenmaw), solved on their own bones, so do it again when one of them gets other joints. `hit` in a blow is the moment it lands; the game stretches the motion until that meets the moment the rules say. A forearm that rolls past half a turn jumps to the other side from one frame to the next and takes the fist with it: `unroll` and `even` in there are the cure.
+- War table figures: `node tools/dev/pieces.mjs <name>` makes one from the packed model. `OWN` in there says how tall, how fine and how dark the odd ones are.
 - Portraits: `node tools/dev/portraits.mjs <name>` takes one from the packed model. `<name>=picture.png` uses a painted head instead, as for Zeus. The sheet (`assets/faces.webp`) is four in a row and grows by itself; `main.js` counts the rows, `index.html` has their number in `0 0/400% 300%`.
 
 ## 5. Adding a hero
@@ -97,8 +105,8 @@ Read `tools/art/FIGURE_GUIDE.md` first; it has the whole road from an idea to a 
 Who sees whom is decided in one place, `sim.seen(unit, team)`. Three small functions in `abilities.js` say what the views make of it: `unseen` (nobody of the other side sees them), `shimmer` (how much of an unseen enemy the player makes out up close) and `veiled` (what the belt shows). `u.hush` counts down while somebody stands in an enemy's smoke, and `Ab.ready` and `Ab.request` ask it before every power.
 
 Two traps:
-- **Model numbers:** heroes 0 to 6 use models 0 to 6, creeps, buildings and beasts own 7 to 23, and later heroes are their number + 17. Zeus is 24, Claudia 25, Marina 26, Gigi 27.
-- **Icons:** `assets/icons.webp` is 8 by 7 and full. The next hero needs another row, in `icons.mjs` and wherever the sheet is read. `node tools/dev/icons.mjs sable` draws only Sable's new pictures and leaves every other one as it is. It saves the sheet without loss (700 KB): before you commit it, save it once more as WebP at quality 94 (150 KB, no visible difference).
+- **Model numbers:** heroes 0 to 6 use models 0 to 6, creeps, buildings and beasts own 7 to 23, and later heroes are their number + 17. Zeus is 24, Claudia 25, Marina 26, Gigi 27, Rowan 28. His trees are 60: 28 to 59 are kept for heroes.
+- **Icons:** `assets/icons.webp` is 8 by 8 with room for one more hero. After that it needs another row: `ICON_ROWS` in `hud.js` and the two `800% 800%` in `index.html`. The page on which you pick a hero holds twelve and is full. `node tools/dev/icons.mjs sable` draws only Sable's new pictures and leaves every other one as it is. It saves the sheet without loss (700 KB): before you commit it, save it once more as WebP at quality 94 (150 KB, no visible difference).
 
 ## 6. Sounds
 
@@ -106,7 +114,7 @@ Everything is made ahead of time and shipped as files. **Never call ElevenLabs f
 
 1. `tools/sounds/prompts.mjs` holds the words for every effect, piece of music and spoken line.
 2. `node tools/sounds/make.mjs <names>` makes the first take, `node tools/sounds/takes.mjs --n=3 <names>` more of them, into `tools/sounds/raw`. That folder is not in git and cost credits, so do not delete it.
-3. `python tools/sounds/score.py` judges the takes by measurement, `picks.json` names the chosen ones, `python tools/sounds/build.py` cuts, levels and encodes them into `assets/sfx`, and `python tools/sounds/check.py` proves the result. `voices.py` does the same for the spoken lines; with names behind it, it touches only those speakers.
+3. `python tools/sounds/score.py` judges the takes by measurement (`--quick <names>` only looks at those and is done in a minute), `picks.json` names the chosen ones, `python tools/sounds/build.py` cuts, levels and encodes them into `assets/sfx`, and `python tools/sounds/check.py` proves the result. `voices.py` does the same for the spoken lines; with names behind it, it touches only those speakers.
 4. `MIX` in `js/sfx.js` sets each level and reach; `HEARD` in `js/vfx.js` says what is heard when.
 
 ## 7. Known problems
@@ -128,7 +136,7 @@ js/fps.js reticle.js thrown.js            eyes and hands, where you point, weapo
 js/field.js actors.js world.js            the life-size battlefield and its characters
 js/board.js                               the war table, plus sparks, shots, marks and bars for both views
 js/bolts.js                               all lightning
-js/spells.js                              fire, water, whales, written pages: what Claudia, Marina and Gigi cast, and Sable's smoke
+js/spells.js grove.js                     fire, water, whales, written pages: what Claudia, Marina and Gigi cast, Sable's smoke, and Rowan's vines, leaves and stag
 js/vfx.js hud.js sfx.js main.js           effects, panels, sound, controls and start-up
 js/settings.js                            turning, and what each button of the controllers does
 tools/art                                 models, painting, motions, packing

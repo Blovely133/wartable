@@ -22,6 +22,7 @@ CAST = {
     'claudia': (2, 0, 'start cast kill ult taunt death win'),                                       # every word clear and the most even: 276 Hz, lines within 3.9 LU. Take 1 is a child (424 Hz) who swallows words, take 3 is 7.2 LU apart
     'marina': (3, 0, 'start cast kill ult taunt death win'),                                        # every word clear, 190 Hz, silent pauses (-44 dB). Take 1 breaks off its last word, take 2 says "they're". The first order (voice_marina_first*) sang and echoed
     'gigi': (2, 0, 'start cast kill ult taunt death win'),                                          # silent pauses (-56 dB, the others -30 and -24) and the most even: 216 Hz, lines within 3.8 LU, the others 10.4 and 7.3
+    'rowan': (1, 0, 'start cast kill ult taunt death win'),                                         # 60 Hz, silent pauses (-69 dB) and every line whole. Take 2 breaks off its last word, take 3 rings on for 317 ms
     'herald': (2, 0, 'begin first slain fallen double triple tower_theirs tower_ours boss victory defeat'),  # the most even: lines within 1.5 LU. Take 1 breaks off its last word, take 3 echoes (520 ms)
 }
 DROP = {('cindra', 2): [14.6]}                                                                      # seconds: a loud gasp that is no part of "I only burn lower."
@@ -153,7 +154,7 @@ def audition(names):
     lines, hear = script(), ears()
     for who in names or CAST:
         for t in (1, 2, 3):
-            x = read(f'{RAW}/voice_{who}_{t}.mp3'); e = level(x); at, P, sp = split(x, lines[who], DROP.get((who, t), ())); f = pitch(x, e, sp, *((45, 400) if who in ('garrun', 'maelis', 'sable', 'zeus') else (100, 900))); talk = sum(p[1] - p[0] for p in P if not p[2]) * H
+            x = read(f'{RAW}/voice_{who}_{t}.mp3'); e = level(x); at, P, sp = split(x, lines[who], DROP.get((who, t), ())); f = pitch(x, e, sp, *((45, 400) if who in ('garrun', 'maelis', 'sable', 'zeus', 'rowan') else (100, 900))); talk = sum(p[1] - p[0] for p in P if not p[2]) * H
             gaps = [e[int((at[k][1] + .06) / H):int((at[k + 1][0] - .03) / H)] for k in range(len(at) - 1)]; noise = max(max(g) for g in gaps if len(g)) - sp; ring = np.median([(b - (np.flatnonzero(e[int(a / H):int(b / H)] > sp - 20)[-1] * H + int(a / H) * H)) * 1000 for a, b in at[:-1]]); stop = 10 * np.log10(np.mean(x[int(at[-1][1] * SR) - 441:int(at[-1][1] * SR)] ** 2) + 1e-10) - sp; loud = [loudness(x[int(a * SR):int(b * SR)]) for a, b in at]
             print(f'{who} {t}{" <" if CAST[who][0] == t else "  "} {f[0]:4.0f} Hz ({f[1]:.0f} to {f[2]:.0f}, {f[3] * 100:.0f}% voiced)  {sum(map(syllables, lines[who])) / talk:.1f} syl/s  pauses {noise:4.0f} dB  rings {ring:4.0f} ms  stops at {stop:4.0f} dB  lines within {max(loud) - min(loud):4.1f} LU', flush=True); sure = []
             for l, (a, b) in zip(lines[who], at):

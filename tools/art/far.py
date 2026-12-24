@@ -1,12 +1,14 @@
 """The far level: what stands more than a dozen metres away. A model painted in many small pieces cannot be cut down that far without joining pieces
 that are not neighbours on its picture, and the rough cut that ignores the picture smears the whole body with stripes. So: join them where the colours
-agree, and give each triangle that still reaches across the picture one flat colour, taken from the near level in the same place.
+agree, and then compare every triangle with what the near level shows in the same place. Where that differs, it is laid anew onto one piece of the picture, or gets one flat colour.
 The old rough cut also threw small separate pieces away: footmen a dozen metres off had no head, shield or boots. So a level that has lost surface is cut again as well.
 In a recipe: far(F.finish(...)). For a model that is already saved: python tools/art/far.py brute:1100 (its club needs a few more triangles than the usual 850, or the handle goes)"""
 import os, sys, json, pickle, subprocess, numpy as np
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import paths as _P
 from scipy.spatial import cKDTree
+from scipy.sparse import coo_matrix
+from scipy.sparse.csgraph import connected_components
 tri = lambda l: np.asarray(l).reshape(-1, 3).astype(int)
 unit = lambda v: v/np.maximum(np.linalg.norm(v, axis=-1, keepdims=True), 1e-9)
 def shape(V, U, f):
@@ -27,14 +29,37 @@ def cut(V, A, f, tris):
     json.dump(m, open(fn+'.json', 'w')); r = subprocess.run(['node', _P.ART+'/simplify.mjs', fn], capture_output=True, text=True, env={**os.environ, 'WARTABLE_TOOLS': os.environ.get('WARTABLE_TOOLS', os.path.abspath(_P.SITE+'/../wartable-tools'))})
     if r.returncode: raise RuntimeError(r.stderr[-1500:])
     out = np.fromfile(fn+'.0.out', np.uint32); [os.remove(fn+e) for e in ('.bin', '.json', '.0.out')]; return out
+GRID = np.array([[(i+1/3)/5, (j+1/3)/5] for i in range(5) for j in range(5-i)]); GRID = np.concatenate([1-GRID.sum(1, keepdims=True), GRID], 1)
+def show(T, uv): h, w = T.shape[:2]; return T[np.clip((uv[..., 1]*h).astype(int), 0, h-1), np.clip((uv[..., 0]*w).astype(int), 0, w-1), :3].astype(np.float32)
+def relay(rec, bad=None, say=print, many=70000, level=-1):
+    """every far triangle must show what the near level shows in the same place. Where it doesn't, it is laid anew onto one of the pieces of picture around there, or takes one flat colour, whichever comes closest"""
+    V, U, T = np.asarray(rec['V'], np.float32), np.asarray(rec['U'], np.float32), rec['tex']; near, f = tri(rec['lods'][0]), tri(rec['lods'][level]); m, n, _, a = shape(V, U, near); rng = np.random.default_rng(1)
+    i = rng.choice(len(near), many, p=a/a.sum()); r = rng.random((many, 2)); o = r.sum(1) > 1; r[o] = 1-r[o]; b = np.concatenate([1-r.sum(1, keepdims=True), r], 1)[..., None]; P = (V[near[i]]*b).sum(1); C = show(T, (U[near[i]]*b).sum(1)); tree = cKDTree(np.concatenate([P, n[i]*.04], 1))
+    q = np.einsum('gk,fkc->fgc', GRID, V[f]); fn = shape(V, U, f)[1]; want = np.median(C[tree.query(np.concatenate([q, np.repeat(fn[:, None]*.04, len(GRID), 1)], 2), k=5)[1]], 2); now = np.sqrt(((show(T, np.einsum('gk,fkc->fgc', GRID, U[f]))-want)**2).sum(-1)).mean(-1); best = now.copy()
+    if bad is not None: best[bad] = 1e6
+    e = np.concatenate([near[:, [0, 1]], near[:, [1, 2]]]); chart = connected_components(coo_matrix((np.ones(len(e)), (e[:, 0], e[:, 1])), shape=(len(V),)*2), directed=False)[1]; nv = np.unique(near); vt = cKDTree(np.concatenate([V[nv], np.asarray(rec['N'], np.float32)[nv]*.03], 1))
+    mid = V[f].mean(1); size = np.linalg.norm(V[f]-mid[:, None], axis=2).max(1); j = vt.query(np.concatenate([mid, fn*.03], 1), k=min(60, len(nv)))[1]; new = U[f].copy(); how = np.zeros(len(f), int)
+    for t in np.nonzero(best > 9)[0]:
+        ids = nv[j[t]]; ch = chart[ids]; ax = unit(V[f[t, 1]]-V[f[t, 0]]); ay = np.cross(fn[t], ax); y = V[f[t]]-mid[t]; Y = np.stack([y@ax, y@ay, np.ones(3)], 1)
+        for c in np.unique(ch[:40]):
+            s = ids[ch == c]
+            if len(s) < 4: continue
+            x = V[s]-mid[t]; w = (np.exp(-(np.linalg.norm(x, axis=1)/max(size[t], .01))**2)+1e-3)[:, None]; G = np.stack([x@ax, x@ay, np.ones(len(s))], 1)*w
+            if np.linalg.cond(G) > 1e3: continue
+            uv = Y@np.linalg.lstsq(G, U[s]*w, rcond=None)[0]
+            if uv.min() < 0 or uv.max() > 1: continue
+            g = np.sqrt(((show(T, GRID@uv)-want[t])**2).sum(1)).mean()
+            if g < best[t]*.92-1: best[t] = g; new[t] = uv; how[t] = 1
+        k = tree.query(np.concatenate([mid[t], fn[t]*.04]), k=150)[1]; z = k[np.argmin(np.linalg.norm(C[k]-want[t].mean(0), axis=1))]; g = np.sqrt(((C[z]-want[t])**2).sum(1)).mean()
+        if g < best[t]*.92-1: best[t] = g; new[t] = (U[near[i[z]]]*b[z]).sum(0); how[t] = 2
+    w = shape(V, U, f)[3]; w = w/w.sum(); q = np.nonzero(how)[0]; old = f[q].ravel(); f = f.copy(); f[q] = len(V)+np.arange(len(old)).reshape(-1, 3)
+    rec.update({k: np.concatenate([rec[k], rec[k][old]]) for k in ('V', 'N', 'bi', 'bw', 'ao')}); rec['U'] = np.concatenate([U, new[q].reshape(-1, 2)]).astype(np.float32); rec['lods'][level] = f.astype(np.uint32).ravel()
+    say(f'far colours: off by {(now*w).sum():.1f} before, {(np.where(how > 0, best, now)*w).sum():.1f} now; {int((how == 1).sum())} triangles laid anew, {int((how == 2).sum())} of one colour'); return rec
 def far(rec, tris=None, say=print, save=True):
     V, N, U = (np.asarray(rec[k], np.float32) for k in 'VNU'); tris = tris or len(tri(rec['lods'][-1])); was = torn(rec)[2]; gone = lost(rec)
     if was > .01 or gone > .12: rec['lods'][-1] = cut(V, np.concatenate([N*.5, U*2.], 1).astype(np.float32), tri(rec['lods'][0]).astype(np.uint32).ravel(), tris)
-    f = tri(rec['lods'][-1]); bad, j, left = torn(rec); T = rec['tex']; hh, ww = T.shape[:2]; q = np.nonzero(bad)[0]
-    if len(q):          # one colour each: of the eight nearest near triangles, the one closest to what they show on average
-        near = tri(rec['lods'][0]); at = U[near].mean(1); look = T[np.clip((at[:, 1]*hh).astype(int), 0, hh-1), np.clip((at[:, 0]*ww).astype(int), 0, ww-1), :3].astype(np.float32); c = look[j[q]]; best = j[q, np.argmin(np.linalg.norm(c-c.mean(1, keepdims=True), axis=2), 1)]
-        old = f[q].ravel(); n = len(V); f[q] = n+np.arange(len(old)).reshape(-1, 3); rec.update({k: np.concatenate([rec[k], rec[k][old]]) for k in ('V', 'N', 'bi', 'bw', 'ao')}); rec['U'] = np.concatenate([U, np.repeat(at[best], 3, 0)]).astype(np.float32)
-    rec['lods'][-1] = f.astype(np.uint32).ravel(); say(f'far level: {was*100:.0f}% torn and {gone*100:.0f}% lost before, {left*100:.1f}% torn after the new cut, {torn(rec)[2]*100:.1f}% now, {lost(rec)*100:.0f}% lost; {len(f)} triangles, {len(q)} of them one colour, {len(rec["V"])} points')
+    bad, _, left = torn(rec); relay(rec, bad, say); f = tri(rec['lods'][-1])
+    say(f'far level: {was*100:.0f}% torn and {gone*100:.0f}% lost before, {left*100:.1f}% torn after the new cut, {torn(rec)[2]*100:.1f}% now, {lost(rec)*100:.0f}% lost; {len(f)} triangles, {len(rec["V"])} points')
     if save: pickle.dump(rec, open(f'{_P.OUT}/{rec["name"]}.pkl', 'wb'))
     return rec
 if __name__ == '__main__':

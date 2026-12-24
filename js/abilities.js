@@ -1,6 +1,6 @@
 // What each ability does. Numbers come from data.js.
 import { K, AIM, HEROES, TICK } from './data.js';
-import { O, dist } from './sim.js';
+import { O, HOME, dist } from './sim.js';
 const PI = Math.PI;
 export const info = (u, s) => HEROES[u.hero].ab[s];
 export const val = (u, s, k = 'v') => info(u, s)[k][Math.max(0, u.ranks[s] - 1)];
@@ -16,14 +16,14 @@ export function begin(u, q) { if (u.wind >= 0) { u.wind = -1; u.cd = 0; } Object
 export function request(sim, u, s, x, y, t) {
   const a = info(u, s); if (a.aim === AIM.PASSIVE) return a.name + ' is always on'; if (u.ranks[s] <= 0) return 'Not learned yet'; if (u.hush > 0) return HUSH; if (u.cds[s] > 0) return 'On cooldown'; if (u.mp - owed(u, s) < val(u, s, 'mana')) return 'Not enough mana';
   if (a.aim === AIM.ENEMY && (!t || t.team === u.team || t.isBuilding || !sim.canHit(u, t))) return 'Needs an enemy'; if (a.aim === AIM.ALLY && (!t || t.team !== u.team || t.kind !== K.HERO)) t = u; if (u.fp && a.aim === AIM.ENEMY && dist(u, t) > a.range + t.radius + .6) return 'Too far away'; if (u.fp && a.aim === AIM.ALLY && dist(u, t) > a.range + 1) t = u; if (u.fp && a.aim === AIM.POINT) { const l = Math.hypot(x - u.x, y - u.y); if (l > a.range) { x = u.x + (x - u.x) * a.range / l; y = u.y + (y - u.y) * a.range / l; } }
-  if (u.chan > 0) sim.stay(u); const q = { s, x, y, t }, i = u.next.findIndex(n => n.s === s);
+  if (a.aim === AIM.MAP) ({ x, y } = rootSpot(sim, u, x, y)); if (s === 3 && u.hero === ROWAN && !quarry(sim, u, u.x, u.y)) return 'Nobody in sight'; if (u.chan > 0) sim.stay(u); const q = { s, x, y, t }, i = u.next.findIndex(n => n.s === s);
   // One at a time: a press while another ability winds up, or waits for your feet to touch down, takes its turn after it. Asking again for the same one only moves its aim
   if (u.castt >= 0 && u.cslot === s) { u.cx = x; u.cy = y; u.ct = t; } else if (i >= 0) u.next[i] = q; else if (u.castt >= 0 || u.next.length || u.fp && u.order === O.CAST && u.cslot !== s) u.next.push(q); else begin(u, q); return '';
 }
 export function approach(sim, u) {
   const s = u.cslot, a = info(u, s); if (!ready(u, s)) { if (u.hush > 0 && u.player) sim.ev('cast_try', s, HUSH); u.order = O.IDLE; return; } const unit = a.aim === AIM.ENEMY || a.aim === AIM.ALLY;
   if (unit) { if (!u.target || !u.target.alive || a.aim === AIM.ENEMY && !sim.canHit(u, u.target)) { u.order = O.IDLE; return; } u.ox = u.target.x; u.oy = u.target.y; }
-  const d = Math.hypot(u.ox - u.x, u.oy - u.y); if (a.aim !== AIM.DIR && a.aim !== AIM.SELF && d > a.range + (u.fp ? 2.5 : .4)) { if (u.fp) { u.order = O.IDLE; return; } sim.walkTo(u, u.ox, u.oy); return; } if (a.aim !== AIM.SELF && d > .05 && !u.fp) u.face = PI / 2 - Math.atan2(u.oy - u.y, u.ox - u.x);
+  const d = Math.hypot(u.ox - u.x, u.oy - u.y); if (a.aim !== AIM.DIR && a.aim !== AIM.SELF && a.aim !== AIM.MAP && d > a.range + (u.fp ? 2.5 : .4)) { if (u.fp) { u.order = O.IDLE; return; } sim.walkTo(u, u.ox, u.oy); return; } if (a.aim !== AIM.SELF && d > .05 && !u.fp) u.face = PI / 2 - Math.atan2(u.oy - u.y, u.ox - u.x);
   u.castt = .16; u.cx = u.ox; u.cy = u.oy; u.ct = u.target;          // from here on it keeps its own aim, so an order given meanwhile cannot bend it
   u.cn++; u.cs2 = s; u.act = 10; u.actLen = 10.55; sim.ev('castfx', u.x, u.y, u.hero, s, u.player);          // 10+ marks a cast animation
 }
@@ -73,6 +73,22 @@ export function cloak(sim, u) {
 /** how far the cloak has closed, for its picture on the belt: 1 is unseen, -1 means that a tower or the fountain looks on and sees through it. null: there is no cloak to speak of */
 export const veiled = (sim, u) => u.hero !== 4 || !u.alive || u.ranks[1] <= 0 && u.haze <= 0 && u.invis <= 0 ? null : u.bare ? -1 : u.invis > 0 ? 1 : Math.min(.99, u.quiet / closing(sim, u));
 
+// ---------------------------------------------------------------- Rowan's grove
+const ROWAN = 11;
+/** how long his trees stay awake, from how far they still come back to him, how long the way through the roots takes, how far it keeps from the enemy's fountain, how many paces the stag covers in a second, and how long it takes shape and rears up before its first leap */
+export const GROVE = { life: 40, stray: 18, walk: 3, shy: 15, stag: 46, rear: .7, grow: 1.06 };
+/** where the roots come up when he points at a spot: on open ground, and never in the water of the enemy's fountain */
+export function rootSpot(sim, u, x, y) { const h = HOME[1 - u.team]; if (Math.hypot(x - h.x, y - h.y) < GROVE.shy) { const k = 1 - (GROVE.shy + .5) / Math.hypot(h.x, h.y); x = h.x * k; y = h.y * k; } return sim.openNear(x, y); }
+/** whom the stag goes for from a spot: the nearest enemy his side can see and it has not touched yet, however far away. Beasts and walls are none of its business */
+export function quarry(sim, u, x, y, hit) { let best = null, bd = 1e9; for (const e of sim.units) { if (!e.alive || e.team !== 1 - u.team || e.isBuilding || hit && hit.has(e.id) || !sim.canHit(u, e)) continue; const d = Math.hypot(e.x - x, e.y - y); if (d < bd) { bd = d; best = e; } } return best; }
+/** the trees that are awake and his, within r paces of him */
+export const grove = (sim, u, r = 1e9) => sim.units.filter(p => p.alive && p.pet === u && dist(p, u) <= r);
+/** He steps out of the ground at the other end, and the trees that stood beside him with him. Only now it costs him anything: whoever is stopped on the way has lost nothing but time */
+export function arrive(sim, u, w) {
+  const near = grove(sim, u, 6); if (u.mp < val(u, 1, 'mana')) return; u.mp -= val(u, 1, 'mana'); u.cds[1] = val(u, 1, 'cd') * (1 - u.cdr); const ox = u.x, oy = u.y; blink(sim, u, w.x, w.y);
+  for (const p of near) { const q = sim.openNear(u.x + p.x - ox, u.y + p.y - oy); Object.assign(p, { x: q.x, y: q.y, px: q.x, py: q.y, path: null, target: null, think: 0 }); } sim.ev('walked', u.id, u.x, u.y, near.length);
+}
+
 export function fire(sim, u, s, ax, ay, t) {
   if (s < 0 || !able(u, s)) return; const a = info(u, s); if (a.aim === AIM.ENEMY && !(t && t.alive)) return;          // they fell while you wound up: it costs you nothing
   const v = val(u, s), key = HEROES[u.hero].key + s, amp = 1 + u.spell; u.mp -= val(u, s, 'mana'); u.cds[s] = val(u, s, 'cd') * (1 - u.cdr);
@@ -121,6 +137,11 @@ export function fire(sim, u, s, ax, ay, t) {
     case 'gigi1': for (const k of [-1, 1]) sim.echo(u, k, v, 8); break;
     case 'gigi2': { const fx = u.x, fy = u.y; blink(sim, u, u.x + dx * hop, u.y + dy * hop); zone(sim, u, 'afterimage', fx, fy, a.r, 1.1, 9, 1.15, v, val(u, s, 'v2')); break; }
     case 'gigi3': sim.fx('grace', u.x, u.y, a.r); for (const h of sim.heroes) if (h.alive && h.team === u.team && dist(h, u) <= a.r) { h.graceT = val(u, s, 'v2'); h.graceV = v * amp; } break;
+    case 'rowan0': zone(sim, u, 'bramble', ax, ay, a.r, .3, 99, .3 + val(u, s, 'v2'), v); break;
+    case 'rowan1': u.mp += val(u, s, 'mana'); u.cds[s] = 0; Object.assign(u, { order: O.CHANNEL, chan: GROVE.walk, chanTo: { x: ax, y: ay }, target: null, wind: -1, fpAt: -9 }); sim.ev('rootwalk', u.id, u.x, u.y, ax, ay, GROVE.walk); break;
+    // the ones beside him are as good as new, and as many wake as are missing. Those he sent away go on until their time is up
+    case 'rowan2': { const old = grove(sim, u, GROVE.stray), free = [0, 1, 2, 3, 4].filter(i => !old.some(p => p.side === i)); for (const p of old) { p.maxhp = p.hp = val(u, s, 'v3'); p.dmg = val(u, s, 'v2'); p.life = GROVE.life; sim.fx('sprout', p.x, p.y, 1, p.id); } for (let i = old.length; i < v; i++) sim.sprout(u, free.shift() ?? i, val(u, s, 'v2'), val(u, s, 'v3')); sim.fx('grove', u.x, u.y, 4); break; }
+    case 'rowan3': sim.stag(u, v * amp, val(u, s, 'v2')); break;
   }
 }
 export function projHit(sim, p, e) {
@@ -144,6 +165,8 @@ export function zoneHit(sim, z) {
     case 'arrows': area(sim, u, z.x, z.y, z.r, z.v, 0, .3, .7); sim.fx('volley', z.x, z.y, z.r); break;
     case 'pillar': area(sim, u, z.x, z.y, z.r, z.v, z.v2); sim.fx('pillar', z.x, z.y, z.r); break;
     case 'shell': area(sim, u, z.x, z.y, z.r, z.v, z.v2); sim.fx('shell', z.x, z.y, z.r); break;
+    // the thorns are up: whoever stands inside now is caught
+    case 'bramble': z.held = new Set(sim.near(z.x, z.y, z.r).filter(e => e.team !== u.team && !e.isBuilding && e.kind !== K.BOSS && dist(e, z) <= z.r).map(e => e.id)); area(sim, u, z.x, z.y, z.r - .3, z.v); sim.fx('bramble', z.x, z.y, z.r, z.held.size); break;
     // it bursts once, and then it hangs there. A slowness that is stronger than its own runs out by itself
     case 'smoke': if (!z.burst) { z.burst = true; area(sim, u, z.x, z.y, z.r, z.v); sim.fx('smoke', z.x, z.y, z.r); } for (const e of sim.near(z.x, z.y, z.r)) { if (e.isBuilding || dist(e, z) > z.r) continue; if (e === u) e.haze = .15; else if (e.team !== u.team) { if (e.kind === K.HERO) e.hush = .15; if (e.slowT <= 0 || e.slowP <= z.v2) sim.slowUnit(e, z.v2, .2); } } break;
     case 'burn': area(sim, u, z.x, z.y, z.r, z.v); break;

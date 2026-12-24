@@ -1,0 +1,35 @@
+"""The dusk's raider of the lanes: a wiry goblin in scrap iron and a ragged purple loincloth, with a double axe and a dented shield on his back. Takes the place of `husk`"""
+import sys, os; sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..'))
+import figure
+from squad import *
+from far import far
+QU = lambda n: max(20, n//8) if figure.QUICK else n
+F = Figure('goblin', 1.45, 'm'); F.handy = .35; b = F.body('body.glb', skull=.93, tris=6900); b.views(F.lib); b.thin = True
+F.fit(pelvis=(0, .745, -.010), spine_01=(0, .835, .005), spine_02=(0, .925, .000), spine_03=(0, 1.020, -.020), neck_01=(0, 1.130, -.025), Head=(0, 1.205, .015), clavicle=(.045, 1.115, -.030), upperarm=(.212, 1.100, -.085), lowerarm=(.428, 1.076, -.132), hand=(.668, 1.095, -.100), thigh=(.092, .725, -.030), calf=(.146, .425, -.005), foot=(.175, .105, -.085), ball=(.222, .030, .045))
+if os.environ.get('STOP') == 'fit': F.proof(); sys.exit()
+F.fist('l', curl=(30, 44, 30), thumb=(-.80, -.45, .40))
+def kinds():
+    x, y, z = b.S.T; h, sa, v = b.hsv(); cloth = (h > .74) & (h < .93) & (sa > .45) & (y > .34) & (y < .90) & ~((y < .47) & (np.abs(x) > .085) & (z > -.07)); r = np.hypot(x+.085, y-1.092); back = (r < .212) & (np.abs(z+.250-1.6*r*r) < .026) & (z < -.150); return x, y, z, np.abs(x), h, sa, v, cloth, back
+x, y, z, ax, h, sa, v, cloth, back = kinds(); green = (h > .12) & (h < .36) & (sa > .45); skin = np.median(b.col[(x < -.70) & (x > -.80) & green], 0); claw = np.median(b.col[(ax > .92)], 0)
+# what nobody can see goes: hips and thighs under the loincloth, and the hand that a closed fist replaces
+gone = ~cloth & (y > .640) & (y < .800) & (ax < .24) & (np.hypot(x*.80, z+.010) < .150) | unseen(b, (y > .56) & (y < .84) & (ax < .24)) & ~cloth | (x < -.653); say('gone', int(gone.sum()), 'skin', skin.round(3), 'claw', claw.round(3)); b.drop(gone)
+x, y, z, ax, h, sa, v, cloth, back = kinds(); cloth = b.soften(cloth, 3) > .5; legs = (y < .70) & ~cloth; sever(b, legs, cloth); sever(b, back, ~back); b.drop(crumbs(b, 250)); x, y, z, ax, h, sa, v, cloth, back = kinds()
+_, lab = connected_components(b.links(), directed=False); c = np.bincount(lab); top = np.zeros(lab.max()+1); np.maximum.at(top, lab, y); legs = (top[lab] < .72) & (y < .70); cloth = ~legs & (y < .815); say('pieces', [(int(c[i]), b.S[lab == i].mean(0).round(2).tolist()) for i in np.argsort(-c)[:9]], 'legs up to', round(float(y[legs].max()), 3), 'cloth down to', round(float(y[cloth].min()), 3))
+F.pose(); X, Y, Z = b.P.T
+# ==== who follows which bone
+ownleg(b, legs, x); back = b.soften(back, 2) > .5; follow(b, step(ax, .662, .690), both(x, 'hand')); ease(b, b.soften((y > .86) & (y < 1.07) & (ax < .20) & ~back, 8), QU(160))
+hd = b.soften(step(y-(1.182-.34*z), -.035, .035)*(ax < .155+.30*step(y, 1.245, 1.300)), 3); hd = np.where((ax > .100) & (ax < .185) & (y > 1.13) & (y < 1.31) & (sa < .30), step(y, 1.165, 1.285), hd); q = b.W[:, IDX['Head']]+b.W[:, IDX['neck_01']]; b.W[:, IDX['spine_03']] += q; b.W[:, [IDX['Head'], IDX['neck_01']]] = 0; follow(b, hd, of('Head')); ease(b, np.clip(b.soften(((hd > .04) & (hd < .96))*1., 24)*3, 0, 1), QU(260))
+pit = np.exp(-((ax-.205)**2+(y-.985)**2)/(2*.060**2)); ease(b, np.clip(pit*1.5, 0, 1), QU(600))
+iron = (sa < .36) & (v > .10) & (ax > .125) & (ax < .372) & (y > 1.015) & (y < 1.290) & ~back & (hd < .02); iron = (b.soften(iron, 9) > .42) & (ax > .125) & (hd < .05) & ~back; k = step(ax, .160, .300)[:, None]; follow(b, b.soften(iron, 3), .74*k*both(x, 'upperarm')+(.26+.24*(1-k))*both(x, 'clavicle')+.50*(1-k)*of('spine_03')); follow(b, b.soften(back, 1), of('spine_03')); ring = (ax > .100) & (ax < .185) & (y > 1.13) & (y < 1.31) & (sa < .30) & (hd > .06); sever(b, ring, iron); say('plates', int(iron.sum()), 'shield', int(back.sum()))
+follow(b, step(ax, .450, .472)*step(ax, .690, .660), both(x, 'lowerarm'))
+s_ = step(x, -.09, .09)[:, None]; k = ((.46+.36*step(z, -.10, .08))*step(y, .775, .52))[:, None]; follow(b, b.soften(cloth, 3), of('pelvis')*(1-k)+k*(s_*of('thigh_l')+(1-s_)*of('thigh_r'))); follow(b, b.soften((y > .815) & (y < .880) & (ax < .24), 6), .60*of('pelvis')+.40*of('spine_01'))
+toes = legs*step(y, .235, .215)*step(z, -.012, .012); boot = legs*step(y, .375, .345)*step(y, .085, .125)*(1-toes); follow(b, b.soften(boot, 2), both(x, 'calf')); q = step(z, .030, .085)[:, None]; follow(b, b.soften(toes, 2), (1-q)*both(x, 'foot')+q*both(x, 'ball')); b.P[:, 1] -= (.62*b.soften(toes*step(z, .015, .110)*step(y, .040, .080), 3)*np.maximum(b.P[:, 1]-.045, 0)).astype(b.P.dtype); knee = legs & (sa < .42) & (y > .300) & (y < .485) & (z > .012); knee = b.soften(knee, 6) > .42; follow(b, b.soften(knee, 2), .28*both(x, 'thigh')+.72*both(x, 'calf')); ease(b, b.soften(legs*np.exp(-((y-.430)/.070)**2)*(1-knee*1.), 4), QU(260))
+r = F.chain('flap', [(0, .700, .130), (0, .400, .122)], 'pelvis', stiff=.44, drag=.10, grav=.8, rad=.05); F.hang(b, .60*b.soften(cloth*step(y, .70, .50)*step(ax, .150, .060)*step(z, .030, .090), 5), [r], root=.5); r = F.chain('rag', [(0, .700, -.150), (0, .410, -.180)], 'pelvis', stiff=.44, drag=.10, grav=.8, rad=.05); F.hang(b, .66*b.soften(cloth*step(y, .70, .50)*step(z, -.060, -.130), 5), [r], root=.5)
+a_ = np.radians(-14)*hd; o = b.P-F.D['Head']; b.P = np.stack([b.P[:, 0], F.D['Head'][1]+o[:, 1]*np.cos(a_)-o[:, 2]*np.sin(a_), F.D['Head'][2]+o[:, 1]*np.sin(a_)+o[:, 2]*np.cos(a_)], 1).astype(b.P.dtype)          # he stands bent: so he looks out from under his helmet
+eyes = b.soften((h > .80) & (h < .93) & (sa > .55) & (v > .35) & (y > 1.24) & (y < 1.42) & (z > .08) & (ax < .13), 1); b.glow = eyes*.80
+# ==== the double axe: its bent handle laid nearly straight, and thinner where he holds it
+gp = F.D['hand_r']+v3(-.112, -.006, .004); F.bone('weapon', 'hand_r', gp); paw(F, 'r', gp, r=.0215, bar=.0200, color=skin, nail=claw, back=.168, wrist=.050, long=1.06, tris=420)
+L = 1.00; ax_ = F.add('axe', 'weapons/w_goblin.glb', 1150, texel=1.05, bone='weapon', scale=1., at=(0, 0, 0)); S = ax_.S; lo, hi = S.min(0), S.max(0); say('axe', lo.round(3), hi.round(3)); u = (S[:, 1]-lo[1])/(hi[1]-lo[1]); hx = u > .66; ks = np.arange(.03, .66, .03); mid = np.array([[np.ptp(S[np.abs(u-q) < .015][:, a])/2+S[np.abs(u-q) < .015][:, a].min() for a in (0, 2)] for q in ks]); px, pz = (np.polyfit(ks, mid[:, i], 3) for i in (0, 1)); uu = np.minimum(u, .64); cx, cz = np.polyval(px, uu), np.polyval(pz, uu); GR = .27; keep = .22; gx, gz = np.polyval(px, GR), np.polyval(pz, GR); q = np.stack([S[:, 0]-cx+(cx-gx)*keep, -(S[:, 2]-cz+(cz-gz)*keep), (u-GR)*(hi[1]-lo[1])], 1)*L
+wide = np.median(np.hypot(q[:, 0], q[:, 1])[np.abs(u-GR) < .02]); k = np.exp(-((u-GR)/.10)**4); q[:, :2] *= (1-(1-.0205/wide)*k)[:, None]; say('handle', round(float(wide), 3)); ax_.P = q+gp; ax_.thin = True; ax_.views(f'{GEN}/weapons', names=('front',), prefix='w_goblin_')
+picture(b, .45, .30); F.proof(); F.proof(pose='P')
+far(F.finish(size=1024, lods=(9000, 3400, 1100), out=f'{figure._P.OUT}/husk.pkl', meta=dict(weapon='axe', solid=1, grip=gp.tolist(), tip=(gp+[0, 0, float(q[:, 2].max())]).tolist())))
