@@ -226,7 +226,7 @@ export class Sim {
         if (t.kind === K.HERO) { t.hurtBy.set(src.id, this.time); t.lastHurtHero = this.time; if (isAttack) for (const b of this.builds) if (b.kind === K.TOWER && b.alive && b.team === t.team && dist(b, src) < b.rng + 1 && dist(t, b) < b.rng + 4) b.target = src; }
         if (src.player || t.player) this.ev('num', t.x, t.y, amt | 0, t.player ? 2 : typ);
       } else if (t.player) this.ev('num', t.x, t.y, amt | 0, 2);
-      if (t.team === 2 && !t.target) for (const u of this.near(t.x, t.y, 8)) if (u.team === 2 && u.camp === t.camp && !u.target) u.target = src;
+      if (t.team === 2 && !t.target) for (const u of this.near(t.x, t.y, 8)) if (u.team === 2 && u.camp === t.camp && !u.target) { u.target = src; if (u !== t) u.cd = Math.max(u.cd, .15 + this.rnd() * .5); }          // the rest of the pack wakes, but does not strike as one
     }
     if (t.hp <= 0) this.kill(src && src.pet || src, t);          // what his trees fell is his
   }
