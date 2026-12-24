@@ -31,8 +31,10 @@ def splat(M, P, R, O):
                 q = ((u+.5-x)**2+(v+.5-y)**2)*k
                 if q < 4: M[v, u] += o*math.exp(-q*1.1)
 LEAF = .048          # one speck of shadow for so many square metres of leaves
-def light():
-    import time; t0 = time.time()
+TABLE = dict(tree=.35, low=.546, rock=.434, house=.70, lamp=.56)          # how much smaller things stand on the war table: TREE, LOW, ROCK, HOUSE and LAMP of js/diorama.js, times U
+def light(table=False):
+    """what lies in the shade, and how open to the sky every place is. table: the same for the war table, where trees and houses are small and the sun stands a little higher"""
+    import time; t0 = time.time(); KEY = np.array([-.52, .76, .39]) if table else globals()['KEY']; KEY = KEY/np.linalg.norm(KEY); small_ = lambda n: 1. if not table else TABLE['rock' if n.startswith('rock') else 'low' if n in ('bush', 'fern', 'plant') else 'lamp' if n.startswith('lamp') else 'house' if n in BN else 'tree']
     D = pickle.load(open(W_+'forest.pkl', 'rb')); T = D['place']; H = np.load(W_+'height.npy'); S = np.zeros((N, N), np.float32); A4 = np.zeros((N//4, N//4), np.float32); hat = lambda x, z: rmap(H, np.float32(x/U+HALF).reshape(-1, 1), np.float32(z/U+HALF).reshape(-1, 1), cv2.INTER_LINEAR)[:, 0]*U; g = np.random.default_rng(1)
     def cast(P, r, op, soft=.02, ao=0., aor=.9):
         """P: world points in metres"""
@@ -47,19 +49,20 @@ def light():
     for i, k in enumerate(D['kinds']):
         m = D['mesh'][k][0]; F = m['I'].reshape(-1, 3); lay = m['L'][F[:, 0]]; leaf = np.isin(lay, (3, 4, 5, 6, 8, 9)); small = k in ('bush', 'fern', 'plant'); one = np.zeros((0, 3)); PT[i] = (pts(m['V'], F[leaf], LEAF if not small else .012) if leaf.any() else one, pts(m['V'], F[~leaf], .02) if (~leaf).any() else one)          # the closed cores of the crowns count as leaves
     for t in T:
-        i = int(t[4]); s, c = math.sin(t[2]), math.cos(t[2]); base = np.array([t[0]*U, float(hat(np.array([t[0]*U]), np.array([t[1]*U]))[0])-.05, t[1]*U]); rock = D['kinds'][i].startswith('rock'); small = D['kinds'][i] in ('bush', 'fern', 'plant')
+        i = int(t[4]); s, c = math.sin(t[2]), math.cos(t[2]); base = np.array([t[0]*U, float(hat(np.array([t[0]*U]), np.array([t[1]*U]))[0])-.05, t[1]*U]); rock = D['kinds'][i].startswith('rock'); z_ = small_(D['kinds'][i]); small = D['kinds'][i] in ('bush', 'fern', 'plant')
         for j, P in enumerate(PT[i]):
             if not len(P): continue
-            q = P*t[3]; q = np.stack([c*q[:, 0]+s*q[:, 2], q[:, 1], -s*q[:, 0]+c*q[:, 2]], 1)+base
-            if j == 0: cast(q, .11 if not small else .06, .24 if not small else .3, .012, .026 if not small else .008, 3.)
-            else: cast(q, .065, .7, .006, .02 if not rock else .035, 2.5)
+            q = P*t[3]*z_; q = np.stack([c*q[:, 0]+s*q[:, 2], q[:, 1], -s*q[:, 0]+c*q[:, 2]], 1)+base
+            if j == 0: cast(q, (.11 if not small else .06)*z_, .24 if not small else .3, .012, .026 if not small else .008, 3.)
+            else: cast(q, .065*z_, .7, .006, .02 if not rock else .035, 2.5)
     M = json.load(open((_P.SITE+'/assets/map.json'))); kind = dict(tower1=0, tower2=0, tower3=0, rax=2, core=4, fountain=6)
     blds = [(BN[kind[b['kind']]+b['team']], b['x'], b['z'], face(b)) for b in M['buildings']]+[(BN[8+l[3]], l[0], l[1], l[2]) for l in lamps()]
     for n, x, z, ry in blds:
         if not os.path.exists(f'{OUT}/{n}.pkl'): continue
-        o = pickle.load(open(f'{OUT}/{n}.pkl', 'rb')); P = pts(o['V'].astype(float), o['I'], .010 if not n.startswith('core') else .02); s, c = math.sin(ry), math.cos(ry); cast(np.stack([c*P[:, 0]+s*P[:, 2], P[:, 1], -s*P[:, 0]+c*P[:, 2]], 1)+[x*U, float(hat(np.array([x*U]), np.array([z*U]))[0]), z*U], .07, .55, .004, .02, 2.5)
+        o = pickle.load(open(f'{OUT}/{n}.pkl', 'rb')); z_ = small_(n); P = pts(o['V'].astype(float), o['I'], .010 if not n.startswith('core') else .02)*z_; s, c = math.sin(ry), math.cos(ry); cast(np.stack([c*P[:, 0]+s*P[:, 2], P[:, 1], -s*P[:, 0]+c*P[:, 2]], 1)+[x*U, float(hat(np.array([x*U]), np.array([z*U]))[0]), z*U], .07*z_, .55, .004, .02, 2.5)
     A = cv2.resize(A4, (N, N), interpolation=cv2.INTER_CUBIC)
     print('cast', round(time.time()-t0, 1), 's')
+    if table: b = (1-.90*(1-np.exp(-S*.42)))*(.45+.55*np.exp(-A*.045)); print('light on the table', b.mean().round(3)); np.save(W_+'light_table.npy', b.astype(np.float32)); return
     # hills shade themselves
     h = cv2.resize(H, (N, N), interpolation=cv2.INTER_CUBIC)*U; ter = np.zeros((N, N), np.float32); st = 6
     for k in range(1, 46): d = k*st*MPT; sh = cv2.warpAffine(h, np.float32([[1, 0, -KEY[0]*k*st], [0, 1, -KEY[2]*k*st]]), (N, N), borderMode=cv2.BORDER_REPLICATE); ter = np.maximum(ter, np.clip((sh-(h+d*KEY[1]))/.35, 0, 1))
@@ -94,7 +97,7 @@ def u8(a): return np.uint8(np.clip(a*255+.5, 0, 255))
 def rgba(c, a=None): return np.dstack([u8(c), u8(a) if a is not None else np.full(c.shape[:2], 255, np.uint8)])
 def main(tex=True, bake=True, woods=False):
     """woods: only what the forest changes, that is its paint, the light on the ground and world.bin/json"""
-    B = Bin(); J = {}; D = pickle.load(open(W_+'forest.pkl', 'rb')); blds = light() if bake else None; H = np.load(W_+'height.npy'); J['height'] = [B.add(np.round(H*1500).astype(np.int16)), 151]; J['place'] = [B.add(D['place'].astype(np.float32)), len(D['place'])]; J['kinds'] = []; J['lamps'] = [[round(v, 3) for v in l] for l in lamps()]
+    B = Bin(); J = {}; D = pickle.load(open(W_+'forest.pkl', 'rb')); blds = light() if bake else None; bake and light(True); H = np.load(W_+'height.npy'); J['height'] = [B.add(np.round(H*1500).astype(np.int16)), 151]; J['place'] = [B.add(D['place'].astype(np.float32)), len(D['place'])]; J['kinds'] = []; J['lamps'] = [[round(v, 3) for v in l] for l in lamps()]
     def mesh(V, N_, UV, extra, lods, uvs=8.):
         c = (V.max(0)+V.min(0))/2; S = float(np.abs(V-c).max())*1.0001; n = len(V); p = np.zeros((n, 4), np.int16); p[:, :3] = np.round((V-c)/S*32767); nn = np.zeros((n, 4), np.int8); nn[:, :3] = np.round(N_/np.maximum(np.linalg.norm(N_, axis=1, keepdims=True), 1e-6)*127); return dict(n=n, c=[round(float(x), 4) for x in c], s=S, p=B.add(p), nm=B.add(nn), uv=B.add(np.int16(np.clip(UV/uvs, -1, 1)*32767)), x=B.add(extra.astype(np.uint8)), lod=[[B.add(l.astype(np.uint16)), len(l)] for l in lods], us=uvs)
     for k in D['kinds']:
@@ -119,6 +122,6 @@ def main(tex=True, bake=True, woods=False):
             if os.path.exists(f'{OUT}/{n}.pkl'): t = pickle.load(open(f'{OUT}/{n}.pkl', 'rb'))['tex']; y, x = 512*(i//2 % 2), 512*(i % 2); q[len(big)+i//4][y:y+512, x:x+512] = t
         write('builds', q, '8x8')
         write('tiles', [rgba(*(lambda a: (a[..., :3], a[..., 3]*.98+.02))(np.load(W_+n+'.npy').astype(np.float32))) for n in ('grass', 'dirt', 'paving', 'basalt', 'mud', 'litter', 'cliff')], '8x8', q=84); write('nature', [rgba(l[..., :3], l[..., 3]) for l in D['layers']], '6x6', cover=True, leaves=(3, 4, 5, 6)); m = np.load(W_+'macro.npy'); write('macro', [rgba(m)], '8x8', q=90); s = cv2.cvtColor(cv2.imread(W_+'splat.png', -1), cv2.COLOR_BGRA2RGBA); write('splat', [s], '6x6', srgb=False, q=92)
-    if tex and bake or woods: l = np.load(W_+'light.npy'); write('light', [rgba(np.dstack([l[..., 0], l[..., 1], 0*l[..., 0]]))], '8x8', srgb=False, q=90)
+    if tex and bake or woods: l = np.load(W_+'light.npy'); write('light', [rgba(np.dstack([l[..., 0], l[..., 1], np.load(W_+'light_table.npy')]))], '8x8', srgb=False, q=90)
     open(f'{WEB}/world.bin', 'wb').write(B.b); json.dump(J, open(f'{WEB}/world.json', 'w'), separators=(',', ':')); print('world', len(B.b)//1024, 'KB', 'lamps', len(J['lamps']), 'at', len(J['at']))
 if __name__ == '__main__': main('-m' not in sys.argv, '-l' not in sys.argv, '-w' in sys.argv)

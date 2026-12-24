@@ -1,5 +1,5 @@
 // The life-size battlefield: ground, forest, river, buildings, and every fighter on it. Metres; sim units times U.
-import { THREE, G, astcWorks } from './gfx.js';
+import { THREE, G, astcWorks, PALETTE } from './gfx.js';
 import { W, U, mat, Shadows, texture } from './world.js';
 import { Actors, readActors, CASTS } from './actors.js';
 import { Thrown } from './thrown.js';
@@ -10,7 +10,7 @@ import { unseen, shimmer, GROVE } from './abilities.js';
 export const HOP = 2.2;
 export { CAST, TALL, tall };
 const V3 = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), clamp = (v, a, b) => v < a ? a : v > b ? b : v, lerpA = (a, b, t) => { let d = (b - a) % 6.28319; if (d > Math.PI) d -= 6.28319; if (d < -Math.PI) d += 6.28319; return a + d * t; };
-const BUILD = { 13: 'tower_sun', 14: 'tower_dusk', 15: 'rax_sun', 16: 'rax_dusk', 17: 'core_sun', 18: 'core_dusk', 19: 'fountain_sun', 20: 'fountain_dusk' }, WATER = -.56, HALF = 75;
+export const BUILD = { 13: 'tower_sun', 14: 'tower_dusk', 15: 'rax_sun', 16: 'rax_dusk', 17: 'core_sun', 18: 'core_dusk', 19: 'fountain_sun', 20: 'fountain_dusk' }, WATER = -.56, HALF = 75;
 /** each side's fountain is a round pool, as wide as it heals. How high its water stands and how high its floor lies, in paces */
 const POOL = 2.45, FLOOR = 2.29, smooth = (v, a, b) => { const t = clamp((v - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
 
@@ -66,9 +66,7 @@ uniform sampler2DArray tiles; varying vec3 vW; varying vec3 vN; void main(){
 const PROPV = `attribute vec4 aX, iA, iB; attribute vec3 nrm; uniform float uS, uT; uniform vec3 uC; varying vec3 vW; varying vec3 vN; varying vec2 vU; flat varying float vL; varying float vAo; flat varying vec4 vI; vec3 turn(vec3 p, float a){ float s = sin(a), c = cos(a); return vec3(c * p.x + s * p.z, p.y, -s * p.x + c * p.z); }\n`;
 /** The forest is painted by tools/art/foliage.py. Layers: 0-2 bark, 3 broad leaves, 4 long leaves, 5 boughs of a fir, 6 flowers and mushrooms, 7 rock, 8 the leaves behind the leaves, 9 needles.
  *  Leaves are painted in brightness only, and leafy() lays the colour of their side over it. aX: layer, how open it lies to the sky, how far the wind moves it, and a mark: moss on bark and rock; elsewhere 64 = the colour of moss, 127 = grows only on the sunny side, 255 = only on the dusky one */
-const LEAFY = /* glsl */`
-vec3 pal(float l, float s, float t){ return abs(l - 5.) < .5 || l > 8.5 ? (s < .5 ? (t < .5 ? vec3(.088,.232,.084) : t < 1.5 ? vec3(.080,.222,.122) : t < 2.5 ? vec3(.135,.262,.072) : vec3(.104,.270,.096)) : (t < .5 ? vec3(.120,.160,.310) : t < 1.5 ? vec3(.150,.140,.300) : t < 2.5 ? vec3(.098,.176,.285) : vec3(.140,.180,.340))) : s < .5 ? (t < .5 ? vec3(.46,.72,.17) : t < 1.5 ? vec3(.33,.62,.19) : t < 2.5 ? vec3(.66,.74,.17) : vec3(.24,.52,.22)) : (t < .5 ? vec3(.40,.060,.115) : t < 1.5 ? vec3(.21,.085,.255) : t < 2.5 ? vec3(.47,.125,.075) : vec3(.135,.105,.255)); }
-vec3 moss(float s, float v){ return (s < .5 ? vec3(.100,.150,.032) : s > 1.5 ? vec3(.055,.095,.055) : vec3(.065,.080,.150)) * (.25 + 1.7 * v); }
+const LEAFY = PALETTE + /* glsl */`
 /** light on wood (soft 0) and on leaves (soft 1), which let some of it through */
 vec3 lit(vec3 c, vec3 N, vec3 w, float ao, float sun, float soft){ float nl = dot(N, keyDir); vec3 o = c * (mix(gndCol, skyCol, N.y * .5 + .5) * (.30 + .85 * ao) + keyCol * mix(max(nl * .9 + .1, 0.), smoothstep(-.55, 1., nl), soft) * sun * (.22 + .78 * ao)); return o + c * keyCol * pow(max(dot(normalize(w - eye), keyDir), 0.), 3.) * .5 * ao * soft; }
 `;
@@ -118,7 +116,9 @@ const GRASS = [`attribute vec4 iR; attribute vec2 aK; uniform sampler2D heights,
 const SKY = [`varying vec3 vD; void main(){ vD = position; gl_Position = projectionMatrix * viewMatrix * vec4(position * 150. + eye, 1.); gl_Position.z = gl_Position.w; }`, `uniform sampler2D map; varying vec3 vD; void main(){ vec3 d = normalize(vD); float u = atan(d.x, d.z) / 6.28318; vec2 q = vec2(fract(u), 1. - (asin(clamp(d.y, -1., 1.)) * 57.2958 + 8.) / 98.); vec3 c = textureGrad(map, vec2(q.x, clamp(q.y, 0., .995)), vec2(dFdx(d.x), dFdx(d.z)) * .16, vec2(dFdy(d.x), dFdy(d.y)) * .3).rgb; float gy = dot(c, vec3(.3,.59,.11)); c = mix(vec3(gy), c, .86) * mix(1., .74, smoothstep(.1, .7, d.y)); /* far hills fade into the same haze as the trees in front of them */ vec3 a = finish(mix(fogSun, fogDusk, sideOf(eye + d * 60.)) + vec3(.55,.36,.18) * pow(max(dot(d, keyDir), 0.), 6.) * .55); gl_FragColor = vec4(mix(c, a, .62 * (1. - smoothstep(0., .20, d.y))), 1.); }`];
 
 /** A pool of copies of one mesh. Records are 8 floats: x y z yaw, scale a b c */
-class Pool {
+/** one model out of world.bin. d: how it lies in there, I: which of its triangles */
+export function shape(bin, d, I) { const g = new THREE.InstancedBufferGeometry(), at = (T, o, s, i, nm) => new THREE.InterleavedBufferAttribute(new THREE.InterleavedBuffer(new T(bin, o, d.n * s), s), i, 0, nm); d.at ||= { position: at(Int16Array, d.p, 4, 3, true), nrm: at(Int8Array, d.nm, 4, 3, true), uv: at(Int16Array, d.uv, 2, 2, true), aX: at(Uint8Array, d.x, 4, 4, false) }; for (const k in d.at) g.setAttribute(k, d.at[k]); g.setIndex(new THREE.BufferAttribute(I, 1)); return g; }
+export class Pool {
   constructor(g, m, cap, parent, order = 0) { this.b = new THREE.InstancedInterleavedBuffer(new Float32Array(cap * 8), 8); this.b.setUsage(THREE.DynamicDrawUsage); this.all = []; this.cap = cap; this.n = 0; this.root = parent; if (g) this.also(g, m, order); }
   /** one more model at the same places */
   also(g, m, order = 0) { g.setAttribute('iA', new THREE.InterleavedBufferAttribute(this.b, 4, 0)); g.setAttribute('iB', new THREE.InterleavedBufferAttribute(this.b, 4, 4)); g.instanceCount = 0; const o = new THREE.Mesh(g, m); o.frustumCulled = false; o.matrixAutoUpdate = false; o.visible = false; o.renderOrder = order; this.root.add(o); this.all.push(o); return this; }
@@ -158,7 +158,7 @@ export class Field {
     const n = 151, P = new Float32Array(n * n * 3), N = new Float32Array(n * n * 3), H = this.H, at = (x, z) => H[clamp(z, 0, 150) * n + clamp(x, 0, 150)] * U, v = V3(); for (let z = 0; z < n; z++) for (let x = 0; x < n; x++) { const i = (z * n + x) * 3; P[i] = (x - HALF) * U; P[i + 1] = at(x, z); P[i + 2] = (z - HALF) * U; v.set(at(x - 1, z) - at(x + 1, z), 2 * U, at(x, z - 1) - at(x, z + 1)).normalize(); N[i] = v.x; N[i + 1] = v.y; N[i + 2] = v.z; }
     const pa = new THREE.BufferAttribute(P, 3), na = new THREE.BufferAttribute(N, 3), m = mat('ground', ...TERRAIN, { tiles: { value: this.D.tiles }, macro: { value: this.D.macro }, splat: { value: this.D.splat } }), C = 25; for (let cz = 0; cz < 150; cz += C) for (let cx = 0; cx < 150; cx += C) { const I = []; let lo = 1e9, hi = -1e9; for (let z = cz; z < cz + C; z++) for (let x = cx; x < cx + C; x++) { const a = z * n + x; if ((x + z) & 1) I.push(a, a + n, a + 1, a + 1, a + n, a + n + 1); else I.push(a, a + n, a + n + 1, a, a + n + 1, a + 1); lo = Math.min(lo, P[a * 3 + 1]); hi = Math.max(hi, P[a * 3 + 1]); } const g = new THREE.BufferGeometry(); g.setAttribute('position', pa); g.setAttribute('nrm', na); g.setIndex(I); g.boundingSphere = new THREE.Sphere(V3((cx + C / 2 - HALF) * U, (lo + hi) / 2, (cz + C / 2 - HALF) * U), Math.hypot(C * U * .7072, (hi - lo) / 2 + 1)); const t = new THREE.Mesh(g, m); t.matrixAutoUpdate = false; t.renderOrder = .7; this.root.add(t); }
   }
-  geo(d, lod) { const { bin } = this.D, g = new THREE.InstancedBufferGeometry(), at = (T, o, s, i, nm) => new THREE.InterleavedBufferAttribute(new THREE.InterleavedBuffer(new T(bin, o, d.n * s), s), i, 0, nm); d.at ||= { position: at(Int16Array, d.p, 4, 3, true), nrm: at(Int8Array, d.nm, 4, 3, true), uv: at(Int16Array, d.uv, 2, 2, true), aX: at(Uint8Array, d.x, 4, 4, false) }; for (const k in d.at) g.setAttribute(k, d.at[k]); const l = d.lod[Math.min(lod, d.lod.length - 1)]; g.setIndex(new THREE.BufferAttribute(new Uint16Array(bin, l[0], l[1]), 1)); return g; }
+  geo(d, lod) { const l = d.lod[Math.min(lod, d.lod.length - 1)]; return shape(this.D.bin, d, new Uint16Array(this.D.bin, l[0], l[1])); }
   nature(renderer) {
     const { json: J, bin, nature } = this.D, P = new Float32Array(bin, J.place[0], J.place[1] * 6), un = d => ({ uS: { value: d.s }, uC: { value: V3(...d.c) }, uT: { value: d.us }, nature: { value: nature } }), cap = new Array(J.kinds.length).fill(0); this.trees = [];
     for (let i = 0; i < J.place[1]; i++) { const o = i * 6, k = P[o + 4]; cap[k]++; const nm = J.kinds[k].name, tree = k < 12, rock = nm.startsWith('rock'); const hc = this.hAt(P[o], P[o + 1]) * U; let y = hc - .06; if (rock) { const d = J.kinds[k], R = d.s * .78 * P[o + 3] / U, top = (d.c[1] + d.s * .6) * P[o + 3]; let lo = hc; for (let a = 0; a < 12; a++) lo = Math.min(lo, this.hAt(P[o] + Math.cos(a * .5236) * R, P[o + 1] + Math.sin(a * .5236) * R) * U); y = hc - Math.min(hc - lo, top * .72) - .14 * P[o + 3]; } else if (tree) { let lo = hc; for (let a = 0; a < 8; a++) lo = Math.min(lo, this.hAt(P[o] + Math.cos(a * .7854) * .8 * P[o + 3], P[o + 1] + Math.sin(a * .7854) * .8 * P[o + 3]) * U); y -= Math.min(hc - lo, .5) * .8; /* on a slope the roots go deeper, or their ends would stand in the air */ } this.trees.push({ x: P[o] * U, z: P[o + 1] * U, y, r: P[o + 2], s: P[o + 3] * (nm === 'fern' ? 1 : 1), k, t: P[o + 5], side: rock ? P[o + 5] : +(P[o] > P[o + 1]), tree, rock }); }

@@ -17,6 +17,8 @@ WARTABLE_ART=<art folder> python forest.py && python packworld.py -w && python s
 
 `packworld.py` needs numba for the shadows and ARM's `astcenc` for the headset's pictures.
 
+The light map has three parts: red is what lies in the shade, green how open to the sky a place is, and blue is both together for the war table, where trees stand at half their size (`TABLE`). Afterwards take the two maps anew with `node ../dev/maps.mjs`: they are pictures of the table.
+
 ## Rules
 - **Order and number of the kinds are fixed**: 0-3 oaks, 4-6 firs, 7-9 twisted trees, 10-11 dead trees, 12 bush, 13 fern, 14 plant, 15-17 rocks. `field.js` finds them by number.
 - **Places are fixed.** The rules know every tree and rock inside the walls (`assets/map.json`), so `place()` must draw its random numbers in the same order for ever. `tests/woods.mjs` compares both lists.
