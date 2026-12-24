@@ -18,13 +18,15 @@ const PASS = { k: 0, h: 0, gap: 0 };
 export function pass(wx, wy, wz, dx, dy, dz, H) {
   const dw = dx * wx + dy * wy + dz * wz, q = 1 - dy * dy, k = Math.max(0, clamp(q > 1e-4 ? (wy - dy * dw) / q : H / 2, H * .08, H * .94) * dy - dw), h = clamp(wy + k * dy, H * .08, H * .94); PASS.k = k; PASS.h = h; PASS.gap = Math.hypot(wx + dx * k, wy + dy * k - h, wz + dz * k); return PASS;
 }
+/** where his trees walk, seen from where he looks: two before him on either side, two beside him, one behind */
+const BESIDE = [.85, -.85, 1.75, -1.75, PI];
 const angDiff = (a, b) => { let d = (b - a) % (2 * PI); if (d > PI) d -= 2 * PI; if (d < -PI) d += 2 * PI; return d; };
 
 export class Unit {
   constructor() {
     Object.assign(this, { id: 0, kind: 0, team: 0, model: 0, name: '', x: 0, y: 0, px: 0, py: 0, vx: 0, vy: 0, face: 0, pface: 0, radius: .6, hp: 1, maxhp: 1, mp: 0, maxmp: 0, hpr: 0, mpr: 0, armor: 0, mres: 0, dmg: 0, rng: 2, bat: 1, ps: 0, ms: 0, vision: 12,
       alive: true, goldB: 0, xpB: 0, lane: -1, prog: 0, tier: 0, invuln: false, order: 0, ox: 0, oy: 0, target: null, cslot: -1, cx: 0, cy: 0, ct: null, path: null, pathI: 0, repath: 0, think: 0, cd: 0, wind: -1, act: -1, actLen: .6, castt: -1, phase: 0, pphase: 0, amp: 0, flash: 0,
-      stun: 0, root: 0, slowT: 0, slowP: 0, shield: 0, shieldT: 0, invis: 0, quiet: 0, haze: 0, hush: 0, bare: false, nextBonus: 0, hasteT: 0, haste: 0, asT: 0, asB: 0, rageT: 0, regenT: 0, blessT: 0, dashT: 0, dvx: 0, dvy: 0, dashHit: null, dashDmg: 0, dashStun: 0, dashFx: 'slamhit', leap: null, beam: null, fate: null, graceT: 0, graceV: 0, echo: null, side: 0, life: 0, leapAt: -9, knockT: 0, dots: null, fever: 0, feverT: 0,
+      stun: 0, root: 0, slowT: 0, slowP: 0, shield: 0, shieldT: 0, invis: 0, quiet: 0, haze: 0, hush: 0, bare: false, nextBonus: 0, hasteT: 0, haste: 0, asT: 0, asB: 0, rageT: 0, regenT: 0, blessT: 0, dashT: 0, dvx: 0, dvy: 0, dashHit: null, dashDmg: 0, dashStun: 0, dashFx: 'slamhit', leap: null, beam: null, fate: null, graceT: 0, graceV: 0, echo: null, pet: null, side: 0, life: 0, chanTo: null, leapAt: -9, knockT: 0, dots: null, fever: 0, feverT: 0,
       hx: 0, hy: 0, camp: -1, lastHurt: -99, lastHurtHero: -99, lastAttacker: null, deadT: 0, hero: -1, player: false, level: 1, xp: 0, points: 1, gold: 0, worth: 0, kills: 0, deaths: 0, assists: 0, cs: 0, streak: 0, respawn: 0, aspd: 0, ls: 0, crit: 0, spell: 0, cdr: 0, chan: 0,
       bot: false, backAt: 0, blane: 1, foe: null, madT: 0, madAt: 0, retreat: false, twiceT: 0, rise: null, bthink: 0, an: 0, cn: 0, cs2: 0, sn: 0, gvx: 0, gvy: 0, fp: false, fpT: null, fpAt: -9, fpP: null, fpO: null, fpW: .32, fpR: 1, free: false, bath: false });
     this.ranks = [0, 0, 0, 0]; this.cds = [0, 0, 0, 0]; this.items = []; this.next = []; this.hurtBy = new Map();
@@ -41,7 +43,7 @@ export class Unit {
 export class Sim {
   constructor(map, { pick = -1, diff = 1, seed = 1, allBots = false, teams = null, sight = 1 } = {}) {
     this.map = map; this.diff = diff; this.sight = sight; this.towerH = 5.6; this.s = seed >>> 0 || 1;
-    Object.assign(this, { time: 0, tick: 0, units: [], heroes: [], builds: [], projs: [], zones: [], lit: [], corpses: [], events: [], cmds: [], nextId: 1, waveT: START, wave: 0, camps: [], bossT: 150 + START, boss: null, runeT: START, runeN: 0, winner: -1, score: [0, 0], player: null, me: 0, planT: 3, blood: false });
+    Object.assign(this, { time: 0, tick: 0, units: [], heroes: [], builds: [], projs: [], zones: [], stags: [], lit: [], corpses: [], events: [], cmds: [], nextId: 1, waveT: START, wave: 0, camps: [], bossT: 150 + START, boss: null, runeT: START, runeN: 0, winner: -1, score: [0, 0], player: null, me: 0, planT: 3, blood: false });
     this.plan = [{ mode: 'lane', lane: 1 }, { mode: 'lane', lane: 1 }]; this.core = [null, null]; this.raxDown = [[false, false, false], [false, false, false]];
     this.lanes = map.lanes.map(l => l.map(p => ({ x: p[0], y: p[1] })));
     this.laneLen = this.lanes.map(l => { const d = [0]; for (let i = 1; i < l.length; i++) d.push(d[i - 1] + dist(l[i], l[i - 1])); return d; });
@@ -69,7 +71,7 @@ export class Sim {
   draft(pick) {
     const pool = HEROES.map((_, i) => i).filter(i => i !== pick); for (let i = pool.length - 1; i > 0; i--) { const j = Math.floor(this.rnd() * (i + 1)); [pool[i], pool[j]] = [pool[j], pool[i]]; }
     const t = pick >= 0 ? [pick] : []; const need = f => { if (!t.some(f)) { const k = pool.findIndex(f); t.push(pool.splice(k, 1)[0]); } };
-    need(h => h === 0 || h === 4); need(h => h === 1 || h === 3 || h === 8 || h === 9); need(h => HEROES[h].lane === 'mid'); while (t.length < 5) t.push(pool.shift());
+    need(h => h === 0 || h === 4); need(h => h === 1 || h === 3 || h === 8 || h === 9 || h === 11); need(h => HEROES[h].lane === 'mid'); while (t.length < 5) t.push(pool.shift());
     return t;
   }
   assign(team, t) {
@@ -107,6 +109,21 @@ export class Sim {
   echo(u, side, share, life) {
     const a = PI / 2 - u.face - side * 1.35, p = this.openNear(u.x + Math.cos(a) * 1.8, u.y + Math.sin(a) * 1.8), e = this.make(K.RANGED, u.team, p.x, p.y);
     Object.assign(e, { echo: u, side, life, model: u.model, name: u.name, maxhp: u.maxhp * .34, dmg: u.dmg * share, rng: u.rng - .5, bat: u.bat, aspd: u.aspd, ps: u.ps, ms: u.ms + .6, armor: u.armor, mres: u.mres, radius: .7, vision: 9, face: u.face, pface: u.face, think: 0 }); e.hp = e.maxhp; this.fx('echo', p.x, p.y, 1.2); return e;
+  }
+  /** A young tree that woke for u and walks with them: a creep of their side for towers and for everybody who meets it. What it strikes and fells is theirs. side: its place beside them, 0 to 4 */
+  sprout(u, side, dmg, hp) {
+    const a = PI / 2 - u.face - BESIDE[side], p = this.openNear(u.x + Math.cos(a) * 2.4, u.y + Math.sin(a) * 2.4), e = this.make(K.MELEE, u.team, p.x, p.y);
+    Object.assign(e, { pet: u, side, life: Ab.GROVE.life, model: 60, name: 'Treeling', maxhp: hp, hp, dmg, rng: 2.1, bat: 1, ms: 5.6, armor: 1, radius: .55, vision: 10, goldB: 18, xpB: 20, face: u.face, pface: u.face, think: 0, stun: .35 }); this.fx('sprout', p.x, p.y, 1, e.id); return e;
+  }
+  /** The white stag. It begins at u and goes for one enemy after the other, n of them at most, a little harder each time */
+  stag(u, dmg, n) { const g = { id: this.nextId++, src: u, team: u.team, x: u.x, y: u.y, px: u.x, py: u.y, k: 0, pk: 0, n, dmg, hit: new Set(), dead: false }; if (!this.quarry(g)) return null; this.stags.push(g); this.ev('stag', g.id, u.x, u.y, u.team, u.player); return g; }
+  /** its next leap, from where it is. A long one takes longer, but it is never far away for long */
+  quarry(g) { const t = Ab.quarry(this, g.src, g.x, g.y, g.hit); if (!t) return false; const d = Math.hypot(t.x - g.x, t.y - g.y); Object.assign(g, { t, fx: g.x, fy: g.y, k: 0, pk: 0, T: Math.max(.3, d / Ab.GROVE.stag), far: d }); return true; }
+  hunt() {
+    for (const g of this.stags) {
+      const t = g.t; g.px = g.x; g.py = g.y; g.pk = g.k; g.k = Math.min(1, g.k + DT / g.T); g.x = g.fx + (t.x - g.fx) * g.k; g.y = g.fy + (t.y - g.fy) * g.k; if (g.k < 1 - 1e-6) continue; g.hit.add(t.id);
+      if (t.alive) { this.reveal(g.team, t.x, t.y, 5, 2); this.fx('stag', t.x, t.y, 1.6, t.id, +!!g.src.player); this.damage(g.src, t, g.dmg, 1); g.dmg *= Ab.GROVE.grow; g.n--; } if (this.winner >= 0 || g.n <= 0 || !this.quarry(g)) { g.dead = true; this.fx('stagend', g.x, g.y, 1.4, g.id); } else g.pk = 0;
+    } if (this.stags.length) this.stags = this.stags.filter(g => !g.dead);
   }
   neutral(kind, x, y, camp) {
     const u = this.make(kind, 2, x, y), m = this.time / 60; u.camp = camp; u.vision = 0; u.ms = 5.2; u.face = u.pface = this.rnd() * 6.283;
@@ -194,7 +211,7 @@ export class Sim {
     if (!t.alive || t.invuln || this.winner >= 0) return;
     if (typ === 0) amt *= 1 - .06 * t.armor / (1 + .06 * Math.abs(t.armor)); else if (typ === 1) amt *= 1 - t.mres;
     if (src) {
-      if (src.blessT > 0) amt *= 1.15; if (src.team === 1 && src.kind === K.HERO) amt *= [.8, 1, 1.1][this.diff];
+      if (src.blessT > 0) amt *= 1.15; if (src.team === 1 && (src.kind === K.HERO || src.pet)) amt *= [.8, 1, 1.1][this.diff];
       if (t.isBuilding) { if (src.kind === K.SIEGE) amt *= 2.4; else if (src.kind === K.HERO && !isAttack) amt *= .4; if (t.tier > 1 && !this.creepsNear(t.x, t.y, src.team, 15)) { amt *= .3; if (src.player && isAttack) this.ev('scratch'); } } else if (t.kind === K.HERO && src.isCreep) amt *= .75;
     }
     if (t.shield > 0) { const a = Math.min(t.shield, amt); t.shield -= a; amt -= a; }
@@ -202,7 +219,7 @@ export class Sim {
     if (t.fate && src && src.team === t.fate.src.team) t.fate.taken += Math.min(amt, t.hp);
     t.hp -= amt; t.lastHurt = this.time; if (t.flash === 0) t.flash = 1;
     if (src) {
-      t.lastAttacker = src;
+      if (src.pet && t.kind === K.HERO) { t.hurtBy.set(src.pet.id, this.time); t.lastHurtHero = this.time; } t.lastAttacker = src.pet || src;
       if (src.kind === K.HERO) {
         if (t.kind === K.HERO && isAttack) this.madden(src, t);
         if (t.kind === K.HERO) { t.hurtBy.set(src.id, this.time); t.lastHurtHero = this.time; if (isAttack) for (const b of this.builds) if (b.kind === K.TOWER && b.alive && b.team === t.team && dist(b, src) < b.rng + 1 && dist(t, b) < b.rng + 4) b.target = src; }
@@ -210,20 +227,20 @@ export class Sim {
       } else if (t.player) this.ev('num', t.x, t.y, amt | 0, 2);
       if (t.team === 2 && !t.target) for (const u of this.near(t.x, t.y, 8)) if (u.team === 2 && u.camp === t.camp && !u.target) u.target = src;
     }
-    if (t.hp <= 0) this.kill(src, t);
+    if (t.hp <= 0) this.kill(src && src.pet || src, t);          // what his trees fell is his
   }
   /** The creeps around a hero who strikes one of theirs turn on him for a moment, only catapults do not bother. Against beginners only the creeps of the player's own side do it */
   madden(src, t) {
-    if (this.time < src.madAt || !this.diff && src.team === 0) return; let n = 0; for (const c of this.near(src.x, src.y, 8)) if (c.isCreep && c.kind !== K.SIEGE && c.team === t.team) { c.foe = src; c.madT = this.time + 1.5; n++; }
+    if (this.time < src.madAt || !this.diff && src.team === 0) return; let n = 0; for (const c of this.near(src.x, src.y, 8)) if (c.isCreep && !c.pet && c.kind !== K.SIEGE && c.team === t.team) { c.foe = src; c.madT = this.time + 1.5; n++; }
     if (n) { src.madAt = this.time + 3; this.ev('mad', src.id, t.id); }
   }
   heal(t, v) { if (t.alive) t.hp = Math.min(t.maxhp, t.hp + v); }
   creepsNear(x, y, team, r) { for (const u of this.near(x, y, r)) if (u.team === team && u.isCreep) return true; return false; }          // echoes do not count: a tower is not fooled
-  /** an echo goes back into the book: no body, no gold, nobody's kill */
-  fade(e) { e.alive = false; e.hp = 0; this.fx('echoend', e.x, e.y, 1.2); }
+  /** an echo goes back into the book, a tree falls asleep again: no body, no gold, nobody's kill */
+  fade(e) { e.alive = false; e.hp = 0; this.fx(e.pet ? 'wither' : 'echoend', e.x, e.y, 1.2, e.id); }
   kill(src, t) {
     if (t.echo) { this.fade(t); return; } const twice = t.twiceT > 0;
-    Object.assign(t, { alive: false, hp: 0, deadT: 0, target: null, order: 0, wind: -1, castt: -1, chan: 0, dashT: 0, leap: null, beam: null, fate: null, graceT: 0, knockT: 0, dots: null, ct: null }); t.next.length = 0; const foe = t.team < 2 ? 1 - t.team : src ? src.team : 0; if (t.kind !== K.HERO) this.corpses.push(t);
+    Object.assign(t, { alive: false, hp: 0, deadT: 0, target: null, order: 0, wind: -1, castt: -1, chan: 0, chanTo: null, dashT: 0, leap: null, beam: null, fate: null, graceT: 0, knockT: 0, dots: null, ct: null }); t.next.length = 0; const foe = t.team < 2 ? 1 - t.team : src ? src.team : 0; if (t.kind !== K.HERO) this.corpses.push(t);
     if (twice) {          // it counts for nothing and nobody is paid
       Object.assign(t, { twiceT: 0, respawn: 5, rise: this.openNear(t.x, t.y), invis: 0, shield: 0, stun: 0, root: 0, rageT: 0, blessT: 0, fever: 0, feverT: 0 }); t.hurtBy.clear(); this.reveal(t.team, t.x, t.y, 12, 5); this.ev('twice', t.x, t.y, t.id);
     } else if (t.kind === K.HERO) {
@@ -258,7 +275,7 @@ export class Sim {
     if (this.winner < 0) { this.spawns(); if (this.planT <= 0) { Bots.strategy(this); this.planT = 2.5; } this.planT -= DT; }
     if (this.tick % 5 === 0) this.vision(); if (this.tick % 2 === 0) this.fogStep();
     for (let j = 0, n = this.units.length; j < n; j++) { const u = this.units[this.tick & 1 ? n - 1 - j : j]; if (u.alive) this.unit(u); else if (u.kind === K.HERO) this.deadHero(u); }
-    this.projectiles(); this.zoneTick(); this.units = this.units.filter(u => u.alive || u.kind === K.HERO || u.isBuilding);
+    this.projectiles(); this.zoneTick(); this.hunt(); this.units = this.units.filter(u => u.alive || u.kind === K.HERO || u.isBuilding);
     for (const c of this.corpses) c.deadT += DT; this.corpses = this.corpses.filter(c => c.deadT <= (c.isBuilding ? 2.2 : .9));
   }
   deadHero(u) { u.deadT += DT; u.respawn -= DT; if (u.bot && this.tick % 20 === 0) Bots.shop(this, u); if (u.respawn <= 0 && this.winner < 0) { const p = u.rise || this.spawnPos(u.team, u.slot), up = !!u.rise; u.rise = null; Object.assign(u, { alive: true, x: p.x, y: p.y, px: p.x, py: p.y, hp: u.maxhp, mp: u.maxmp, retreat: false, path: null, act: -1, slowT: 0 }); this.ev('respawn', u.x, u.y, u.id, up); } }
@@ -274,7 +291,7 @@ export class Sim {
     if (u.flash > 0) { u.flash -= DT * 6; if (u.flash <= 0) u.flash = -2.4; } else u.flash = Math.min(0, u.flash + DT * 6);
     if (u.act >= 0) { u.act += DT; if (u.act > u.actLen) u.act = -1; } u.vx = u.vy = 0;
     if (u.isBuilding) { if (u.kind === K.TOWER || u.kind === K.FOUNTAIN) this.tower(u); if (u.kind === K.CORE && this.time - u.lastHurt > 8) u.hp = Math.min(u.maxhp, u.hp + 6 * DT); return; }
-    if (u.echo) { u.life -= DT; if (u.life <= 0 || !u.echo.alive) { this.fade(u); return; } }
+    if (u.echo || u.pet) { u.life -= DT; if (u.life <= 0 || u.echo && !u.echo.alive) { this.fade(u); return; } }
     u.hp = Math.min(u.maxhp, u.hp + u.hpr * DT);
     if (u.dots) { for (const d of u.dots) { d.t -= DT; d.next -= DT; if (d.next <= 0) { d.next += 1; this.damage(d.src, u, d.dmg, 1); this.fx('sting', u.x, u.y); if (!u.alive) return; } } if (u.dots) { u.dots = u.dots.filter(d => d.t > 0); if (!u.dots.length) u.dots = null; } }
     if (u.kind === K.HERO) this.heroTick(u); if (u.beam && !u.canAct()) this.unbeam(u);
@@ -288,7 +305,7 @@ export class Sim {
         if (u.next.length && u.order !== O.CAST) Ab.begin(u, u.next.shift()); if (u.bot && this.winner < 0) { u.bthink -= DT; if (u.bthink <= 0) { u.bthink = .22; Bots.think(this, u); } }
         if (u.chan > 0 && u.order !== O.CHANNEL) this.stay(u); this.orders(u);          // whatever else he turned to, the way home is off
       }
-      else if (u.team === 2) this.neutralAi(u); else if (u.echo) this.echoAi(u); else this.creepAi(u);
+      else if (u.team === 2) this.neutralAi(u); else if (u.echo) this.echoAi(u); else if (u.pet) this.petAi(u); else this.creepAi(u);
     } else u.wind = -1;
     const sp = Math.hypot(u.vx, u.vy), mv = Math.min(1, sp / Math.max(u.ms, .1)), d = DT * 6; u.amp += clamp(mv - u.amp, -d, d); u.phase += sp * DT * (u.kind === K.BOSS ? 1 : 2.1);
   }
@@ -317,8 +334,25 @@ export class Sim {
     const o = u.echo; u.think -= DT; if (u.think <= 0) { u.think = .25; const w = o.fp && this.tick - o.fpAt < 10 ? o.fpT : o.target; u.target = w && w.team !== u.team && this.canHit(u, w) && dist(w, u) < u.rng + 5 ? w : this.acquire(u, u.rng + 1); }
     if (u.target && this.canHit(u, u.target) && dist(u, o) < 14) { this.attack(u, u.target); return; } const a = PI / 2 - o.face - u.side * 2, x = o.x + Math.cos(a) * 2, y = o.y + Math.sin(a) * 2; if (Math.hypot(u.x - x, u.y - y) > .8) this.walkTo(u, x, y, .5);
   }
-  /** breaks off a recall */
-  stay(u) { u.chan = 0; if (u.order === O.CHANNEL) u.order = O.IDLE; this.ev('recall_stop', u.id); }
+  /** A tree goes for whatever he goes for, or else for whoever comes close, and otherwise walks at his side. Once he is far away or has fallen it marches down the nearest lane like any creep, until he comes near again */
+  petAi(u) {
+    const o = u.pet, d = o.alive ? dist(u, o) : 1e9, by = d < (u.lane < 0 ? Ab.GROVE.stray : Ab.GROVE.stray * .6); if (by) u.lane = -1; else if (u.lane < 0) { let bd = 1e9; for (let l = 0; l < 3; l++) { const q = dist(u, this.lanePos(l, u.team, this.laneProg(l, u.team, u.x, u.y))); if (q < bd) { bd = q; u.lane = l; } } u.think = 0; }
+    u.think -= DT; if (u.think <= 0) {
+      u.think = .25; const w = by ? o.fp && this.tick - o.fpAt < 10 && o.fpT || o.target : null, ok = e => this.canHit(u, e) && e.team !== u.team && (!by || dist(e, o) < 13); u.target = w && ok(w) && dist(w, u) < 12 ? w : ok(u.target) && u.target.team !== 2 && dist(u, u.target) < 8 && this.inRange(u, u.target) ? u.target : this.acquire(u, 7); if (u.target && !ok(u.target)) u.target = null; u.ms = by && !u.target ? Math.max(5.6, o.speed() + 1.3) : by ? 5.6 : 5; if (!by) u.prog = this.laneProg(u.lane, u.team, u.x, u.y);
+    }
+    if (u.target && this.canHit(u, u.target)) { this.attack(u, u.target); return; } if (!by) { const L = this.laneLen[u.lane].at(-1), p = this.lanePos(u.lane, u.team, Math.min(L, u.prog + 4)); if (dist(u, p) > 7) this.walkTo(u, p.x, p.y, .5); else this.moveDir(u, p.x, p.y, .5); u.prog = Math.min(L, Math.max(u.prog, this.laneProg(u.lane, u.team, u.x, u.y))); return; }
+    const a = PI / 2 - o.face - BESIDE[u.side], x = o.x + Math.cos(a) * 2.6, y = o.y + Math.sin(a) * 2.6; if (Math.hypot(u.x - x, u.y - y) > .9) this.walkTo(u, x, y, .5);
+  }
+  /** The thorns of a ring stand between whoever is inside and whoever is outside, for the other side only: nobody walks through them. Blinks, leaps and shoves go over them. P: a spot u is about to stand on, and where the thorns leave them instead */
+  fence(u, P) {
+    for (const z of this.zones) {
+      if (!z.held || z.dead || z.src.team === u.team || u.kind === K.BOSS) continue; const dx = P.x - z.x, dy = P.y - z.y, d = Math.hypot(dx, dy) || .01, inside = z.held.has(u.id); if (inside ? d <= z.r - .4 : d >= z.r + .5) continue; const k = (inside ? z.r - .4 : z.r + .5) / d, x = z.x + dx * k, y = z.y + dy * k; if (!this.solid(x, y)) { P.x = x; P.y = y; }
+    } return P;
+  }
+  /** Once a tick for every ring: whoever was carried over the thorns belongs on the other side from now on, everybody else is held. Nobody can walk so far in one tick that it looks like a blink */
+  thorns(z) { for (const e of this.near(z.x, z.y, z.r + 1)) { if (e.team === z.src.team || e.isBuilding || e.kind === K.BOSS) continue; const d = dist(e, z), fly = e.dashT > 0 || e.knockT > 0, was = z.held.has(e.id), now = fly ? d <= z.r : was ? d < z.r + .4 : d < z.r - .3; if (now && !was) z.held.add(e.id); else if (was && !now) z.held.delete(e.id); if (!fly) this.fence(e, e); } for (const id of z.held) { const e = this.byId(id); if (!e || !e.alive || dist(e, z) > z.r + .4) z.held.delete(id); } }
+  /** breaks off a recall, or the way through the roots */
+  stay(u) { u.chan = 0; u.chanTo = null; if (u.order === O.CHANNEL) u.order = O.IDLE; this.ev('recall_stop', u.id); }
   stunUnit(e, t) { if (e.isBuilding) return; if (e.kind === K.BOSS) t *= .4; e.stun = Math.max(e.stun, t); e.wind = -1; e.castt = -1; if (e.chan > 0) this.stay(e); }
   slowUnit(e, p, t) { if (e.isBuilding) return; if (e.slowT <= 0 || p >= e.slowP) e.slowP = p; e.slowT = Math.max(e.slowT, t); }
   // ---------------------------------------------------------------- movement and attacks
@@ -326,7 +360,7 @@ export class Sim {
   moveDir(u, tx, ty, stop = .12) {
     const dx = tx - u.x, dy = ty - u.y, L = Math.hypot(dx, dy); if (L <= stop) return true; const a = Math.atan2(dy, dx); if (u.root > 0) { this.turn(u, a); return false; }
     const sp = u.speed(), ux = dx / L, uy = dy / L; let px = 0, py = 0;
-    for (const o of this.cellOf(u)) { if (o === u || !o.alive || o.isBuilding) continue; const vx = u.x - o.x, vy = u.y - o.y, m = u.radius + o.radius, q = Math.hypot(vx, vy); if (q < m && q > .001) { const s = -uy * vx + ux * vy >= 0 ? .55 : -.55, k = o.vx === 0 && o.vy === 0 ? 1 : .2, f = (m - q) / m * 1.3 / q; px += vx * f - uy * s * k; py += vy * f + ux * s * k; } }
+    for (const o of this.cellOf(u)) { if (o === u || !o.alive || o.isBuilding || o.pet === u) continue; const vx = u.x - o.x, vy = u.y - o.y, m = u.radius + o.radius, q = Math.hypot(vx, vy); if (q < m && q > .001) { const s = -uy * vx + ux * vy >= 0 ? .55 : -.55, k = o.vx === 0 && o.vy === 0 ? 1 : .2, f = (m - q) / m * 1.3 / q; px += vx * f - uy * s * k; py += vy * f + ux * s * k; } }
     let vx = ux + px, vy = uy + py; const vl = Math.hypot(vx, vy); if (vl > 1) { vx /= vl; vy /= vl; } vx *= sp * DT; vy *= sp * DT; if (Math.hypot(vx, vy) > L) { vx = dx; vy = dy; } let nx = u.x + vx, ny = u.y + vy;
     if (this.solid(nx, ny) && !this.solid(u.x, u.y)) { if (!this.solid(nx, u.y)) ny = u.y; else if (!this.solid(u.x, ny)) nx = u.x; else { nx = u.x; ny = u.y; } }
     u.vx = (nx - u.x) / DT; u.vy = (ny - u.y) / DT; u.x = nx; u.y = ny; this.turn(u, a); return Math.hypot(nx - tx, ny - ty) <= stop;
@@ -339,7 +373,7 @@ export class Sim {
   canHit(u, t) { return !!t && t.alive && !t.invuln && (u.kind === K.FOUNTAIN || (u.team < 2 ? this.seen(t, u.team) : t.invis <= 0)); }
   attack(u, t, chase = true) {
     if (this.inRange(u, t)) { this.turn(u, Math.atan2(t.y - u.y, t.x - u.x)); if (u.cd <= 0) { const at = u.attackTime(); u.target = t; u.wind = .32 * Math.min(1, at); u.an++; u.act = 0; u.actLen = clamp(at * .85, .3, .75); u.cd = at; if (!u.ps) this.ev('swing', u.x, u.y, u.kind, u.hero, u.player); } }
-    else if (chase) { if (u.kind === K.HERO || u.echo) this.walkTo(u, t.x, t.y); else this.moveDir(u, t.x, t.y); }
+    else if (chase) { if (u.kind === K.HERO || u.echo || u.pet) this.walkTo(u, t.x, t.y); else this.moveDir(u, t.x, t.y); }
   }
   windup(u) {
     u.wind -= DT; let t = u.target; if (!t || !t.alive) { if (u.fp && (!u.ps || u.fpP)) { u.free = true; t = u.target = null; } else { u.wind = -1; return; } } if (!u.fp) this.turn(u, Math.atan2(t.y - u.y, t.x - u.x)); if (u.wind >= 0) return; u.wind = -1;
@@ -371,7 +405,7 @@ export class Sim {
   }
   strike(u, t, d, crit = false) { if (!t.alive) return; this.damage(u.echo || u, t, d, 0, true); if (u.ls > 0 && !t.isBuilding) this.heal(u, d * u.ls); this.ev('hit', t.x, t.y, u.kind === K.HERO, crit, u.player, u.kind, u.hero, t.kind, t.player); }
   /** who the person inside this hero means right now, if they can be struck from here */
-  meant(u) { const t = u.fpT; return t && this.tick - u.fpAt <= 1 && this.canHit(u, t) && (t.team !== u.team || t.hpf <= .5) && this.inRange(u, t, .5) ? t : null; }
+  meant(u) { const t = u.fpT; return t && this.tick - u.fpAt <= 1 && this.canHit(u, t) && (t.team !== u.team || t.hpf <= .5 && !t.pet) && this.inRange(u, t, .5) ? t : null; }
   /** Attacks for a hero someone is standing inside: whenever the trigger asks, whether anybody is there or not. Throwers let fly at the one they point at, or straight down the line of the hand. A blade swings at whoever stands before it, or through the air, and a swing at nobody never costs a real one. */
   hands(u) {
     if (u.order === O.CAST) { Ab.approach(this, u); return; } const asked = !!u.fpR && this.tick - u.fpAt <= 1; if (u.order === O.CHANNEL) { if (!asked) return false; this.stay(u); } u.order = O.IDLE; if (!asked) return true; const thr = u.ps > 0, t = this.meant(u); if (u.cd > 0 && !(t && u.free && !thr) || !t && thr && !u.fpP) return true;
@@ -381,18 +415,18 @@ export class Sim {
       A friend in your way slides you along no faster than you walk yourself: whoever stands still in the lane is walked around, never carried off by their own creeps */
   glide(u, vx, vy, dt, push = 1) {
     if (!u.alive || !u.canAct() || u.root > 0) { u.gvx = u.gvy = 0; return; } const L = Math.hypot(vx, vy), busy = u.wind >= 0 || u.castt >= 0 || u.beam, cap = u.speed() * (busy ? .6 : 1); if (L > cap && push === 1) { vx *= cap / L; vy *= cap / L; } if (L > .6 && u.chan > 0) this.stay(u);
-    let x = u.x + vx * dt, y = u.y + vy * dt; for (const o of this.near(u.x, u.y, 1.6)) { if (o === u || o.isBuilding || o.team !== u.team && Ab.unseen(o)) continue; const dx = x - o.x, dy = y - o.y, m = (u.radius + o.radius) * (o.team === u.team ? .8 : 1.05), q = Math.hypot(dx, dy); if (q < m && q > .001) { const k = Math.min(m - q, (o.team === u.team ? Math.min(3.4, L) : 3.4) * dt) / q; x += dx * k; y += dy * k; } }
+    let x = u.x + vx * dt, y = u.y + vy * dt; for (const o of this.near(u.x, u.y, 1.6)) { if (o === u || o.isBuilding || o.pet === u || o.team !== u.team && Ab.unseen(o)) continue; const dx = x - o.x, dy = y - o.y, m = (u.radius + o.radius) * (o.team === u.team ? .8 : 1.05), q = Math.hypot(dx, dy); if (q < m && q > .001) { const k = Math.min(m - q, (o.team === u.team ? Math.min(3.4, L) : 3.4) * dt) / q; x += dx * k; y += dy * k; } }
     for (let i = 0; i < 2; i++) { const cx = Math.floor(x + 60), cy = Math.floor(y + 60); for (let b = -1; b < 2; b++) for (let a = -1; a < 2; a++) { const X = cx + a, Y = cy + b; if (X < 0 || Y < 0 || X > 119 || Y > 119 || !this.blocked[Y * 120 + X]) continue; const dx = x - (X - 59.5), dy = y - (Y - 59.5), q = Math.hypot(dx, dy), m = .90; if (q < m) { if (q < .01) { x += m; continue; } x += dx * (m - q) / q; y += dy * (m - q) / q; } } }
-    x = clamp(x, -56.6, 56.6); y = clamp(y, -56.6, 56.6); const k = 1 / Math.max(dt, .001); u.gvx = (x - u.x) * k; u.gvy = (y - u.y) * k; u.x = x; u.y = y;
+    if (this.zones.length) ({ x, y } = this.fence(u, { x, y })); x = clamp(x, -56.6, 56.6); y = clamp(y, -56.6, 56.6); const k = 1 / Math.max(dt, .001); u.gvx = (x - u.x) * k; u.gvy = (y - u.y) * k; u.x = x; u.y = y;
   }
   orders(u) {
     if (u.fp && this.hands(u) !== false) return;
     switch (u.order) {
       case O.MOVE: if (this.walkTo(u, u.ox, u.oy)) u.order = O.IDLE; break;
-      case O.ATTACK: if (!this.canHit(u, u.target) || u.target.team === u.team && u.target.hpf > .5) { u.order = O.IDLE; u.target = null; } else this.attack(u, u.target); break;
+      case O.ATTACK: if (!this.canHit(u, u.target) || u.target.team === u.team && (u.target.hpf > .5 || u.target.pet)) { u.order = O.IDLE; u.target = null; } else this.attack(u, u.target); break;
       case O.AMOVE: u.think -= DT; if (u.think <= 0) { u.think = .25; u.target = this.acquire(u, u.rng + 2.5); } if (u.target && this.canHit(u, u.target)) this.attack(u, u.target); else if (this.walkTo(u, u.ox, u.oy)) u.order = O.IDLE; break;
       case O.CAST: Ab.approach(this, u); break;
-      case O.CHANNEL: if (u.chan <= 0) { u.order = O.IDLE; break; } u.chan -= DT; if (u.chan <= 0) { let p = this.spawnPos(u.team, u.slot); const b = u.out && this.front(u); if (b) { const h = HOME[u.team], L = dist(b, h); p = this.openNear(b.x + (h.x - b.x) / L * 5, b.y + (h.y - b.y) / L * 5); u.outAt = this.time + 60; } this.ev('blink', u.x, u.y); u.x = u.px = p.x; u.y = u.py = p.y; this.ev('blink', u.x, u.y); u.order = O.IDLE; this.ev('recalled', u.id, b ? b.lane : -1); } break;
+      case O.CHANNEL: if (u.chan <= 0) { u.order = O.IDLE; break; } u.chan -= DT; if (u.chan <= 0 && u.chanTo) { const w = u.chanTo; u.chanTo = null; u.chan = 0; u.order = O.IDLE; Ab.arrive(this, u, w); break; } if (u.chan <= 0) { let p = this.spawnPos(u.team, u.slot); const b = u.out && this.front(u); if (b) { const h = HOME[u.team], L = dist(b, h); p = this.openNear(b.x + (h.x - b.x) / L * 5, b.y + (h.y - b.y) / L * 5); u.outAt = this.time + 60; } this.ev('blink', u.x, u.y); u.x = u.px = p.x; u.y = u.py = p.y; this.ev('blink', u.x, u.y); u.order = O.IDLE; this.ev('recalled', u.id, b ? b.lane : -1); } break;
       default: u.think -= DT; if (u.think <= 0 && u.invis <= 0 && !u.bot) { u.think = .3; u.target = this.acquire(u, u.rng); } if (u.target && u.invis <= 0 && this.canHit(u, u.target) && u.target.team !== u.team && this.inRange(u, u.target)) this.attack(u, u.target, false);
     }
   }
@@ -423,7 +457,7 @@ export class Sim {
     }
     this.projs = this.projs.filter(p => !p.dead);
   }
-  zoneTick() { for (const z of this.zones) { if (z.follow) { z.x = z.follow.x; z.y = z.follow.y; if (!z.follow.alive && (z.follow === z.src || z.eff === 'foretell')) { z.dead = true; continue; } } z.t += DT; z.next -= DT; if (z.next <= 0) { z.next += z.every; Ab.zoneHit(this, z); } if (z.t >= z.life) z.dead = true; } this.zones = this.zones.filter(z => !z.dead); }
+  zoneTick() { for (const z of this.zones) { if (z.held) this.thorns(z); if (z.follow) { z.x = z.follow.x; z.y = z.follow.y; if (!z.follow.alive && (z.follow === z.src || z.eff === 'foretell')) { z.dead = true; continue; } } z.t += DT; z.next -= DT; if (z.next <= 0) { z.next += z.every; Ab.zoneHit(this, z); } if (z.t >= z.life) z.dead = true; } this.zones = this.zones.filter(z => !z.dead); }
   // ---------------------------------------------------------------- player commands
   command(c) {
     const u = this.player; if (!u || this.winner >= 0) return; if (c[0] === 'buy') this.ev('ui', this.buy(u, c[1]) ? 'buy' : 'error'); else if (c[0] === 'sell') { this.sell(u, c[1]); this.ev('ui', 'gold'); } else if (c[0] === 'rank') this.ev('ui', this.rankUp(u, c[1]) ? 'level' : 'error');
@@ -434,6 +468,6 @@ export class Sim {
   /** the tower furthest out on a hero's own road, or on another road once those have fallen */
   front(u) { let b = null, s = 99; for (const t of this.builds) { const k = (t.lane === u.blane ? 0 : 10) + t.tier; if (t.kind === K.TOWER && t.alive && t.team === u.team && t.tier < 3 && k < s) { s = k; b = t; } } return b; }
   /** On the field: home into the fountain. In the fountain: out to your front tower, once a minute */
-  startRecall(u) { const out = dist(u, HOME[u.team]) < SPRING + .5, no = !out ? 0 : !this.front(u) ? -1 : Math.max(0, Math.ceil((u.outAt || 0) - this.time)); if (no) { this.ev('out_no', u.id, no); return; } u.out = out; if (u.beam) this.unbeam(u); Object.assign(u, { order: O.CHANNEL, chan: 3.5, target: null, wind: -1, fpAt: -9 }); this.ev('recall', u.x, u.y, u.id); }
+  startRecall(u) { const out = dist(u, HOME[u.team]) < SPRING + .5, no = !out ? 0 : !this.front(u) ? -1 : Math.max(0, Math.ceil((u.outAt || 0) - this.time)); if (no) { this.ev('out_no', u.id, no); return; } u.out = out; if (u.beam) this.unbeam(u); Object.assign(u, { order: O.CHANNEL, chan: 3.5, chanTo: null, target: null, wind: -1, fpAt: -9 }); this.ev('recall', u.x, u.y, u.id); }
   byId(i) { return i < 0 ? null : this.units.find(u => u.id === i) || null; }
 }
