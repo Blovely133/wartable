@@ -4,7 +4,7 @@ A five-a-side hero battle you fight from inside your hero, in a VR headset's bro
 
 **Play it:** open the site in the Quest browser and press **Enter VR**.
 
-Three lanes, two towers each, creeps every 26 seconds, gold for last hits, a shop with 12 items, a river boss, and eleven heroes. You start in the fountain at home, come back to life in it, and its water heals you. Break the enemy Heart to win. The other nine heroes are bots with three skill levels, the easiest unless you choose otherwise.
+Three lanes, two towers each, creeps every 26 seconds, gold for last hits, a shop with 12 items, a river boss, and eleven heroes. You start in the fountain at home, with half a minute to shop before the first creeps march. You come back to life in it, and its water heals you. Recall takes you home from anywhere, and out of the fountain it takes you to your front tower once a minute. Stay out of the enemy's fountain: it kills in a moment. Break the enemy Heart to win. The other nine heroes are bots with three skill levels, the easiest unless you choose otherwise.
 
 ## Controls
 
@@ -23,13 +23,15 @@ Three lanes, two towers each, creeps every 26 seconds, gold for last hits, a sho
 
 The **war table** shows the whole battle from above. You can give orders there too.
 
+**Settings**, in the lobby and in the pause, change the headset's controls: how fast the right stick turns you, or steps of 30 or 45 degrees instead, and what each of the ten buttons does. You can try out the turning right there. It is all kept in your browser, and one press puts everything back to usual.
+
 ## Heroes
 
 Garrun the Stone Warden, Wrenna the Longshot, Cindra the Ashcaller, Maelis the Tidemender, Sable the Nightblade, Solenne the Midnight Aria, Tamaya the Firework Witch, Zeus the Sky Father, Claudia the Kindled Heart, Marina the Whalesinger, Gigi the Page Turner. Names, designs, kits and map are original; Zeus is our own take on the old god.
 
 ## Comfort
 
-Turning is smooth, and as long as you live nothing darkens, tints or narrows what you see. The view goes black for a moment when you die, come back or recall, when you change to the war table or look at yourself from outside, and while an enemy Marina reels you in, because nobody else moves your eyes. Your own creeps walk around you. A blink closes in colour and opens where the arc landed.
+Turning is smooth, or in steps if you set it so, and as long as you live nothing darkens, tints or narrows what you see. The view goes black for a moment when you die, come back or recall, when you change to the war table or look at yourself from outside, and while an enemy Marina reels you in, because nobody else moves your eyes. Your own creeps walk around you. A blink closes in colour and opens where the arc landed.
 
 Nothing strobes. Lightning brightens the view at most twice a second however many bolts fall, and big spells dim as they fill your view. A test measures every ability of every hero against the web's flashing limit (three a second). That is a measurement and not a medical promise, so take care if flashing light affects you.
 
@@ -47,6 +49,7 @@ js/vfx.js hud.js sfx.js main.js          effects, panels, sound, and what ties i
 js/settings.js                           how the stick turns you and what each button does, kept between visits
 tests/match.mjs                          whole bot matches with no graphics: node tests/match.mjs 20
 tests/throw.mjs tests/zeus.mjs           hand-aimed throws, and Zeus's powers, also with no graphics
+tests/home.mjs                           fountain, recall, towers and the first half minute, also with no graphics
 tests/trio.mjs                           the twelve powers of Claudia, Marina and Gigi, also with no graphics
 tests/sound.mjs                          every sound the game asks for is there and has a level
 tests/paint.mjs                          every figure wears its own paint and keeps its head far away

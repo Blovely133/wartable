@@ -1,10 +1,11 @@
 // Light that is kind to your eyes. Every ability of every hero, cast by you and at you from three paces, in a view as wide as a headset's, and measured the way the web's safety rules do it:
 // a flash is a patch of 5 by 5 degrees that gets a tenth of full white brighter and then darker again. More than three of those a second may touch no more than a speck of the view, and no spell may turn the view white.
+// And nothing darkens the view of somebody who is alive: a scorch mark in front of your feet is fine, but no more than a fifth of it may ever lose a quarter of its light to a spell. (While you are moved the picture changes anyway, so that is only measured while you stand still.)
 //   node tests/light.mjs          every hero, four browsers side by side, about 40 s
 //   node tests/light.mjs 2,6      only these heroes, with every number
 //   node tests/light.mjs run      only running: the ground that goes by under your feet must not flicker either, and nothing may be darkened to hide it
 import { open } from './lib.mjs'; import { HEROES } from '../js/data.js'; import { spawn } from 'node:child_process'; import { fileURLToPath } from 'node:url';
-const SPECK = .03, RUN = .055, WHITE = .25, STEP = .15, arg = process.argv[2]; let good = 0, bad = 0;
+const SPECK = .03, RUN = .055, WHITE = .25, DARK = .20, STEP = .15, arg = process.argv[2]; let good = 0, bad = 0;
 if (!arg) {
   await Promise.all([0, 1, 2, 3].map(k => HEROES.map((_, i) => i).filter(i => i % 4 === k).join()).filter(Boolean).concat('run').map(set => new Promise(done => { let t = ''; const c = spawn(process.execPath, [fileURLToPath(import.meta.url), set, 'brief'], { stdio: ['ignore', 'pipe', 'inherit'] }); c.stdout.on('data', d => t += d); c.on('close', () => { const m = /RESULT (\d+) passed, (\d+) failed/.exec(t); process.stdout.write(t.replace(/^RESULT.*\r?\n?/m, '')); if (m) { good += +m[1]; bad += +m[2]; } else { bad++; console.log('FAIL  heroes ' + set + ' did not finish'); } done(); }); })));
   console.log(`RESULT ${good} passed, ${bad} failed`); process.exit(bad ? 1 : 0);
@@ -16,15 +17,15 @@ const { b, p } = await open({ w: 480, h: 480 }), rows = await p.evaluate(async h
   const LIN = Float32Array.from({ length: 256 }, (_, i) => { const v = i / 255; return v <= .04045 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4; }), w = gl.drawingBufferWidth, h = gl.drawingBufferHeight, px = new Uint8Array(w * h * 4), I = new Float64Array((w + 1) * (h + 1)), win = Math.round(5 / (W.cam.fov / h)), st = Math.max(1, win >> 2), gx = Math.floor((w - win) / st) + 1, gy = Math.floor((h - win) / st) + 1;
   W.field.actors.add = () => { }; W.board.bars.add = W.board.label = W.board.text = () => { };          // only the light: no bodies in the way, no bars
   const meter = () => {
-    const last = new Float32Array(gx * gy).fill(-1), dir = new Int8Array(gx * gy), turns = Array.from({ length: gx * gy }, () => []), over = new Set(); let base = null, was = null, f = 0; const F = { most: 0, step: 0, white: 0, over: 0 };
+    const last = new Float32Array(gx * gy).fill(-1), dir = new Int8Array(gx * gy), turns = Array.from({ length: gx * gy }, () => []), over = new Set(); let base = null, was = null, spot = null, f = 0; const F = { most: 0, step: 0, white: 0, over: 0, dark: 0, dim: 0 };
     return { F, see() {
       gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.readPixels(0, 0, w, h, gl.RGBA, gl.UNSIGNED_BYTE, px); const t = f++ / 72; for (let y = 0; y < h; y++) { let s = 0; for (let x = 0; x < w; x++) { const o = (y * w + x) * 4; s += .2126 * LIN[px[o]] + .7152 * LIN[px[o + 1]] + .0722 * LIN[px[o + 2]]; I[(y + 1) * (w + 1) + x + 1] = I[y * (w + 1) + x + 1] + s; } }
-      const all = I[(h + 1) * (w + 1) - 1] / w / h; if (was !== null) F.step = Math.max(F.step, Math.abs(all - was)); was = all; const first = !base; base ||= new Float32Array(gx * gy); let white = 0;
+      const all = I[(h + 1) * (w + 1) - 1] / w / h; if (was !== null) F.step = Math.max(F.step, Math.abs(all - was)); was = all; const first = !base; base ||= new Float32Array(gx * gy); let white = 0, dark = 0; const E = W.cam.matrixWorld.elements, here = [12, 13, 14, 8, 9, 10].map(i => E[i]); spot ||= here; const still = here.every((v, i) => Math.abs(v - spot[i]) < .03);
       for (let j = 0; j < gy; j++) for (let i = 0; i < gx; i++) {
-        const x = i * st, y = j * st, c = j * gx + i, v = (I[(y + win) * (w + 1) + x + win] - I[y * (w + 1) + x + win] - I[(y + win) * (w + 1) + x] + I[y * (w + 1) + x]) / win / win; if (first) base[c] = v; if (v > .6 && v - base[c] > .2) white++; const e = last[c]; if (e < 0) { last[c] = v; continue; }
+        const x = i * st, y = j * st, c = j * gx + i, v = (I[(y + win) * (w + 1) + x + win] - I[y * (w + 1) + x + win] - I[(y + win) * (w + 1) + x] + I[y * (w + 1) + x]) / win / win; if (first) base[c] = v; if (v > .6 && v - base[c] > .2) white++; if (still && v + .01 < .75 * (base[c] + .01)) dark++; const e = last[c]; if (e < 0) { last[c] = v; continue; }
         const up = v - e >= .1 && e < .8, down = e - v >= .1 && v < .8; let turn = 0; if (dir[c] >= 0 && down) turn = -1; else if (dir[c] <= 0 && up) turn = 1; else if (dir[c] > 0 ? v > e : dir[c] < 0 && v < e) last[c] = v; if (!turn) continue; dir[c] = turn; last[c] = v; const q = turns[c]; q.push(t); while (q[0] < t - 1) q.shift(); F.most = Math.max(F.most, q.length / 2); if (q.length > 6) over.add(c);
       }
-      F.white = Math.max(F.white, white / gx / gy); F.over = over.size / gx / gy;
+      F.white = Math.max(F.white, white / gx / gy); F.dark = Math.max(F.dark, dark / gx / gy); if (dark / gx / gy > .2) F.dim += 1 / 72; F.over = over.size / gx / gy;
     } };
   };
   const out = [], q = Math.SQRT1_2, D = 3;
@@ -45,7 +46,7 @@ const { b, p } = await open({ w: 480, h: 480 }), rows = await p.evaluate(async h
 if (arg === 'run') { for (const r of rows) { const ok = r.went > 6 && r.over <= RUN; ok ? good++ : bad++; console.log(`${ok ? 'PASS' : 'FAIL'}  running ${r.where}: more than 3 flashes a second in ${(r.over * 100).toFixed(1)}% of the view (${r.went.toFixed(0)} paces)`); } console.log(`RESULT ${good} passed, ${bad} failed`); await b.close(); process.exit(bad ? 1 : 0); }
 const pc = v => (v * 100).toFixed(1) + '%', always = r => !HEROES[r.H].ab[r.i].cd?.some?.(c => c > 0) || /always/i.test(r.no);
 for (const H of new Set(rows.map(r => r.H))) {
-  const mine = rows.filter(r => r.H === H), wrong = mine.filter(r => r.over > SPECK || r.white > WHITE || r.step > STEP), dud = mine.filter(r => r.no && !always(r)), worst = k => Math.max(...mine.map(r => r[k])), say = r => `      ${HEROES[H].ab[r.i].name}, ${r.who === 'you' ? 'your own' : "an enemy's"}: ${r.most} flashes a second at most, more than 3 in ${pc(r.over)} of the view, ${pc(r.white)} white, biggest step ${r.step.toFixed(3)}${r.no ? ', ' + r.no : ''}`;
-  if (wrong.length || dud.length) { bad++; console.log(`FAIL  ${HEROES[H].name}` + (dud.length ? ': some abilities were never cast' : '')); } else { good++; console.log(`PASS  ${HEROES[H].name}: more than 3 flashes a second in ${pc(worst('over'))} of the view at most, ${pc(worst('white'))} white`); } for (const r of process.argv[3] ? [...new Set([...wrong, ...dud])] : mine) console.log(say(r));
+  const mine = rows.filter(r => r.H === H), wrong = mine.filter(r => r.over > SPECK || r.white > WHITE || r.dark > DARK || r.step > STEP), dud = mine.filter(r => r.no && !always(r)), worst = k => Math.max(...mine.map(r => r[k])), say = r => `      ${HEROES[H].ab[r.i].name}, ${r.who === 'you' ? 'your own' : "an enemy's"}: ${r.most} flashes a second at most, more than 3 in ${pc(r.over)} of the view, ${pc(r.white)} white, ${pc(r.dark)} darker${r.dim ? ` (for ${r.dim.toFixed(1)} s)` : ''}, biggest step ${r.step.toFixed(3)}${r.no ? ', ' + r.no : ''}`;
+  if (wrong.length || dud.length) { bad++; console.log(`FAIL  ${HEROES[H].name}` + (dud.length ? ': some abilities were never cast' : '')); } else { good++; console.log(`PASS  ${HEROES[H].name}: more than 3 flashes a second in ${pc(worst('over'))} of the view at most, ${pc(worst('white'))} white, ${pc(worst('dark'))} darker`); } for (const r of process.argv[3] ? [...new Set([...wrong, ...dud])] : mine) console.log(say(r));
 }
 console.log(`RESULT ${good} passed, ${bad} failed`); await b.close(); process.exit(bad ? 1 : 0);

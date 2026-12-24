@@ -36,7 +36,7 @@ button:hover{background:#3a3454}:focus-visible{outline:3px solid var(--aqua);out
 .vr{display:none;background:var(--brass);color:var(--ink);font-size:24px;padding:0 34px}.vr:hover{background:#ffd98a}.has-vr .vr{display:inline-block}
 body:not(.has-vr) #play{background:var(--brass);color:var(--ink);font-size:24px;padding:0 34px}
 #keys{margin-top:16px;font-size:16px}#menu #keys{max-width:none}.touch{display:none}@media(pointer:coarse){.touch{display:inline}.mouse{display:none}}#note{color:#ffb4a2;margin-top:12px}
-#bar{position:fixed;right:10px;top:10px;display:flex;gap:8px}#bar button{min-height:44px;font-size:17px;padding:0 14px}
+#bar{position:fixed;right:10px;top:10px;display:flex;gap:8px}#bar button{min-height:44px;font-size:17px;padding:0 14px}#bar .opts{position:absolute;right:0;top:52px}
 #cross{position:fixed;left:50%;top:50%;width:26px;height:26px;margin:-13px 0 0 -13px;pointer-events:none;border-radius:50%;border:2px solid rgba(241,230,204,.55);transition:transform .12s,border-color .12s}#cross:before{content:"";position:absolute;left:50%;top:50%;width:4px;height:4px;margin:-2px;border-radius:50%;background:var(--pale)}
 #cross.on{border-color:#ff5a3c;transform:scale(1.25)}#cross.ally{border-color:#76cf5a}#cross.far{border-color:rgba(255,150,120,.55);transform:scale(.85)/* never dashed: the first dashed circle halts Chrome for a tenth of a second */}#cross.aim{border-color:var(--aqua);transform:scale(.7)}#cross.no{border-color:rgba(255,120,90,.5);transform:scale(.7)}
 #pad{position:fixed;inset:0;pointer-events:none}#pad button{position:absolute;pointer-events:auto;touch-action:none;min-height:0;padding:0;border-radius:50%;overflow:hidden;background:rgba(15,13,23,.55);border:2px solid rgba(196,145,63,.8);-webkit-user-select:none;user-select:none}#pad .hit{right:22px;bottom:26px;width:92px;height:92px;border-color:#ff7a4c}#pad .hit i{position:absolute;inset:26%;background:linear-gradient(45deg,transparent 44%,var(--pale) 44% 56%,transparent 56%),linear-gradient(-45deg,transparent 44%,var(--pale) 44% 56%,transparent 56%)}
@@ -46,21 +46,34 @@ body:not(.has-vr) #play{background:var(--brass);color:var(--ink);font-size:24px;
 @media(max-width:760px){#heroes{grid-template-columns:repeat(4,minmax(0,1fr))}#skills{grid-template-columns:1fr}}
 @media(max-width:1100px) and (orientation:landscape){#menu{background:linear-gradient(90deg,rgba(15,13,23,.96) 0,rgba(15,13,23,.9) 66%,rgba(15,13,23,0) 98%)}}
 @media(pointer:coarse) and (min-width:761px){#bar{top:78px}}@media(pointer:coarse) and (min-width:1000px){#bar{top:126px}}
+#set{margin:auto;width:min(880px,calc(100vw - 16px));max-width:none;max-height:calc(100vh - 16px);max-height:calc(100dvh - 16px);overflow-y:auto;overscroll-behavior:contain;scroll-padding:84px 0 104px;padding:0 clamp(14px,3vw,34px) 20px;color:var(--pale);background:var(--ink);border:3px solid var(--brass);border-radius:14px}#set::backdrop{background:none}
+#set header{display:flex;justify-content:space-between;align-items:center;gap:12px;position:sticky;top:0;z-index:2;padding:12px 0 8px;background:var(--ink)}h2{font:600 clamp(34px,5vw,50px)/1 Grenze,Georgia,serif}h3{font:600 27px/1.1 Grenze,Georgia,serif;margin:16px 0 8px}#set p{color:var(--dust);font-size:17px;text-wrap:pretty}
+#set .seg{flex-wrap:wrap;width:fit-content;max-width:100%}#set .seg label{padding:0 15px;font:600 19px/46px Barlow,sans-serif;text-align:center}#set .seg label:has(:checked){background:var(--brass);color:var(--ink)}#ways{display:flex;flex-wrap:wrap;gap:10px 28px;align-items:end;margin-top:16px}#ways h3{margin-top:0}#fast p{margin-bottom:6px}#flick{line-height:50px}#speed small{display:block;font:500 15px/1 BarlowM,sans-serif;margin:-12px 0 8px;opacity:.85}#speed label:has([value="150"]:not(:checked)){color:var(--aqua)}
+#jobs{display:grid;grid-template:repeat(5,auto)/1fr 1fr;grid-auto-flow:column;gap:8px 22px;margin-top:10px}#jobs label{display:grid;grid-template-columns:106px minmax(0,1fr);align-items:center;gap:8px}#jobs b{color:var(--aqua);font-size:18px}
+select{width:100%;min-height:46px;padding:0 10px;font:500 18px/1.2 BarlowM,sans-serif;color:var(--pale);background:var(--slate2);border:2px solid var(--brass);border-radius:8px;cursor:pointer;text-overflow:ellipsis}option{background:var(--slate)}#unarmed{position:sticky;bottom:-10px;z-index:1;box-shadow:0 0 0 14px var(--ink);margin:14px 0 0;padding:10px 14px;border:2px solid #e2553f;border-radius:8px;color:#ffd9cf!important;background:#3a1a1c}#usual{display:block;margin:16px 0 0 auto}
+@media(max-width:760px){#jobs{grid-template:none/1fr;grid-auto-flow:row}#flick{line-height:1.35}}@media(max-width:480px){#jobs label{grid-template-columns:1fr;gap:3px}#set .seg label{padding:0 12px}#set #speed{display:grid;grid-template-columns:repeat(3,1fr);width:100%}}
 @media(max-height:760px) and (min-width:761px){#menu>div{padding-block:10px}h1{font-size:40px}#heroes{margin:8px 0;max-width:640px}#heroes b{font-size:19px}#skills{margin:8px 0 0}#keys{margin-top:4px}}
 </style></head><body>
 <div id="stage"><canvas id="view"></canvas><div id="panes"></div></div>
 <div id="cross" hidden></div><div id="pad" hidden></div><div id="stick" hidden><i></i></div>
-<div id="bar" hidden><button class="vr" type="button">Enter VR</button><button id="mute" type="button">Sound on</button></div>
+<div id="bar" hidden><button class="vr" type="button">Enter VR</button><button id="mute" type="button">Sound on</button><button class="opts mouse" type="button">Settings</button></div>
 <main id="menu" hidden><div>
   <h1>Wartable</h1>
   <p>Fight from inside your hero. Five a side, three lanes: push with your creeps, bring down the towers, break the enemy Heart.</p>
   <fieldset id="heroes" aria-label="Choose a hero"></fieldset>
   <p id="blurb"></p><ul id="skills"></ul>
-  <div class="row"><button class="vr" type="button">Enter VR</button><button id="play" type="button">Play</button>
+  <div class="row"><button class="vr" type="button">Enter VR</button><button id="play" type="button">Play</button><button class="opts" type="button">Settings</button>
     <fieldset class="seg" aria-label="Enemy skill"><label><input type="radio" name="diff" id="diff0" value="0">Novice</label><label><input type="radio" name="diff" id="diff1" value="1">Veteran</label><label><input type="radio" name="diff" id="diff2" value="2">Warlord</label></fieldset></div>
   <p id="keys"><span class="mouse">W A S D walk, mouse looks, click attacks. Hold Q E R F to aim, let go to cast. After a level-up the next of them you press is the power you pick. Space blinks. B shop, H recall, M war table.</span><span class="touch">Left thumb walks, right thumb looks. Hold an ability, drag to aim, let go to cast. After a level-up, tap the one you want to raise.</span></p>
   <p id="novr" hidden>For VR, open this page in your headset's browser.</p><p id="note" role="status" hidden></p>
 </div></main>
+<dialog id="set" aria-labelledby="seth"><header><h2 id="seth">Settings</h2><button id="setx" type="button">Done</button></header>
+  <p>For the two controllers of a headset. Mouse, keys and touch stay as they are. All of it is kept in this browser.</p>
+  <div id="ways"><div><h3>Turning with the right stick</h3><fieldset class="seg" id="turn" aria-label="Turning with the right stick"></fieldset></div>
+    <div id="fast"><p>How fast, in degrees a second</p><fieldset class="seg" id="speed" aria-label="How fast, in degrees a second"></fieldset></div><p id="flick" hidden></p></div>
+  <h3>Buttons</h3><p>The powers are those of <span id="whose"></span>. At the war table only A, B, X and Y do what you choose here.</p><div id="jobs"></div>
+  <p id="unarmed" role="alert" hidden>No button attacks now. Give one of them Attack, or you cannot fight.</p><button id="usual" type="button">Back to usual</button>
+</dialog>
 <div id="load"><h1>Wartable</h1><div id="track"><div id="fill"></div></div><div id="pct">0%</div></div>
 <script>/* a script that got lost on the way is never asked for again, so the page starts over, three times at most */ addEventListener('error', e => { if (e.target.tagName !== 'SCRIPT') return; let n = 3; try { n = +sessionStorage.tries || 0; sessionStorage.tries = n + 1; } catch { } if (n < 3) setTimeout(() => location.reload(), 700 * (n + 1)); else document.getElementById('pct').textContent = 'Could not load the game. Refresh to try again.'; }, true);</script>
 <script type="module" src="js/main.js"></script>

@@ -1,17 +1,23 @@
 // The panels, drawn on 2D canvases. In VR each becomes a texture in the room; on a flat screen the canvas sits on the page.
 import { HEROES, ITEMS, ITEM_ICON0, AIM, K, DASH, rankCap, xpNeed, MAX_LEVEL } from './data.js';
 import * as Ab from './abilities.js';
-import { SET, BUTTONS, ACTIONS, slotOf, buttonFor } from './settings.js';
+import { SET, USUAL, BUTTONS, ACTIONS, ABOUT, STILL, TURNS, SPEEDS, slotOf, buttonOf, buttonFor } from './settings.js';
+import { HOME, START } from './sim.js';
 export const C = { ink: '#0f0d17', slate: '#1d1a2a', slate2: '#2b2740', brass: '#c4913f', pale: '#f1e6cc', dust: '#a79f9a', aqua: '#7fe8dc', red: '#e2553f', green: '#76cf5a', sun: '#ffd061', dusk: '#b08cff', gold: '#ffdc7a' };
-const B = 'Barlow, "Barlow Condensed", sans-serif', M = 'BarlowM, "Barlow Condensed", sans-serif', G = 'Grenze, Georgia, serif', mmss = t => `${t / 60 | 0}:${String((t | 0) % 60).padStart(2, '0')}`;
+const B = 'Barlow, "Barlow Condensed", sans-serif', M = 'BarlowM, "Barlow Condensed", sans-serif', G = 'Grenze, Georgia, serif', mmss = t => { const s = Math.abs(Math.floor(t - START)); return `${t < START ? '-' : ''}${s / 60 | 0}:${String(s % 60).padStart(2, '0')}`; };          // the horn of the first creeps is 0:00
 /** where an ability's picture sits on the icon sheet. Items (28 to 39) sit between hero 6 and hero 7 */
 export const ICON = (hero, slot) => (hero < 7 ? 0 : 12) + hero * 4 + slot, ICON_ROWS = 7;
+/** what a button does, with a power's own name for the hero you play: Third power: High C. And why a dash is none for a hero who only walks */
+const walks = (job, hero) => job === 'dash' && DASH[hero] < 0 ? ` (${HEROES[hero].name} cannot dash)` : '';
+export const says = (job, hero) => { const i = slotOf(job, DASH[hero]), w = walks(job, hero); return i < 0 ? ACTIONS[job] : `${w ? 'Dash' : ACTIONS[job]}: ${HEROES[hero].ab[i].name}${w}`; };
 export class Pane {
   constructor(w, h, D) { this.W = w; this.H = h; this.D = D; this.c = document.createElement('canvas'); this.c.width = w; this.c.height = h; this.x = this.c.getContext('2d'); this.zones = []; this.cx = this.cy = -9; this.hot = ''; this.visible = false; this.dirty = true; this.key = ''; this.on = () => 0; this.vr = false; }
   /** the button at a spot, or '' */
   over(x, y) { let h = ''; for (const z of this.zones) if (x >= z[0] && y >= z[1] && x <= z[0] + z[2] && y <= z[1] + z[3]) h = z[4] + ':' + z[5]; return h; }
   point(x, y) { this.cx = x; this.cy = y; const was = this.hot; this.hot = this.over(x, y); if (this.hot !== was) this.dirty = true; return this.hot !== was && this.hot !== ''; }
   press() { for (const z of this.zones) if (this.cx >= z[0] && this.cy >= z[1] && this.cx <= z[0] + z[2] && this.cy <= z[1] + z[3]) { this.on(z[4], z[5]); this.dirty = true; return true; } return false; }
+  /** where a blunt finger points: a button that it misses by less than d, above or below, still counts. A power does not, nobody wants to use one by mistake */
+  snap(x, y, d) { let b = y; if (d && !this.over(x, y)) for (const z of this.zones) { const e = Math.max(z[1], Math.min(z[1] + z[3], y)), o = Math.abs(e - y); if (o < d && x >= z[0] && x <= z[0] + z[2] && z[4] !== 'cast') { d = o; b = e; } } return b; }
   zone(x, y, w, h, id, a = 0) { this.zones.push([x, y, w, h, id, a]); return this.hot === id + ':' + a; }
   /** Redraws only when what it shows has changed. */
   update(key) { if (!this.visible || !this.dirty && key === this.key) return false; this.key = key; this.dirty = false; this.zones = []; this.x.clearRect(0, 0, this.W, this.H); this.draw(); return true; }
@@ -33,6 +39,8 @@ export class Pane {
     if (u.points > 0 && rank < rankCap(i, u.level)) this.button('+', x + s / 2 - 32, y + s + 22, 64, 44, 'rank', i, 40);
   }
 }
+/** what the recall button does right now */
+const way = (u, t) => u.chan > 0 ? u.chan.toFixed(1) : !u.alive || !u.bath ? 'Recall' : t < (u.outAt || 0) ? 'Tower ' + Math.ceil(u.outAt - t) : 'To tower';
 export class Console extends Pane {
   constructor(D, small) { super(small ? 820 : 1400, small ? 330 : 300, D); this.small = small; this.aim = -1; this.inside = false; }
   draw() {
@@ -42,12 +50,13 @@ export class Console extends Pane {
     const bx = s ? 150 : 482, bw = s ? 654 : 484; this.bar(bx, 18, bw, 36, u.hpf, u.hpf > .35 ? '#3f9a34' : '#b5382c', `${Math.max(0, u.hp | 0)} / ${u.maxhp | 0}${u.shield > 0 ? '  +' + (u.shield | 0) : ''}`, 25); this.bar(bx, 60, bw, 28, u.mp / u.maxmp, '#2f5fc4', `${u.mp | 0} / ${u.maxmp | 0}`, 21);
     const as = s ? 124 : 112, gap = s ? 176 : 124; for (let i = 0; i < 4; i++) this.ability(u, i, bx + i * gap, 100, as, this.aim); const tip = this.hot.startsWith('cast:') ? +this.hot[5] : -1; if (!s && tip >= 0 && !u.points) this.wrap(`${Ab.info(u, tip).name}: ${Ab.info(u, tip).desc}`, 482, 256, 484, 20, 23, C.pale, 2);
     const afford = u.items.length < 6 && ITEMS.some(i => u.gold >= i.cost), gx = s ? 16 : 988, gy = s ? 206 : 211; g.fillStyle = '#f0c04c'; g.beginPath(); g.arc(gx + 13, gy - 12, 11, 0, 7); g.fill(); g.fillStyle = '#ffe08a'; g.beginPath(); g.arc(gx + 13, gy - 12, 7, 0, 7); g.fill(); this.txt(String(u.gold | 0), gx + 33, gy, 36, C.gold);
-    if (s) { [['Shop', 'shop'], [u.chan > 0 ? u.chan.toFixed(1) : 'Recall', 'recall'], [this.inside ? 'War table' : 'Step in', 'view'], ['Menu', 'menu']].forEach((b, i) => this.button(b[0], 150 + i * 166, 278, 156, 42, b[1], 0, 26, b[1] === 'recall' && u.chan > 0)); if (afford) { g.fillStyle = C.green; g.beginPath(); g.arc(300, 282, 9, 0, 7); g.fill(); } return; }
+    if (s) { [['Shop', 'shop'], [way(u, S.time), 'recall'], [this.inside ? 'War table' : 'Step in', 'view'], ['Menu', 'menu']].forEach((b, i) => this.button(b[0], 150 + i * 166, 278, 156, 42, b[1], 0, 26, b[1] === 'recall' && u.chan > 0)); if (afford) { g.fillStyle = C.green; g.beginPath(); g.arc(300, 282, 9, 0, 7); g.fill(); } return; }
     for (let i = 0; i < 6; i++) { const x = 988 + i % 3 * 78, y = 18 + (i / 3 | 0) * 78; this.card(x, y, 72, 72, C.slate, C.slate2, 2, 6); if (i < u.items.length) this.icon(ITEM_ICON0 + u.items[i], x + 3, y + 3, 66); } this.txt(`${u.dmg | 0} damage   ${u.armor | 0} armour`, 988, 248, 21, C.dust, M); this.txt(`${u.speed().toFixed(1)} speed`, 988, 276, 21, C.dust, M);
-    this.button('Shop', 1236, 18, 146, 62, 'shop', 0, 32); if (afford) { g.fillStyle = C.green; g.beginPath(); g.arc(1374, 26, 9, 0, 7); g.fill(); } this.button(u.chan > 0 ? u.chan.toFixed(1) : 'Recall', 1236, 88, 146, 56, 'recall', 0, 28, u.chan > 0); this.button(this.inside ? 'War table' : 'Step in', 1236, 152, 146, 56, 'view', 0, 26); this.button('Menu', 1236, 216, 146, 56, 'menu', 0, 28);
+    this.button('Shop', 1236, 18, 146, 62, 'shop', 0, 32); if (afford) { g.fillStyle = C.green; g.beginPath(); g.arc(1374, 26, 9, 0, 7); g.fill(); } this.button(way(u, S.time), 1236, 88, 146, 56, 'recall', 0, 28, u.chan > 0); this.button(this.inside ? 'War table' : 'Step in', 1236, 152, 146, 56, 'view', 0, 26); this.button('Menu', 1236, 216, 146, 56, 'menu', 0, 28);
   }
   map(x, y, s) {
     const g = this.x, S = this.sim, k = s / 120; g.globalAlpha = .84; g.drawImage(this.D.mini, x, y, s, s); g.globalAlpha = 1; const dot = (X, Y, r, c) => { g.fillStyle = c; g.beginPath(); g.arc(X, Y, r, 0, 7); g.fill(); };
+    HOME.forEach((h, t) => { const X = x + (h.x + 60) * k, Y = y + (h.y + 60) * k; dot(X, Y, 11, C.ink); dot(X, Y, 9, t ? '#6a4fc0' : '#3fb8d8'); dot(X, Y, 3.5, C.pale); });
     for (let n = 0; n < 2; n++) for (const u of S.units) { if (!u.alive || u.kind === K.FOUNTAIN || (u.kind === K.HERO) !== (n === 1) || !S.seen(u, S.me)) continue; const X = x + (u.x + 60) * k, Y = y + (u.y + 60) * k, c = [C.sun, C.dusk, '#d8d8b0'][u.team]; if (u.player && this.heading !== undefined) { const a = this.heading, sx = Math.sin(a), sy = Math.cos(a); g.fillStyle = 'rgba(241,230,204,.22)'; g.beginPath(); g.moveTo(X, Y); g.arc(X, Y, 40, Math.atan2(sy, sx) - .55, Math.atan2(sy, sx) + .55); g.fill(); g.fillStyle = C.green; g.strokeStyle = C.ink; g.lineWidth = 3; g.beginPath(); g.moveTo(X + sx * 15, Y + sy * 15); g.lineTo(X - sx * 8 - sy * 9, Y - sy * 8 + sx * 9); g.lineTo(X - sx * 8 + sy * 9, Y - sy * 8 - sx * 9); g.closePath(); g.stroke(); g.fill(); } else if (u.kind === K.HERO) { dot(X, Y, 9.5, C.ink); dot(X, Y, 7.5, u.player ? C.green : c); if (u.team === 1) dot(X, Y, 3, C.red); } else if (u.isBuilding) { const q = u.kind === K.CORE ? 9 : 5; g.fillStyle = C.ink; g.fillRect(X - q, Y - q, q * 2, q * 2); g.fillStyle = c; g.fillRect(X - q + 2, Y - q + 2, q * 2 - 4, q * 2 - 4); } else if (u.kind === K.BOSS) dot(X, Y, 6, '#c8e86a'); else dot(X, Y, 2.8, c); }
     for (const r of S.runes) if (r.kind >= 0) dot(x + (r.x + 60) * k, y + (r.y + 60) * k, 5, C.aqua); if (this.viewR) { g.save(); g.beginPath(); g.rect(x, y, s, s); g.clip(); g.strokeStyle = 'rgba(241,230,204,.8)'; g.lineWidth = 2; g.beginPath(); g.arc(x + (this.focus.x + 60) * k, y + (this.focus.y + 60) * k, Math.min(this.viewR * k, 60), 0, 7); g.stroke(); g.restore(); } g.strokeStyle = C.brass; g.lineWidth = 2; g.strokeRect(x, y, s, s); this.zones.push([x, y, s, s, 'map', 0]);
   }
@@ -76,12 +85,33 @@ export class Shop extends Pane {
 export class Pick extends Pane {
   constructor(D) { super(1500, 930, D); this.sel = 5; this.diff = 0; }
   draw() {
-    this.card(0, 0, 1500, 930, 'rgba(15,13,23,.95)', C.brass, 4, 16); this.txt('Wartable', 44, 82, 78, C.pale, G); this.txt('Break the enemy Heart. Five heroes a side, three lanes.', 356, 78, 30, C.dust, M);
+    this.card(0, 0, 1500, 930, 'rgba(15,13,23,.95)', C.brass, 4, 16); this.txt('Wartable', 44, 82, 78, C.pale, G); this.txt('Break the enemy Heart. Five heroes a side, three lanes.', 356, 78, 30, C.dust, M); this.button('Settings', 1270, 26, 190, 60, 'set', 1, 32);
     HEROES.forEach((H, i) => { const x = 40 + i % 4 * 357, y = 106 + (i >> 2) * 126, h = this.zone(x, y, 349, 120, 'hero', i), on = i === this.sel; this.card(x, y, 349, 120, h || on ? C.slate2 : C.slate, on ? C.brass : h ? 'rgba(196,145,63,.5)' : null, 4, 10); this.face(i, x + 6, y + 6, 108, on || h ? 1 : .78, true); this.txt(H.name, x + 126, y + 44, 40, C.pale, G, 'left', 214); this.txt(H.title, x + 126, y + 73, 24, C.brass, M, 'left', 214); this.txt(H.role, x + 126, y + 102, 23, C.dust, B, 'left', 214); });
     const S = HEROES[this.sel]; this.txt(S.blurb, 44, 520, 32, C.pale, M); S.ab.forEach((a, i) => { const x = 44 + i * 356; this.icon(ICON(this.sel, i), x, 546, 84); const k = this.keyOf(this.sel, i), z = k.length > 1 ? 22 : 28, kw = k ? this.wide(k, z) + 10 : 0; if (k) this.txt(k, x + 96, 572, z, C.aqua); this.txt(a.name, x + 96 + kw, 572, 28, C.pale, B, 'left', 252 - kw); this.wrap(a.desc, x + 96, 598, 250, 20, 23, C.dust, 4); }); this.x.fillStyle = 'rgba(196,145,63,.5)'; this.x.fillRect(44, 704, 1412, 2);
-    const job = k => { const j = SET.keys[k], i = slotOf(j, DASH[this.sel]); return i >= 0 ? S.ab[i].name : ACTIONS[j].toLowerCase(); };
-    [['Left stick', 'walk'], ['Right stick', 'turn'], ...['rt', 'rg', 'lt', 'lg'].map(k => [BUTTONS[k][2], job(k) + (k === 'rt' ? ', press' : '')]), ['A  B  X  Y', 'hold to aim, let go to cast'], ['Stick clicks', `left: ${job('ls')}, right: ${job('rs')}`]].forEach((c, i) => { const x = 44 + (i >> 2) * 470, y = 742 + i % 4 * 36; this.txt(c[0], x, y, 26, C.aqua); this.txt(c[1], x + 158, y, 24, C.dust, M, 'left', 304); });
+    const job = k => { const j = SET.keys[k], i = slotOf(j, DASH[this.sel]); return i >= 0 ? S.ab[i].name : ACTIONS[j].toLowerCase(); }, rest = ['ra', 'rb', 'la', 'lb'].filter(k => slotOf(SET.keys[k], 0) < 0).map(k => `${BUTTONS[k][2]}: ${job(k)}`);          // which of A B X Y are for something else than a power
+    [['Left stick', 'walk'], ['Right stick', 'turn'], ...['rt', 'rg', 'lt', 'lg'].map(k => [BUTTONS[k][2], job(k) + (k === 'rt' && SET.keys.rt === 'attack' ? ', press' : '')]), ['A  B  X  Y', rest.length ? rest.join(', ') + (rest.length < 3 ? ', the others: your powers' : '') : 'hold to aim, let go to cast'], ['Stick clicks', `left: ${job('ls')}, right: ${job('rs')}`]].forEach((c, i) => { const x = 44 + (i >> 2) * 470, y = 742 + i % 4 * 36; this.txt(c[0], x, y, 26, C.aqua); this.txt(c[1], x + 158, y, 24, C.dust, M, 'left', 304); });
     this.txt('Enemy skill', 1010, 752, 26, C.dust); ['Novice', 'Veteran', 'Warlord'].forEach((d, i) => this.button(d, 1010 + i * 150, 768, 140, 52, 'diff', i, 28, i === this.diff)); const h = this.zone(1010, 836, 440, 66, 'start'); this.card(1010, 836, 440, 66, h ? '#ffd98a' : C.brass, null, 0, 9); this.mid('Enter as ' + S.name, 1010, 836, 440, 66, 40, C.ink, G); this.txt('After each level-up the next power button you press picks that power. The fountain at home heals you. The last hit on a creep pays gold.', 44, 892, 22, C.dust, M, 'left', 940);
+  }
+}
+/** How the right stick turns you, and what each button does. at: the button that is getting something else to do, or '' */
+export class Settings extends Pane {
+  constructor(D) { super(1200, 900, D); this.hero = 5; this.at = ''; }
+  draw() { this.card(0, 0, 1200, 900, 'rgba(15,13,23,.96)', C.brass, 4, 16); if (this.at) this.jobs(this.at); else this.all(); }
+  head(s, t, back, a) { this.txt(s, 44, 84, 76, C.pale, G); this.txt(t, 68 + this.wide(s, 76, G), 82, 29, C.dust, M); this.button(this.at ? 'Back' : 'Done', 990, 30, 170, 64, back, a, 34); }
+  /** one of several, brass all over while it is the one chosen: a word, and something smaller under it */
+  one(s, t, x, y, w, h, id, a, on, c = C.pale) { const q = this.zone(x, y, w, h, id, a); if (on) c = C.ink; this.card(x, y, w, h, on ? C.brass : q ? '#3a3454' : C.slate2, q ? C.pale : C.brass, 2, 7); this.mid(s, x, y, w, t ? h - 26 : h, 30, c); if (t) this.mid(t, x, y + h - 36, w, 28, 23, on ? C.ink : C.dust, M); }
+  all() {
+    const u = HEROES[this.hero]; this.head('Settings', 'Kept in this browser', 'set', 0); this.txt('Turning', 44, 158, 40, C.pale, G); this.txt(this.table ? 'Here the stick turns the table' : 'Push the right stick to try it', 44, 192, 24, C.dust, M, 'left', 276); TURNS.forEach(([v, s], i) => this.one(s, '', 330 + i * 280, 126, 270, 64, 'turn', v, SET.step === v));
+    if (SET.step) this.txt(`Each flick of the stick turns ${this.table ? 'the table' : 'you'} ${SET.step}°`, 330, 252, 30, C.pale, M); else { this.txt('How fast', 44, 248, 30, C.pale); this.txt('degrees a second', 44, 278, 24, C.dust, M); SPEEDS.forEach(([v, s], i) => this.one(s, v, 330 + i * 140, 204, 130, 82, 'speed', v, SET.turn === v, v === USUAL.turn ? C.aqua : C.pale)); }
+    this.x.fillStyle = 'rgba(196,145,63,.5)'; this.x.fillRect(44, 308, 1112, 2); this.txt('Buttons', 44, 362, 40, C.pale, G); this.txt(`Point at one and pull the trigger to change it. The powers are ${u.name}'s`, 196, 360, 26, C.dust, M, 'left', 960);
+    ['left', 'right'].forEach((side, c) => Object.keys(BUTTONS).filter(k => BUTTONS[k][0] === side).forEach((k, r) => { const x = 40 + c * 570, y = 382 + r * 82, h = this.zone(x, y, 550, 74, 'key', k), j = SET.keys[k], i = slotOf(j, DASH[this.hero]); this.card(x, y, 550, 74, h ? C.slate2 : C.slate, h ? C.brass : null, 2, 8); this.txt(BUTTONS[k][2], x + 18, y + 47, 29, C.aqua); if (i < 0) { this.txt(ACTIONS[j], x + 224, y + 47, 31, j === 'none' ? C.dust : C.pale); return; } const w = walks(j, this.hero); this.txt(w ? 'Dash' + w : ACTIONS[j] + (u.ab[i].aim === AIM.PASSIVE ? ', always on' : ''), x + 224, y + 29, 23, C.dust, M, 'left', 246); this.txt(u.ab[i].name, x + 224, y + 60, 31, C.pale, B, 'left', 246); this.icon(ICON(this.hero, i), x + 480, y + 6, 62); }));
+    this.button('Back to usual', 40, 806, 280, 64, 'usual', 0, 32); if (!buttonOf('attack')) { this.card(340, 806, 820, 64, '#3a1a1c', C.red, 3, 8); this.mid('No button attacks now. Give one of them Attack, or you cannot fight', 340, 806, 820, 64, 29, '#ffd9cf'); }
+  }
+  /** everything a button can do, to choose from */
+  jobs(k) {
+    const u = HEROES[this.hero], d = DASH[this.hero]; this.head((/^[rl][ab]$/.test(k) ? 'Button ' : '') + BUTTONS[k][2], 'What should it do?', 'key', '');
+    Object.keys(ACTIONS).forEach((j, n) => { const x = 40 + (n / 6 | 0) * 570, y = 122 + n % 6 * 114, h = this.zone(x, y, 550, 106, 'job', j), on = SET.keys[k] === j, i = slotOf(j, d); this.card(x, y, 550, 106, on ? C.brass : h ? C.slate2 : C.slate, on && h ? C.pale : null, 4, 10); this.txt(ACTIONS[j], x + 24, y + 47, 36, on ? C.ink : C.pale); if (USUAL.keys[k] === j) this.txt('usual', x + 38 + this.wide(ACTIONS[j], 36), y + 46, 26, on ? C.ink : C.aqua, M); this.txt(i < 0 ? ABOUT[j] : u.ab[i].name + (walks(j, this.hero) || (u.ab[i].aim === AIM.PASSIVE ? ', always on' : '')), x + 24, y + 84, 27, on ? C.ink : i < 0 ? C.dust : C.brass, M, 'left', 420); if (i >= 0) this.icon(ICON(this.hero, i), x + 455, y + 11, 84); });
+    if (STILL[k]) this.txt(STILL[k], 44, 852, 27, C.dust, M, 'left', 1112);
   }
 }
 export class Over extends Pane {
@@ -90,6 +120,6 @@ export class Over extends Pane {
     const S = this.sim; if (!S) return; const p = this.paused, w = S.winner === 0; this.card(0, 0, 1200, 800, 'rgba(15,13,23,.96)', C.brass, 4, 16); this.mid(p ? 'Paused' : w ? 'Victory' : 'Defeat', 0, 24, 1200, 100, 92, p ? C.pale : w ? C.sun : C.dusk, G); this.mid(`${mmss(S.time)}    ${S.score[0]} – ${S.score[1]}`, 0, 120, 1200, 40, 32, C.dust, M); const n = [0, 0];
     for (const h of S.heroes) { const i = n[h.team]++, x = 40 + h.team * 570, y = 184 + i * 94; this.card(x, y, 550, 86, h.player ? C.slate2 : C.slate, h.player ? C.green : null, 2, 8); this.face(h.hero, x + 6, y + 4, 78); this.txt(`${HEROES[h.hero].name}  ${h.level}`, x + 96, y + 36, 29, C.pale); this.txt(`${h.kills} / ${h.deaths} / ${h.assists}    ${h.cs} cs    ${h.worth | 0} gold`, x + 96, y + 68, 24, C.dust, M, 'left', 285); h.items.forEach((it, k) => this.icon(ITEM_ICON0 + it, x + 390 + k % 3 * 50, y + 1 + (k / 3 | 0) * 43, 41)); }
     if (p && this.rate) { this.txt(`${Math.round(this.rate)} pictures a second`, 40, 722, 24, C.dust, M, 'left', 280); this.txt(`detail ${Math.round(this.detail * 100)}%`, 40, 754, 24, C.dust, M); }          // so that a player can tell us how it runs on their headset
-    if (p) { this.button('Resume', 330, 690, 260, 76, 'resume', 0, 38); this.button('Leave match', 610, 690, 260, 76, 'again', 0, 38); } else this.button('Play again', 450, 690, 300, 76, 'again', 0, 38);
+    if (p) { this.button('Resume', 330, 690, 264, 76, 'resume', 0, 38); this.button('Settings', 613, 690, 264, 76, 'set', 1, 38); this.button('Leave match', 896, 690, 264, 76, 'again', 0, 38); } else this.button('Play again', 450, 690, 300, 76, 'again', 0, 38);
   }
 }

@@ -46,7 +46,7 @@ const homeward = (u, d) => { const h = HOME[u.team], l = Math.max(.01, dist(u, h
 export function think(sim, u) {
   if (u.order === O.CAST || u.dashT > 0) return;
   while (u.points > 0) { const used = u.ranks.reduce((a, b) => a + b); if (used >= 15 || !sim.rankUp(u, HEROES[u.hero].skills[used])) { if (![3, 0, 1, 2].some(s => sim.rankUp(u, s))) break; } }
-  if (sim.tick % 40 < 5) shop(sim, u); const foes = [], pals = []; let pe = 0, pa = 0;
+  if (sim.tick % 40 < 5) shop(sim, u); if (!sim.wave && sim.waveT > 18 - u.slot * .7) return; const foes = [], pals = []; let pe = 0, pa = 0;
   for (const h of sim.heroes) { if (!h.alive) continue; const d = dist(h, u); if (h.team === u.team) { if (d < 15) { pals.push(h); pa += power(h); } } else if (d < 17 && sim.seen(h, u.team)) { foes.push(h); pe += power(h); } }
   let danger = null; for (const b of sim.builds) if (b.alive && b.team !== u.team && (b.kind === K.TOWER || b.kind === K.FOUNTAIN) && dist(b, u) < b.rng + 2.5) danger = b; const hpf = u.hpf, mpf = u.mp / u.maxmp, home = HOME[u.team];
   if (u.retreat && hpf > .88 && mpf > .55) u.retreat = false; if (hpf < .27 || hpf < .42 && pe > pa * 1.1 || mpf < .08 && hpf < .55) u.retreat = true; if (u.graceT > .9 && foes.length) u.retreat = false; const close = foes.filter(e => dist(e, u) < 9); if (u.chan <= 0 && (storm(sim, u) || rewrite(sim, u, close))) return;

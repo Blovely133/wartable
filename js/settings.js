@@ -3,16 +3,26 @@ const KEEP = 'wartable-settings', own = (o, k) => Object.prototype.hasOwnPropert
 /** every button: the hand it is on, its name there (see readHands in main.js), what it is called, and a short form for small labels. The handiest come first */
 export const BUTTONS = {
   rt: ['right', 'trigger', 'Right trigger', 'R trigger'], rg: ['right', 'grip', 'Right squeeze', 'R squeeze'], lt: ['left', 'trigger', 'Left trigger', 'L trigger'], lg: ['left', 'grip', 'Left squeeze', 'L squeeze'],
-  ra: ['right', 'a', 'A', 'A'], rb: ['right', 'b', 'B', 'B'], la: ['left', 'a', 'X', 'X'], lb: ['left', 'b', 'Y', 'Y'], rs: ['right', 'click', 'Right stick click', 'R stick'], ls: ['left', 'click', 'Left stick click', 'L stick']
+  ra: ['right', 'a', 'A', 'A'], rb: ['right', 'b', 'B', 'B'], la: ['left', 'a', 'X', 'X'], lb: ['left', 'b', 'Y', 'Y'], rs: ['right', 'click', 'Right stick click', 'R click'], ls: ['left', 'click', 'Left stick click', 'L click']
 };
 /** everything a button can do. dash is whichever power moves your hero: a blink, a charge, a roll or a leap. For the few who only walk it is their second power */
 export const ACTIONS = { attack: 'Attack', p0: 'First power', p1: 'Second power', p2: 'Third power', p3: 'Fourth power', dash: 'Dash, blink or leap', cancel: 'Stop aiming', self: 'Look at yourself', table: 'War table', shop: 'Shop', recall: 'Recall', none: 'Nothing' };
+/** those that are not a power, in a few more words. And what a button goes on doing elsewhere, whatever it is given out on the field */
+export const ABOUT = { attack: 'strike or throw, hold it to go on', cancel: 'let go of a power without using it', self: 'see your hero from outside, and back', table: 'see the whole battle from above, and back', shop: 'open and close it', recall: 'home to your fountain, from there to the front', none: 'the button does nothing' };
+export const STILL = { rt: 'On a panel it always presses what you point at. At the war table it always moves your hero.', lt: 'At the war table it always sends your hero to fight where you point.', rg: 'At the war table it always holds the table.', lg: 'At the war table it always holds the table.', rs: 'At the war table it always steps back into your hero.', ls: 'At the war table it always finds your hero.' };
+/** the ways to turn: [step, name]. The speeds for turning smoothly: [turn, name] */
+export const TURNS = [[0, 'Smooth'], [30, 'Steps of 30°'], [45, 'Steps of 45°']], SPEEDS = [[60, 'Slow'], [100, 'Calm'], [150, 'Usual'], [200, 'Quick'], [250, 'Fast'], [300, 'Very fast']];
 /** turn: degrees a second with the stick all the way over. step: 0 turns smoothly, anything else is the degrees each flick of the stick turns you */
 export const USUAL = { turn: 150, step: 0, keys: { rt: 'attack', rg: 'p2', lt: 'dash', lg: 'cancel', ra: 'p0', rb: 'p1', la: 'p2', lb: 'p3', rs: 'self', ls: 'table' } };
 export const SET = { turn: USUAL.turn, step: USUAL.step, keys: { ...USUAL.keys } };
 try { const o = JSON.parse(localStorage.getItem(KEEP)) || {}; SET.turn = within(o.turn, 30, 360, SET.turn); SET.step = within(o.step, 0, 90, SET.step); for (const k in SET.keys) if (o.keys && own(ACTIONS, o.keys[k])) SET.keys[k] = o.keys[k]; } catch { }          // a private window keeps nothing: then it is the usual
 export function save() { try { localStorage.setItem(KEEP, JSON.stringify(SET)); } catch { } }
+export function usual() { SET.turn = USUAL.turn; SET.step = USUAL.step; Object.assign(SET.keys, USUAL.keys); save(); }
+/** the handiest button that does a job, or undefined */
+export const buttonOf = job => Object.keys(BUTTONS).find(k => SET.keys[k] === job);
 /** which of a hero's four powers a button's job is about, or -1. dash: the slot of the power that moves this hero, or -1 */
 export const slotOf = (job, dash) => job === 'dash' ? dash < 0 ? 1 : dash : /^p[0-3]$/.test(job) ? +job[1] : -1;
-/** what to call the button that uses a power, short enough for a label. Empty when no button does. face: only A B X Y count, as on the war table, where the triggers point and the squeezes hold the table */
-export const buttonFor = (slot, dash, face) => { const k = Object.keys(BUTTONS).find(k => (!face || /^[rl][ab]$/.test(k)) && slotOf(SET.keys[k], dash) === slot); return k ? BUTTONS[k][3] : ''; };
+/** the button that uses a power, or undefined. face: only A B X Y count, as on the war table, where the triggers point and the squeezes hold the table */
+export const powerOn = (slot, dash, face) => Object.keys(BUTTONS).find(k => (!face || /^[rl][ab]$/.test(k)) && slotOf(SET.keys[k], dash) === slot);
+/** what to call it, short enough for a label. Empty when no button does */
+export const buttonFor = (slot, dash, face) => { const k = powerOn(slot, dash, face); return k ? BUTTONS[k][3] : ''; };
