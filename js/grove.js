@@ -36,6 +36,31 @@ void main(){
   float vein = smoothstep(.030, .006, abs(n - .46)) * (1. - thorn) * smoothstep(9., 3.5, near > .5 ? distance(vW, cameraPosition) : 0.); c = mix(c, mix(vec3(.62,1.,.26), vec3(1.,.36,.26), vK.x), vein * .8); gl_FragColor = stand(c, N, vW, vein * .6);
 #include <colorspace_fragment>
 }`];
+/** The white stag out of tools/art/stag.py. Beside each point: how far it goes with a front leg (over 0) or a hind leg (under 0), how far with what is below the knee, and what it is (0 body, .5 antler, 1 a leaf on it) */
+export function stagShape(buf) {
+  const [n, m, s] = new Uint32Array(buf, 0, 3), g = new THREE.InstancedBufferGeometry(), b = new THREE.InterleavedBuffer(new Int16Array(buf, 16, n * 10), 10), at = (k, c, i) => g.setAttribute(k, new THREE.InterleavedBufferAttribute(b, c, i, true)); at('position', 3, 0); at('normal', 3, 3); at('aL', 3, 6); g.setIndex(new THREE.BufferAttribute(new Uint16Array(buf, 16 + n * 20, m), 1)); g.userData.S = s / 1000; return g;
+}
+export const STAG = [/* glsl */`attribute vec4 iA, iB, iC; attribute vec3 aL; uniform float S; varying vec3 vN; varying vec3 vW; varying vec3 vO; varying float vG; flat varying vec2 vK;
+// iA: the middle of its body, and how big it is. iB: which way it leaps, and how much of it has come apart. iC: how far this leap has got, whether it is there at all, a number of its own, and how much it leaps (0: it stands)
+void turn(inout vec3 p, inout vec3 n, vec2 at, float a){ float s = sin(a), c = cos(a); vec2 q = p.zy - at; p.zy = at + vec2(q.x * c - q.y * s, q.x * s + q.y * c); n.zy = vec2(n.z * c - n.y * s, n.z * s + n.y * c); }
+float keys(float a, float b, float c, float k){ return mix(mix(a, b, smoothstep(0., .5, k)), c, smoothstep(.45, 1., k)); }
+void main(){
+  vec3 p = position * S, n = normal; vO = p; vG = aL.z; float side = sign(p.x + .0001), k = clamp(iC.x + side * .06, 0., 1.), w = abs(aL.x) * iC.w, j = aL.y * iC.w;
+  if (aL.x > .001) { turn(p, n, vec2(.375, -.64), j * keys(-1.9, -.75, -.10, k)); turn(p, n, vec2(.40, -.02), w * keys(.95, 1.25, .55, k)); }          // in front: tucked under, thrown far ahead, then reaching for the ground
+  if (aL.x < -.001) { turn(p, n, vec2(-.62, -.585), j * keys(-.35, -.15, .55, k)); turn(p, n, vec2(-.46, .02), w * keys(-.85, -1.05, .75, k)); }          // behind: pushing off, trailing, then drawn up under it
+  p.y += .05 * iC.w * sin(k * 6.2832 + p.z * 1.6) * smoothstep(.2, 0., w); vec3 T = normalize(iB.xyz), R = normalize(cross(vec3(0., 1., 0.), T)), N = cross(T, R); vec4 q = modelMatrix * vec4(iA.xyz + (R * p.x + N * p.y + T * p.z) * iA.w, 1.);
+  vW = q.xyz; vN = mat3(modelMatrix) * (R * n.x + N * n.y + T * n.z); vK = vec2(iB.w, iC.z); gl_Position = projectionMatrix * viewMatrix * q; }`, /* glsl */`varying vec3 vN; varying vec3 vW; varying vec3 vO; varying float vG; flat varying vec2 vK;
+void main(){
+  if (clip.w > 0. && distance(vW.xz, clip.xz) > clip.w) discard; float d = distance(vW, cameraPosition), gone = vK.x, m = texture2D(map, vO.zy * vec2(.55, .55) + vO.x * .3 + vK.y).r * .62 + texture2D(map, vO.yz * 1.7 + vK.y * 3.).r * .38; m = smoothstep(.22, .78, m);
+  if (near > .5) gone = max(gone, 1. - smoothstep(.8, 2.1, d)); float low = smoothstep(-.84, -1.04, vO.y); m = mix(m, .5 + .5 * m, low); gone = max(gone, low * .92); if (m < gone * 1.02) discard;          // it comes apart where it is thin: its hooves are mist, and so is all of it before it could run into your eyes
+  vec3 N = normalize(vN), E = normalize(cameraPosition - vW); if (vG > .75 && dot(N, E) < 0.) N = -N; float nv = abs(dot(N, E)), rim = pow(1. - nv, 2.2), up = N.y * .5 + .5;
+  float fur = texture2D(map, vec2(vO.z * 1.9 + vO.y * 2.3, vO.y * 1.4 + vO.x * 9. - vO.z * .5)).r; vec3 c = mix(vec3(.42,.55,.62), vec3(.99,.98,.90), smoothstep(.08, .92, up + (fur - .5) * .15)); c *= 1. - .22 * smoothstep(.10, .0, abs(vO.x)) * smoothstep(-.18, -.42, vO.y); c += vec3(.10,.09,.04) * smoothstep(.45, .8, texture2D(map, vec2(vO.z * .8 - time * .5, vO.y * 1.1) + vK.y).r); c = mix(c, vec3(1.,.90,.58), rim * .85);
+  if (vG > .25) c = vG > .75 ? mix(vec3(.50,.84,.26), vec3(1.,.80,.30), fract(vO.x * 7. + vO.y * 5.)) * (.75 + .35 * up) : mix(vec3(.86,.70,.42), vec3(1.,.95,.72), up * .6 + rim * .4);
+  else { float e = length(vec2(vO.z - 1.005, vO.y - .862)) * step(.045, abs(vO.x)); if (abs(vO.x) > .045) c = mix(c, vec3(.16,.12,.05), smoothstep(.026, .020, e)); if (abs(vO.x) > .045) c = mix(c, vec3(1.,.93,.55), smoothstep(.012, .008, length(vec2(vO.z - 1.010, vO.y - .870)))); c = mix(c, vec3(.36,.30,.24), smoothstep(1.262, 1.285, vO.z) * .85); }
+  c = mix(c, vec3(1.,.84,.40), smoothstep(gone * 1.02 + .16, gone * 1.02, m) * step(.001, gone)); if (near > .5) c = mix(c, mix(vec3(.58,.64,.60), vec3(.50,.43,.58), smoothstep(-7., 7., (vW.x - vW.z) * .7071)), .7 * (1. - exp(-pow(d * .021, 1.35))));
+  gl_FragColor = vec4(pow(max(c, 0.), vec3(2.2)), 1.);
+#include <colorspace_fragment>
+}`];
 /** One leaf. It is thrown, slows down in the air, and sails to the ground turning over and over */
 export const LEAF = [/* glsl */`attribute vec4 iA, iB, iC; varying vec2 vT; varying vec3 vN; varying vec3 vW; flat varying float vH;
 void main(){ // iA: where it was let go, and how long ago. iB: how fast it left, and how long it lasts. iC: a number of its own, how long it is, its colour (0 green, .5 gold, 1 red), and how fast it sinks

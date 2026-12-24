@@ -75,8 +75,8 @@ export const veiled = (sim, u) => u.hero !== 4 || !u.alive || u.ranks[1] <= 0 &&
 
 // ---------------------------------------------------------------- Rowan's grove
 const ROWAN = 11;
-/** how long his trees stay awake, from how far they still come back to him, how long the way through the roots takes, how far it keeps from the enemy's fountain, and how many paces the stag covers in a second */
-export const GROVE = { life: 40, stray: 18, walk: 3, shy: 15, stag: 60, grow: 1.06 };
+/** how long his trees stay awake, from how far they still come back to him, how long the way through the roots takes, how far it keeps from the enemy's fountain, how many paces the stag covers in a second, and how long it takes shape and rears up before its first leap */
+export const GROVE = { life: 40, stray: 18, walk: 3, shy: 15, stag: 46, rear: .7, grow: 1.06 };
 /** where the roots come up when he points at a spot: on open ground, and never in the water of the enemy's fountain */
 export function rootSpot(sim, u, x, y) { const h = HOME[1 - u.team]; if (Math.hypot(x - h.x, y - h.y) < GROVE.shy) { const k = 1 - (GROVE.shy + .5) / Math.hypot(h.x, h.y); x = h.x * k; y = h.y * k; } return sim.openNear(x, y); }
 /** whom the stag goes for from a spot: the nearest enemy his side can see and it has not touched yet, however far away. Beasts and walls are none of its business */

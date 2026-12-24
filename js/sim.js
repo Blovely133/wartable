@@ -116,11 +116,12 @@ export class Sim {
     Object.assign(e, { pet: u, side, life: Ab.GROVE.life, model: 60, name: 'Treeling', maxhp: hp, hp, dmg, rng: 2.1, bat: 1, ms: 5.6, armor: 1, radius: .55, vision: 10, goldB: 18, xpB: 20, face: u.face, pface: u.face, think: 0, stun: .35 }); this.fx('sprout', p.x, p.y, 1, e.id); return e;
   }
   /** The white stag. It begins at u and goes for one enemy after the other, n of them at most, a little harder each time */
-  stag(u, dmg, n) { const g = { id: this.nextId++, src: u, team: u.team, x: u.x, y: u.y, px: u.x, py: u.y, k: 0, pk: 0, n, dmg, hit: new Set(), dead: false }; if (!this.quarry(g)) return null; this.stags.push(g); this.ev('stag', g.id, u.x, u.y, u.team, u.player); return g; }
+  stag(u, dmg, n) { const g = { id: this.nextId++, src: u, team: u.team, x: u.x, y: u.y, px: u.x, py: u.y, k: 0, pk: 0, wait: Ab.GROVE.rear, n, dmg, hit: new Set(), dead: false }; if (!this.quarry(g)) return null; this.stags.push(g); this.ev('stag', g.id, u.x, u.y, u.team, u.player); return g; }
   /** its next leap, from where it is. A long one takes longer, but it is never far away for long */
-  quarry(g) { const t = Ab.quarry(this, g.src, g.x, g.y, g.hit); if (!t) return false; const d = Math.hypot(t.x - g.x, t.y - g.y); Object.assign(g, { t, fx: g.x, fy: g.y, k: 0, pk: 0, T: Math.max(.3, d / Ab.GROVE.stag), far: d }); return true; }
+  quarry(g) { const t = Ab.quarry(this, g.src, g.x, g.y, g.hit); if (!t) return false; const d = Math.hypot(t.x - g.x, t.y - g.y); Object.assign(g, { t, fx: g.x, fy: g.y, k: 0, pk: 0, T: Math.max(.4, d / Ab.GROVE.stag), far: d }); return true; }
   hunt() {
     for (const g of this.stags) {
+      if (g.wait > 0) { g.wait -= DT; if (g.wait <= 1e-6) { g.wait = 0; this.quarry(g); } continue; }          // it takes shape and rears up. Whom it goes for is settled when it leaps
       const t = g.t; g.px = g.x; g.py = g.y; g.pk = g.k; g.k = Math.min(1, g.k + DT / g.T); g.x = g.fx + (t.x - g.fx) * g.k; g.y = g.fy + (t.y - g.fy) * g.k; if (g.k < 1 - 1e-6) continue; g.hit.add(t.id);
       if (t.alive) { this.reveal(g.team, t.x, t.y, 5, 2); this.fx('stag', t.x, t.y, 1.6, t.id, +!!g.src.player); this.damage(g.src, t, g.dmg, 1); g.dmg *= Ab.GROVE.grow; g.n--; } if (this.winner >= 0 || g.n <= 0 || !this.quarry(g)) { g.dead = true; this.fx('stagend', g.x, g.y, 1.4, g.id); } else g.pk = 0;
     } if (this.stags.length) this.stags = this.stags.filter(g => !g.dead);
