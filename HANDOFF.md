@@ -36,7 +36,7 @@ A five-a-side, three-lane hero battle played in first person in the Quest browse
 1. **What the players asked for and does not exist yet:** Rowan's body, his staff, the trees that walk with him (`treeling`), his portrait and his figure for the war table. The drawings are described in `tools/art/figures/designs.mjs` and `weapons.mjs`. Then take `soon` off him.
 2. **A body for Tamaya**, the last hero with an old one. There is no sculpt yet, so it begins with a drawing (`designs.mjs`).
 3. **Balance.** Over 240 matches between bots, every draft played on both sides, the sides are even (130 to 110) and a match takes 18 minutes. Every hero wins between 45 and 55%: Garrun, Marina and Gigi least often, Claudia and Sable most often. Each of these can be 3 or 4 off.
-4. Trees, rocks and bushes are still from a free pack.
+4. The war table still has its own small trees, in other colours than the woods on the field.
 
 ## 2. Run it and test it
 
@@ -96,6 +96,7 @@ Read `tools/art/FIGURE_GUIDE.md` first; it has the whole road from an idea to a 
 - In `actors.js`, `CASTS` says which motions a hero uses for the four powers and `SETS` which set goes with the weapon.
 - What a recipe says about its figure (`meta`) goes into the game as it is: `eye` height, `weapon` set, `throw`, `lift` (degrees the left arm hangs further out at rest, for wide hips), `solid` (closed everywhere, cloth with a lining: drawn from the front only, so a coat never shows through its own lining), `slide` (metres a long shaft slides forward through the hand in a blow and on the run, so that its end does not go through the body), `sink` (where the hidden head goes when you look through this hero's eyes, measured from the neck joint: a long beard wants a place under the chin, or it is drawn into the neck). Set `solid` only after looking at the figure from all sides, also running.
 - `node tools/dev/stretch.mjs <name>` counts skin and cloth that tears in motion. Fewer than 150 torn triangles and none longer than 20 cm is good; more needs a look.
+- The woods are worked out by three scripts and need no generator: read `tools/art/FOREST_GUIDE.md` before you touch a tree. Kinds and places are fixed, because the rules know them too.
 - Rowan's stag is no figure with bones: `python tools/art/stag.py` sculpts it by calculation and writes `assets/fp/stag.bin`, in which every point knows how far it goes with a leg and with what is below the knee. The shader `STAG` in `grove.js` moves it. The file is only loaded when a Rowan is in the match.
 - Motions: `python tools/art/anims.py` works out every motion and writes `out/clips.pkl`. The beasts have sets of their own (`hg_` boar, `tr_` troll, `bs_` Old Fenmaw), solved on their own bones, so do it again when one of them gets other joints. `hit` in a blow is the moment it lands; the game stretches the motion until that meets the moment the rules say. A forearm that rolls past half a turn jumps to the other side from one frame to the next and takes the fist with it: `unroll` and `even` in there are the cure.
 - War table figures: `node tools/dev/pieces.mjs <name>` makes one from the packed model. `OWN` in there says how tall, how fine and how dark the odd ones are.
