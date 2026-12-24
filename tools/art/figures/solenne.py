@@ -1,5 +1,6 @@
 """Solenne, the demon queen: pale blue skin, horned black hair, black and gold plate, crimson cloth, bat wings and throwing daggers."""
 import sys, os; sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..'))
+import figure
 from figure import *
 from far import far
 from skimage.measure import marching_cubes
@@ -145,4 +146,118 @@ hand('l', left(), 1., 900); fist = right(); gp = hand('r', fist, 4., 900)+v3(*fi
 # ---- the dagger in her fist
 F.bone('weapon', 'hand_r', gp); L = .42
 if os.path.exists(f'{F.lib}/dagger.glb'): d = F.add('dagger', 'dagger.glb', 760, texel=1.7, bone='weapon', scale=L, turn_=[[1, 0, 0], [0, 0, -1], [0, 1, 0]], at=gp, centre=(.5, .20, .5)); d.views(F.lib, prefix='d_')
-far(F.finish(meta=dict(solid=1, eye=1.665, weapon='knife', throw=1, lift=(8, 12), grip=gp.tolist(), tip=(gp+[0, 0, L*.78]).tolist())))
+# ==== what she sees of herself when she looks down. None of the four pictures shows what faces up, so the sculpt's own blurry colours stood there. Shoulder plates, spikes, collar, bracers and the top of her breastplate are painted here by hand, in the gold and black of the front picture
+SHADES = [0, .10, .25, .50, .75, .90, 1.]; GOLDS = a3((.285, .189, .084), (.380, .271, .136), (.455, .334, .179), (.541, .411, .230), (.641, .516, .309), (.833, .727, .504), (.959, .900, .718)); BLACKS = a3((.024, .019, .022), (.037, .028, .032), (.069, .060, .062), (.105, .094, .091), (.150, .138, .134), (.208, .195, .194), (.32, .305, .30))          # measured in the front picture, well inside golden and black places, from the darkest to the lightest
+SUN = unit(v3(0, .75, .66)); LITBY = .87          # where the painted light comes from; how much of a colour the pictures decide elsewhere
+ramp = lambda v, C: np.stack([np.interp(v, SHADES, C[:, i]) for i in range(3)], -1)
+def gold(n, more=0.):
+    """gold for a place that faces n. The light from above is blue and would turn pale gold green, so what faces up is painted warmer"""
+    u = .14+.86*np.clip(n[:, 1], 0, 1); v = np.clip(np.interp(n@SUN, [-1, -.35, .15, .50, .72, .86, .95, 1.], [.22, .08, .20, .38, .50, .64, .86, .97])+more, 0, 1)*(1-.10*u); return ramp(v, GOLDS)*(1-u[:, None]*np.stack([0*v, .06+.15*v*v, .15+.30*v], 1))
+def black(n, near=9., more=0.): return ramp(np.clip(np.interp(n@SUN, [-1, 0, .5, .8, .93, 1.], [.05, .12, .24, .40, .66, .82])*(1-.62*np.exp(-np.maximum(near, 0)/2.4))+more, 0, 1), BLACKS)          # near: millimetres to the next golden edge, which throws a little shadow
+def curve(p, n=14):
+    """a smooth line through points; a third number is its width there"""
+    p = np.asarray(p, float); q = np.concatenate([2*p[:1]-p[1:2], p, 2*p[-1:]-p[-2:-1]]); a, b, c, d = q[:-3], q[1:-2], q[2:-1], q[3:]; t = (np.arange(n)/n)[:, None, None]; r = (.5*(2*b+(c-a)*t+(2*a-5*b+4*c-d)*t*t+(3*b-a-3*c+d)*t**3)).transpose(1, 0, 2).reshape(-1, p.shape[1]); return np.concatenate([r, p[-1:]])
+def inset(p, a): t = np.gradient(p, axis=0); return p+unit(np.stack([-t[:, 1], t[:, 0]], 1))*a          # moves a line sideways
+class Sheet:
+    """a flat drawing in millimetres, a quarter of one per dot: every shape is a raised piece of gold, rounded off towards its border. The lower half mirrors the upper one"""
+    def __init__(s, x0, x1, top, k=4): s.x0, s.top, s.k = x0, top, k; n = (int(2*top*k)+1, int((x1-x0)*k)+1); s.h = np.zeros(n, np.float32); s.d = np.full(n, -99., np.float32)
+    def dots(s, p): return np.int32(np.round(np.stack([(p[:, 0]-s.x0)*s.k, (s.top-p[:, 1])*s.k], 1)*16))
+    def inside(s, *lines, w=None):
+        """distance to the border of a shape in millimetres, more than 0 inside. w: the lines are strokes that wide, otherwise their inside counts"""
+        m = np.zeros(s.h.shape, np.uint8)
+        for p in lines:
+            if w is None: cv2.fillPoly(m, [s.dots(p)], 1, cv2.LINE_8, 4); continue
+            L = np.r_[0, np.cumsum(np.linalg.norm(np.diff(p[:, :2], axis=0), axis=1))]; u = np.arange(0, L[-1]+.2, .2); p = np.stack([np.interp(u, L, p[:, i]) for i in range(p.shape[1])], 1); r = p[:, 2] if p.shape[1] > 2 else np.full(len(p), w)
+            for (x, y), e in zip(s.dots(p), r): cv2.circle(m, (int(x), int(y)), max(1, int(round(e*s.k*8))), 1, -1, cv2.LINE_8, 4)
+        m = np.maximum(m, m[::-1]); return ((cv2.distanceTransform(m, cv2.DIST_L2, 5)-cv2.distanceTransform(1-m, cv2.DIST_L2, 5))/s.k).astype(np.float32)
+    def lay(s, d, r, high): t = np.clip(1-d/r, 0, 1); s.h = np.maximum(s.h, np.where(d > 0, np.sqrt(np.maximum(1-t*t, 0))*high, 0)); s.d = np.maximum(s.d, d); return s          # high: how far it stands up, r: how wide its rounded border is
+    def cut(s, p, w=2.6, deep=1.1): d = s.inside(p, w=.3); s.h = s.h-deep*np.exp(-(np.minimum(d, 0)/(w*.5))**2)*(s.d > 0); return s          # a groove
+    def ready(s): blur = lambda im, r: cv2.GaussianBlur(im, (0, 0), r*s.k); gy, gx = np.gradient(blur(s.h, .55), 1/s.k); s.n = unit(np.stack([-gx, gy, np.ones_like(gx)], -1)); s.e = blur(s.d, .5); return s
+    def at(s, im, x, y): u, v = ((x-s.x0)*s.k).astype(np.float32), ((s.top-y)*s.k).astype(np.float32); return np.concatenate([cv2.remap(im, u[i:i+30000, None], v[i:i+30000, None], cv2.INTER_LINEAR, borderMode=cv2.BORDER_REPLICATE).reshape(-1, *im.shape[2:]) for i in range(0, len(u), 30000)]) if len(u) else np.zeros((0,)+im.shape[2:], np.float32)
+def leaf(x0, x1, w, belly=.38): t = np.linspace(0, 1, 24); h = w*np.sin(np.pi*t**(math.log(.5)/math.log(belly)))**.9; x = x0+(x1-x0)*t; return np.concatenate([np.stack([x, h], 1), np.stack([x, -h], 1)[::-1]])
+# a shoulder plate rolled out flat: to the right along the arm, upwards around it, 0 on the crest. Its outline, the inner border of its rim, and the lines on it, after the front picture
+RIM = curve([(78, 0), (78, 60), (84, 100), (93, 122), (104, 134), (118, 141), (136, 145), (155, 143), (162, 134), (166, 126), (180, 119), (200, 116), (215, 113), (229, 100), (240, 85), (250, 66), (258, 43), (264, 21), (270, 8), (280, 0)]); FIELD = curve([(113, 0), (112, 40), (110, 80), (112, 104), (118, 122), (132, 129), (146, 127), (152, 117), (160, 101), (172, 90), (186, 86), (202, 85), (216, 81), (229, 69), (240, 49), (247, 26), (249, 0)])
+VEE, CURL, SCROLL = curve([(140, 112, 7), (149, 98, 9), (160, 80, 10.5), (173, 61, 11.5), (187, 41, 12), (201, 21, 12.5), (215, 0, 12.5)]), curve([(166, 71, 6), (177, 60, 7), (189, 54, 7), (201, 54, 6.8), (210, 60, 6.4), (212, 69, 6), (206, 76, 5.6), (197, 75, 5.4), (194, 68, 5.4), (199, 64, 6.4)]), curve([(126, 4, 4), (125, 20, 5), (128, 38, 6), (137, 53, 6.4), (150, 57, 6.4), (161, 50, 6.2), (163, 38, 6), (155, 29, 5.8), (144, 31, 5.6), (141, 40, 5.6), (148, 45, 6.6)])
+CUFF = curve([(200, 0), (200, 90), (226, 100), (236, 116), (246, 124), (258, 128.5), (271, 130), (281, 127), (286, 112), (291, 80), (298, 45), (303, 15), (305, 0)]); CUFFIN = curve([(232, 102), (243, 112), (256, 116), (265, 113), (270, 102), (275, 78), (281, 45), (286, 15), (287.5, 0)])          # the smaller plate under it
+SPIKES = [[(84.1, 1439, 119.7, 3), (81.3, 1448.8, 105.9, 6), (78.3, 1456.8, 91, 9), (75, 1465, 79, 12), (73.5, 1474, 71, 12.5), (69, 1482, 61, 9.5), (66.3, 1485, 50, 8), (64, 1486.5, 43.4, 8.5), (60.3, 1491.7, 33.6, 10), (56, 1497, 24, 12), (53, 1502, 12, 12), (51.5, 1509, 4, 11)], [(-95.8, 1436.7, 124.8, 3), (-93, 1445.9, 110.8, 6), (-90.6, 1454.4, 95.6, 9), (-88, 1465, 81.5, 12), (-87, 1474, 74, 12.5), (-82.6, 1482, 61, 9.5), (-81, 1484.4, 54, 8), (-79.5, 1485, 48.9, 8), (-76.7, 1489.5, 37.5, 10), (-71, 1495, 26, 12), (-69, 1501, 13, 12), (-66, 1508.7, 4.4, 11)], [(18.3, 1456.4, 58.6, 3), (17.7, 1467.5, 46, 6), (16.5, 1479.7, 33.5, 9), (15.4, 1490, 23, 11), (16, 1499, 15.5, 10), (13.4, 1508.6, 5.8, 8)], [(-34.5, 1455.1, 59.6, 3), (-32.7, 1466.6, 46.9, 6), (-30.5, 1478.5, 34.2, 9), (-29.2, 1489.5, 24.6, 11), (-29.6, 1498.2, 16.4, 10), (-24.6, 1506, 6.6, 8)]]          # the middle of each spike on her chest from its tip to its root, and how thick it is there; millimetres
+STRUTS = [[(58, 1488, 29, 8), (47, 1470.4, 33.7, 7), (41.6, 1460.4, 38.1, 6.5), (36.9, 1457, 41.2, 5.5), (31, 1452, 44, 4.5), (27.8, 1449.6, 44.2, 3.5)], [(-70, 1487, 30, 8), (-60.8, 1466.1, 35, 7), (-57.8, 1460.9, 36.9, 6.5), (-54, 1457.5, 40.5, 5.5), (-48, 1452.5, 42.7, 4.5), (-43.6, 1449.9, 42.4, 3.5)]]          # the thin arm that holds each long one
+def along(P, lines):
+    """how far each place lies outside the nearest of these limbs, in millimetres, less than 0 inside"""
+    d = np.full(len(P), 99.); q = P*1000
+    for l in lines:
+        l = np.asarray(l, float)
+        for a, c in zip(l[:-1], l[1:]): e = c[:3]-a[:3]; t = np.clip((q-a[:3])@e/(e@e), 0, 1); d = np.minimum(d, np.linalg.norm(q-a[:3]-t[:, None]*e, axis=1)-(a[3]+(c[3]-a[3])*t))
+    return d
+def drawn():
+    """both drawings, and how far each place lies inside the outline of its plate"""
+    p = Sheet(70, 290, 150); p.lay(p.inside(np.concatenate([RIM, FIELD[::-1]])), 9., 3.4); [p.lay(p.inside(q, w=1), q[:, 2].max()/2, h) for q, h in ((VEE, 3.), (CURL, 2.4), (SCROLL, 2.2))]; [p.lay(p.inside(q), r, h) for q, r, h in ((leaf(131, 197, 9.5), 9.5, 3.4), (leaf(224, 244, 6., .42), 6., 2.2))]; [p.lay(p.inside(v3(*q)[None].repeat(2, 0)+[[0, 0], [.5, 0]], w=w), w/2, h) for q, w, h in (((126, 0), 17., 4.), ((126, 115), 24., 6.))]; p.cut(inset(FIELD, 5.4)); p.all = p.inside(RIM)
+    c = Sheet(196, 312, 140); c.lay(c.inside(np.concatenate([CUFF[28:], CUFFIN[::-1]])), 7., 3.2); c.cut(inset(CUFFIN, 4.6), 2.4, 1.); c.all = c.inside(CUFF); return p.ready(), c.ready()
+LEATHERN = [(482, 2), (489, 22), (500, 41), (503, 45), (508, 45), (514, 41.5), (524, 38), (536, 36), (546, 37.5), (556, 40.5), (566, 44), (575, 50), (590, 50), (601, 47.5), (591, 38), (580, 29), (570, 22.5), (562, 16.5), (556, 7), (562, -4), (571, -10), (579, -15), (587, -23.5), (595.5, -33.5), (604, -45), (598, -49), (576, -46), (562, -39), (545, -36.5), (528, -37.5), (516, -41), (508, -45.5), (503, -39), (490, -19)]; WRIST = [(575, 7), (580, 14), (590, 23.5), (602, 33), (611, 42), (621, 49.5), (633, 52.5), (638.5, 43), (642, 26), (645.5, 9), (643, -10), (641, -25), (637, -43), (634, -48.5), (623.5, -44.7), (613.5, -37.4), (606, -28), (597.5, -16.8), (588, -6.8), (578.7, .4)]          # on a bracer rolled out the same way: the leather between its plates, and the middle of the plate at the wrist
+class Around:
+    """places around an arm: x outwards along it, s around it from the top towards the front, r how far out, all in millimetres. shift: her right plate sits a little further out than the left one"""
+    def __init__(s, P, sg, y, z, rr, shift=0.): v, w = P[:, 1]-y, P[:, 2]-z; t = np.arctan2(w, v); s.sg, s.x, s.s, s.r = sg, P[:, 0]*sg*1000-shift, t*rr, np.hypot(v, w)*1000; s.close = s.r < np.where(np.abs(s.s) < 70, 140, 116); s.out, s.way = np.stack([0*t, np.cos(t), np.sin(t)], 1), np.stack([0*t, -np.sin(t), np.cos(t)], 1)
+    def bend(s, N, n, k=.85): return unit(N+n[:, :1]*k*v3(s.sg, 0, 0)+n[:, 1:2]*k*s.way)          # the drawn relief on top of the real shape
+def topmost(C, x0, x1, s1, mm=1.5):
+    """how far out the outermost surface lies around an arm"""
+    m = (C.x > x0) & (C.x < x1) & (np.abs(C.s) < s1) & C.close; g = np.zeros((int(2*s1/mm)+1, int((x1-x0)/mm)+1), np.float32); np.maximum.at(g, (((C.s[m]+s1)/mm).astype(int), ((C.x[m]-x0)/mm).astype(int)), C.r[m].astype(np.float32)); e = np.ones((3, 3), np.uint8); g = cv2.morphologyEx(cv2.morphologyEx(g, cv2.MORPH_CLOSE, e), cv2.MORPH_OPEN, e); return lambda q: grab(g, ((q.x-x0)/mm-.5).astype(np.float32), ((q.s+s1)/mm-.5).astype(np.float32))
+def tone(c, q, lit):
+    """the light and shade that figure.py puts on every colour, once more: what is painted here goes in before it, so that new and old paint meet without a border"""
+    m, ao, oc, rd, ny, h = q['met'], q['ao'], q['occ'], q['ridge'], q['N'][:, 1:2], q['h']; mid = np.float32([.3, .59, .11]); c = np.clip(c, 0, 1)**.95*1.10+.018; sh = np.clip(.42*ao+.58*oc, 0, 1)**.85; k = 1-.74*(1-.45*lit)*(1-sh); c = c*(np.float32([.56, .52, .74])*(1-k)+k); up = .5+.5*ny; c = c*(.879+.22*up)*(1+np.float32([.05, 0, -.07])*up*.8)*(1-.20*step(h, .55, 0.)); e, f = np.clip(rd, 0, 1), np.clip(-rd, 0, 1); c = c*(1-f*.42)*(1+e*(1-m)*.13)+e*(1-m)*.010
+    c = c+e*m*.286*(np.maximum(c, c.max(1, keepdims=True)*np.float32([1., .80, .42]))*1.12+.03-c); g = (c@mid)[:, None]; c = np.clip(g+(c-g)*1.08, 0, 1)*(1-.14*m); return c*(1-.30*step(c.max(1, keepdims=True), .50, 1.))
+def golden(c):
+    """how much gold is in a colour, 0 to 1. Its lights are nearly white, brighter than leather ever gets"""
+    c = np.asarray(c, np.float32); r, g, v = np.moveaxis(c, -1, 0); l = c@np.float32([.3, .59, .11]); y = np.clip((g/np.maximum(r, 1e-3)-.42)/.2, 0, 1); return np.maximum.reduce([np.clip((r-v-.02)/.20, 0, 1)*y, np.clip((r-v-.015)/.06, 0, 1)*np.clip((l-.55)/.15, 0, 1)*y, np.clip((l-.80)/.08, 0, 1)*(r >= v)])
+def inked(p, k=4, mm=1.63):
+    """the golden lines of a picture, found again as rows of round dots along their middle: where each dot sits in the picture and how big it is in millimetres; and the leather between the lines, as if there were none"""
+    im = np.clip(cv2.resize(p['img'], None, fx=k, fy=k, interpolation=cv2.INTER_CUBIC), 0, 1); m = np.uint8(golden(cv2.GaussianBlur(im, (0, 0), k*.45)) > .5)
+    for v, least in ((1, 14), (0, 6)): n, lab, st, _ = cv2.connectedComponentsWithStats(np.uint8(m == v)); m[np.isin(lab, np.nonzero(st[:, 4] < least*k*k)[0]) & (m == v)] = 1-v          # crumbs and pinholes go
+    d = cv2.GaussianBlur(cv2.distanceTransform(m, cv2.DIST_L2, 5), (0, 0), 1.2); gy, gx = np.gradient(d); y, x = np.nonzero((m > 0) & (np.hypot(gx, gy) < .80) & (d > 1.6)); t = (x+y) % 2 == 0; y, x = y[t], x[t]; far_ = cv2.resize(cv2.distanceTransform(1-m, cv2.DIST_L2, 5), p['img'].shape[1::-1], interpolation=cv2.INTER_AREA)/k*mm; w = ((far_ > 2.2) & (p['img'].max(2) < .62)).astype(np.float32)+1e-3
+    return np.stack([(x+.5)/k-.5, (y+.5)/k-.5, d[y, x]*mm/k], 1), cv2.GaussianBlur(p['img']*w[..., None], (0, 0), 6)/np.maximum(cv2.GaussianBlur(w, (0, 0), 6), 1e-3)[..., None]
+def drawn_on(ink, u, v, N, flat, mm=1.63):
+    """draws those lines on her real surface with the width they have in the picture, however steeply the picture looks at the place: how far inside gold each place lies, in millimetres, and which way the round line faces there. flat: 1 where the picture itself is kept, so that both fit"""
+    e, B = np.full(len(u), -9.), np.array(N); T = cKDTree(ink[:, :2])
+    for i in range(0, len(u), 20000):
+        o = slice(i, i+20000); _, j = T.query(np.stack([u[o], v[o]], 1), k=56, workers=-1); a = ink[j]; x, y = (u[o][:, None]-a[..., 0])*mm, (a[..., 1]-v[o][:, None])*mm; z = -(N[o, :1]*x+N[o, 1:2]*y)/np.maximum(N[o, 2:], .16)*(1-flat[o][:, None]); L = np.sqrt(x*x+y*y+z*z); t = np.argmax(a[..., 2]-L, 1)[:, None]; g = lambda q: np.take_along_axis(q, t, 1); r, l = g(a[..., 2]), g(L); w = np.minimum(r, 4.); e[o] = np.maximum(r-l, -9)[:, 0]; B[o] = unit(N[o]+.9*np.clip((l-r+w)/w, 0, 1)**1.4*np.concatenate([g(x), g(y), g(z)], 1)/np.maximum(l, .2))
+    return e, B
+def above(c, q):
+    """lays the new paint over the finished picture of her body. c: the colour of every dot of it, q: what the painter knew about that dot"""
+    ix = np.nonzero((q['part'] == 0) & (q['P'][:, 1] > .40))[0]; q = {k: v[ix] for k, v in q.items()}; P, N = q['P'].astype(float), unit(q['N'].astype(float)); d, j = cKDTree(b.P).query(P, k=4, workers=-1); w = 1/np.maximum(d, 1e-4)**2; w /= w.sum(1, keepdims=True); on = lambda v, w=w: np.einsum('nk,nk...->n...', w, np.asarray(v)[j]); Ns = b.normals(b.S, 1); S, Ns = P+on(b.S-b.P), unit(on(Ns)); names = BONES+[n[0] for n in F.bones]; hair = b.W[:, [i for i, n in enumerate(names[:b.W.shape[1]]) if n == 'Head' or n.startswith('hair')]].sum(1); skin = on(((b.col[:, 2]-b.col[:, 0] > .12) & (b.col[:, 2] > .35)).astype(np.float32)) > .5; free = on(hair) < .5
+    col, k = np.zeros((len(P), 3)), np.zeros(len(P)); x, y, z = P.T; ax = np.abs(x)
+    def lay(m, rgb, a=1.): m = np.nonzero(m)[0] if np.asarray(m).dtype == bool else m; a = np.broadcast_to(np.asarray(a, float), len(m)); col[m] = col[m]*(1-a[:, None])+rgb*a[:, None]; k[m] = k[m]+(1-k[m])*a
+    soft_, calm_ = unit(on(b.normals(b.P, 40))), unit(on(b.normals(b.P, 5)))          # which way her body faces, without its small bumps
+    au, rd = on(b.soften(golden(b.col), 1)), q['ridge'][:, 0]          # how much gold the sculpt has there, and whether a place is an edge or a crease
+    def stuff(i, k=1., gild=None, more=0.):
+        """gold or black leather, whichever the sculpt has there, with a sharp border between the two and light from the real shape. gild: 1 where it must be gold, 0 where it must be leather, less than 0: as in the sculpt"""
+        a = step(au[i], .40, .60) if gild is None else np.where(gild < 0, step(au[i], .40, .60), gild); a = np.asarray(a, float)[:, None]; lay(i, black(soft_[i], np.maximum(.5-au[i], 0)*16)*(1-a)+gold(N[i], more+.40*np.clip(rd[i], -.8, 1))*a, k)
+    # ---- the top of her breastplate. Four spikes hang in front of it: they stand more than 4 mm off a map of her chest from which everything thin is taken away
+    f = b.P[b.F]; f = b.F[(np.abs(f[..., 0]) < .19).all(1) & (f[..., 1] > 1.22).all(1) & (f[..., 1] < 1.62).all(1) & (f[..., 2] > -.02).all(1) & (hair[b.F] < .4).all(1)]; t = type('', (), dict(P=b.P, F=f)); t = mix(b.P, t, *scatter(t, 1500000, 4)); Z = np.full((400, 380), -1., np.float32); px = lambda p: (np.clip((p[:, 0]+.19)*1000, 0, 379).astype(int), np.clip((1.62-p[:, 1])*1000, 0, 399).astype(int)); u, v = px(t); np.maximum.at(Z, (v, u), t[:, 2].astype(np.float32)); disc = lambda r: cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (2*r+1, 2*r+1)); Z = cv2.morphologyEx(Z, cv2.MORPH_CLOSE, disc(2)); wide = cv2.morphologyEx(Z, cv2.MORPH_OPEN, disc(16)); Z = cv2.morphologyEx(Z, cv2.MORPH_OPEN, disc(10))
+    u, v = px(P); off = (z-wide[v, u])*1000; sp = np.maximum(step(along(P, SPIKES), 2.2, -.2), step(along(P, STRUTS), 2.2, -.2)*step((z-Z[v, u])*1000, .4, 2.4))*free
+    # ---- collar and the tops of her shoulders, as far as the front picture does not show them, with a round clasp on each strap
+    i = np.nonzero((ax < .135) & (y > 1.44) & (y < 1.64) & free & ~skin)[0]; p = [p for p in b.pics if p['name'] == 'front'][0]; _, _, _, cs = b.sees(p, b.place(S[i]), Ns[i], b.zb['front'], 1024); ring = np.hypot(x[i]+.0055, z[i]+.060)*1000; calmer = on(b.soften(golden(b.col), 6))[i]; collar = (ring < 62) & (y[i] > 1.50) | (z[i] > -.030); a = np.where(collar, np.where(ring < 62, step(calmer, .40, .56), step(au[i], .40, .60)), 0.); q_ = np.stack([x[i], z[i]], 1); cl = np.minimum(np.linalg.norm(q_-[.0708, -.0640], axis=1), np.linalg.norm(q_-[-.0803, -.0656], axis=1))*1000; on_ = (cl < 24) & (y[i] > 1.49) & (soft_[i, 1] > .2); a = np.where(on_, np.maximum(a*(cl > 21), step(cl, 18.7, 17.3)), a)
+    stuff(i, np.maximum.reduce([step(cs, .45, .25)*np.maximum(step(y[i], 1.524, 1.534), step(z[i], -.02, -.05)), step(y[i], 1.520, 1.532)*step(ax[i], .050, .058), step(z[i], -.018, -.032)*step(y[i], 1.488, 1.50)]), a)
+    m = i[on_ & (cl < 18.7)]; r_ = cl[on_ & (cl < 18.7)]; c_ = np.where((x[m] > 0)[:, None], [.0708, -.0640], [-.0803, -.0656]); o_ = unit(np.stack([x[m], 0*x[m], z[m]], 1)-np.stack([c_[:, 0], 0*x[m], c_[:, 1]], 1)); slope = np.interp(r_, [0, 5, 8.6, 9.6, 10.6, 12, 14.5, 17, 18.7], [0, .45, 1.0, .2, -.9, -.25, .15, .7, 1.3]); lay(m, gold(unit(calm_[m]+o_*slope[:, None]), .02-.30*np.exp(-((r_-9.9)/1.0)**2)), step(r_, 18.7, 17.3))
+    near = (ax < .150) & (y > 1.22) & (y < 1.545) & free & (z > -.06); i = np.nonzero(near)[0]; u, v, _, cs = b.sees(p, b.place(S[i]), Ns[i], b.zb['front'], 1024); pic, w = b.project(S[i], Ns[i], j[i, 0]); w = (w/(w+.06))[:, None]          # what the pictures decide so far, and how much
+    N_ = calm_[i]; calm = np.maximum(cs, soft_[i, 2]); seen = step(calm, .03, .12)*step(off[i], -16, -11)*np.maximum(step(y[i], 1.534, 1.524), step(ax[i], .047, .042)); ink, bare = inked(p); face = np.maximum(step(cs, .55, .80)*seen, step(np.abs(N_[:, 0]), .50, .72)*step(w[:, 0], .3, .8)*step(N_[:, 1], .34, .12)); e, B = drawn_on(ink[(ink[:, 0] > u.min()-4) & (ink[:, 0] < u.max()+4) & (ink[:, 1] > v.min()-4) & (ink[:, 1] < v.max()+4)], u, v, N_, face); e = np.where(seen > .5, e, -9.); g = step(e, -1.4, 1.4)[:, None]; f = (step(cs, .20, .60)*seen)[:, None]; hand = (np.clip(grab(bare, u, v), 0, 1)*f+black(N_, -e)*(1-f))*(1-g)+gold(B)*g; face = face[:, None]
+    pic = pic*w+np.clip(grab(p['img'], u, v), 0, 1)*(1-w); warm = np.clip((pic@np.float32([.3, .59, .11])-.45)/.25, 0, 1)*step(golden(pic), .15, .5)*(.15+.85*step(soft_[i, 1], .02, .30)); pic = pic*(1-warm[:, None]*[.02, .25, .52]); lay(i, pic*face+hand*(1-face), step(ax[i], .148, .125)*step(y[i], 1.22, 1.27)*step(z[i], -.06, -.03))          # what faces ahead keeps the picture, what faces up gets the same lines drawn anew: a picture seen so flatly is only a smear
+    m = np.nonzero(sp > .3)[0]; lay(m, gold(calm_[m], .05), step(sp[m], .30, .50))
+    # ---- shoulder plates, the smaller plates under them, and the bands round her upper arms
+    plate, cuff = drawn(); f_, w_ = scatter(b, 3000000, 3, b.P); t = b.P[b.F[f_]]; t = np.einsum('nk,nki->ni', w_, t)[(hair[b.F[f_]] < .3).all(1)]
+    for sg in (1, -1):
+        mine = np.nonzero((x*sg > .070) & (x*sg < .325) & (y > 1.34) & free)[0]; A = Around(P[mine], sg, 1.470, -.072, 85., 0 if sg > 0 else 5.5); top = topmost(Around(t, sg, 1.470, -.072, 85., A.x[0]*0 if sg > 0 else 5.5), 60, 330, 270.)(A); up = A.r > top-np.where(A.x < 116, 40, np.where(np.abs(A.s) > 92, 14, np.where(A.x > 222, 5, 9))); own = ~skin[mine]; face = (A.out*N[mine]).sum(1); did = np.zeros(len(mine), bool)
+        for sh, ok, hid in ((plate, own & up & A.close & (A.r > 60) & (plate.at(plate.all, A.x, A.s) > -.5), step(face, -.05, -.30)), (cuff, own & (A.x > 222) & A.close & (A.r > 40) & (face > -.1) & (cuff.at(cuff.all, A.x, A.s) > -.5), step(top-A.r, 2, 7))): m = ok & ~did; did |= m; e, n = sh.at(sh.e, A.x[m], A.s[m]), sh.at(sh.n, A.x[m], A.s[m]); B = Around(P[mine[m]], sg, 1.470, -.072, 85.); g = step(e, -1.4, 1.4)[:, None]; h_ = hid[m][:, None]; lay(mine[m], (black(calm_[mine[m]], -e)*(1-g)+gold(B.bend(calm_[mine[m]], n), .12*step(A.x[m], 116, 104))*g)*(1-h_)+BLACKS[1]*h_)
+        m = ~did & own & (A.x > 199) & (A.x < 243) & (np.abs(A.s) > 96) & (face > .25); bump = lambda at, r: np.exp(-((A.x[m]-at)/r)**2); lay(mine[m], gold(N[mine[m]], .04-.20*bump(220.5, 1.6)+.16*bump(206, 2.2)+.16*bump(235, 2.2)))
+    # ---- bracers: the sculpt's own gold and leather, but black between the plates on top, where it had a brown smear, and gold on the strap underneath. The three-cornered plate at the wrist has a darker middle, so that its rim stands out
+    for sg in (1, -1):
+        A = Around(P, sg, 1.484, -.0757 if sg > 0 else -.0781, 45., 0. if sg > 0 else 1.); i = np.nonzero((A.x > 405) & (A.x < 670) & (y > 1.36))[0]; e, t = A.x[i], A.s[i]; put = lambda p: poly(e.astype(np.float32), t.astype(np.float32), a3(*p)); hole = put(LEATHERN); strap = np.abs(t-1)-np.interp(e, [538, 552, 575, 600, 613], [103, 101, 97, 97, 99]); a = step(au[i], .40, .60); a = np.where(hole < 6, a*step(hole, -1., 1.), a); a = np.where(e > 540, np.maximum(a, step(strap, -1., 1.)), a); a = np.where((e > 612) | ((e > 558) & (put(WRIST) < 0)), 1., a); a = np.where(e < 453, 0, a)
+        stuff(i, np.maximum(a, step(e, 412, 452)), a, -.20*step(put(WRIST), 0, -2.5)-.30*step((A.out[i]*N[i]).sum(1), .1, -.3))
+    # ---- her knees and the golden border of her boots, where they face up
+    i = np.nonzero((y < .95) & (ax < .22) & (z > -.10) & ~skin)[0]; red_ = on(((b.col[:, 0] > .25) & (b.col[:, 1] < .35*b.col[:, 0])).astype(np.float32))[i]; stuff(i, step(calm_[i, 1], .35, .60)*step(red_, .5, .2)*step(y[i], .95, .91))
+    m = k > 0; kk = k[m][:, None]; r = {n: v[m] for n, v in q.items()}; c = c.copy(); c[ix[m]] = tone(r['col']*(1-kk)+col[m]*kk, r, r['lit']*(1-kk)+LITBY*kk); return c
+# the shoulder plates are the closest thing to her eyes: they get finer paint. The sheet is laid out as if they were half as large again; the shape itself stays
+warp0 = figure.warp
+def warp1(s, p, tex=False):
+    V = warp0(s, p, tex)
+    if not tex or p is not b: return V
+    x, y, z = b.P.T; ax = np.abs(x); k = step(ax, .035, .075)*step(ax, .42, .34)*step(y, 1.30, 1.37)*.45; far_ = np.interp(ax, [0, .035, .075, .325, .365], [0, .035, .084, .4465, .495])+np.maximum(ax-.365, 0); q = b.P.copy(); q[:, 0] = np.sign(x)*(ax+(far_-ax)*step(y, 1.30, 1.37)); q[:, 1] += (y-1.470)*k; q[:, 2] += (z+.075)*k; return V+(q-b.P)*p.texel
+figure.warp = warp1
+far(F.finish(light=above, meta=dict(solid=1, eye=1.665, weapon='knife', throw=1, lift=(8, 12), grip=gp.tolist(), tip=(gp+[0, 0, L*.78]).tolist())))
