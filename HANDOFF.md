@@ -23,18 +23,19 @@ A five-a-side, three-lane hero battle played in first person in the Quest browse
 | The beasts of the wood | Thorn boars, the stone troll Mossback and Old Fenmaw, the boss at the river, each with a body, motions and sounds of its own. Whoever is only woken by the others of the pack strikes a moment later. Heavy blows take longer to land (`HEFT` in `data.js`). Old Fenmaw roars when somebody breaks his peace, and between two blows he lifts both fists over his head: everybody sees the ring they will come down on and has nine tenths of a second to step out of it (`SLAM` and `ROAR` in `data.js`, `fenmaw` and `slamAt` in `sim.js`, `duck` in `bots.js`: bots on the easy level hardly ever do) |
 | Powers that ask for a place on the map | `AIM.MAP`: the button opens a map in front of you and you shoot the place, with the controller, the mouse, a finger, or on the war table itself. `Chart` in `hud.js` draws it, `mapped`, `chart` and `intoMap` in `main.js` run it, `rootSpot` turns the place you hit into open ground nearby. A new power gets all of that by saying `aim: MAP` |
 | Sounds | Done with ElevenLabs: 151 effects, 5 pieces of music, 95 spoken lines. Measured and checked, but nobody has listened to them yet |
-| New sculpted models | **In the game:** Solenne, Claudia, Marina, Gigi, Garrun, Zeus, Sable and Wrenna, the beasts of the wood, and the soldiers of the lanes: a badger knight (`footman`), a fox with a lantern (`acolyte`), a goblin raider (`husk`) and a hexer (`priest`) |
+| New sculpted models | **In the game:** Solenne, Claudia, Marina, Gigi, Garrun, Zeus, Sable, Wrenna and Cindra, the beasts of the wood, and the soldiers of the lanes: a badger knight (`footman`), a fox with a lantern (`acolyte`), a goblin raider (`husk`) and a hexer (`priest`) |
 | Lines across the view | `say` is for what answers the player and comes at once. `tell` is for news: it waits while an important line is being read and is dropped once it is old. `once()` in `vfx.js` explains something a single time per match |
 | Gentle light | Done, see section 3 |
 | Settings | Done: turning, and what each button does. `Settings` in `hud.js` is the panel in the headset, `settingsPage` in `main.js` the same for a flat screen. Whatever names a button asks `settings.js` for it (`buttonFor`, `powerOn`, `buttonOf`), and a panel that shows one needs `keys` in its key in `panels()`, or it goes on showing the old one. When a page changes under the pointer, a press on the same spot within half a second is the second half of a double click and does nothing (`turned`, `twice` in `main.js`) |
 | Basics like in Dota | The players play Dota 2 and want the basics to work as they know them, so when a rule is in doubt, look there. In since 23 December: half a minute together in the fountain, coming back and healing there, a recall that hits do not break, the way from the fountain to the front tower, an enemy fountain that kills, towers that turn on whoever strikes a hero beside them (a power does not count), the dead who buy themselves back, creeps that turn on whoever strikes a hero beside them, towers that reach 12 paces and shrug off what is thrown from further away, a second life from Old Fenmaw, gold runes, first blood. Matches between bots last 16, 20 and 18 minutes on the three levels. Different on purpose: the shop works everywhere, no couriers, no recipes, no gold lost when you die, no wards, no day and night, and everything goes faster |
+| Levels, stats, talents, ranges | As the players know them from Dota 2 (asked for on 24 December). Thirty levels. A hero has strength, agility and intelligence (`at`, and `up` for each level); health, mana, armour, attack speed and most of the damage are worked out of them (`PER` and `BASE` in `data.js`, `recalc` in `sim.js`), and one of the three is their `main` one. Points for powers come at 1 to 9, 11 to 14, 16 and 18, the last power opens at 6, 12 and 18 (`POINTS`, `rankCap`). At 10, 15, 20 and 25 you choose one of two talents (`tal`): with any power button of the left or the right hand in the headset, with the keys of the left or the right half of the row, or by pointing at the card; from 27 on the ones you left out come by themselves. `Ab.powers` writes what a talent changes into the hero's own copy of a power, so ask `Ab.info(u, slot)` for its numbers, never `HEROES`. Your picture on the belt (or C) opens your stats: `Hero` in `hud.js`. One pace is 60 of the units players know (`PACE`): blades reach 150, throws 400 to 700. When you point at an enemy beyond your reach, a soft ring on the ground shows how far it goes (`drawAim` in `board.js`), and the cross says so too |
 | Real headset | Played on a Quest since 23 December, and people have fun. They asked for smooth turning, no dark edges, more gold for last hits, a trigger that always attacks (melee too), picking powers with their buttons, a fountain like in Dota and easy enemies by default: all done. Still unknown is the frame rate. The pause menu shows, bottom left, how many pictures a second you got (it asks for 72) and how much detail was left (100% is everything, 50% the least): ask a player for those two numbers |
 
 ### Next
 
 1. **What the players asked for and does not exist yet:** Rowan's body, his staff, the trees that walk with him (`treeling`), his portrait and his figure for the war table. The drawings are described in `tools/art/figures/designs.mjs` and `weapons.mjs`. Then take `soon` off him.
-2. **Bodies for the others.** The sculpts of cindra and maelis are made, each needs a recipe (section 4). Their weapons are ready too. Tamaya has no new sculpt.
-3. **Balance.** Over 240 matches between bots the two sides are even (127 to 113) and a match takes 18.5 minutes. Tamaya wins 63%, Rowan 58%, Wrenna 57% and Sable 56%, Garrun, Marina and Solenne 43 or 44%, Gigi 41%; everybody else is between 47 and 50. Each of these can be 3 or 4 off.
+2. **Bodies for the others.** The sculpt of maelis is made and needs a recipe (section 4). The weapon is ready too. Tamaya has no new sculpt.
+3. **Balance.** Over 240 matches between bots, every draft played on both sides, the sides are even (130 to 110) and a match takes 18 minutes. Every hero wins between 45 and 55%: Garrun, Marina and Gigi least often, Claudia and Sable most often. Each of these can be 3 or 4 off.
 4. Trees, rocks and bushes are still from a free pack.
 
 ## 2. Run it and test it
@@ -53,6 +54,7 @@ npx http-server . -a 127.0.0.1 -p 8099 -c-1        # then http://127.0.0.1:8099
 | `node tests/zeus.mjs` | his four powers, and that no lightning flickers | 46 of 46 |
 | `node tests/trio.mjs` | the twelve powers of Claudia, Marina and Gigi, and bots that use them | all good |
 | `node tests/home.mjs` | the start in the fountain, the way back into the fight, what a tower answers | all good |
+| `node tests/levels.mjs` | what every level, attribute and talent brings, reaches, who learns from whom, and that bots spend all they have | all good |
 | `node tests/basics.mjs` | buying yourself back, creeps that turn on you, reach of towers, second life, gold runes, first blood | all good |
 | `node tests/grove.mjs` | Rowan's ring, his way through the roots, his trees and his stag, and bots that use all of it | all good |
 | `node tests/boss.mjs` | Old Fenmaw's roar and ring, who is struck and who is spared, and bots that step out | all good |
@@ -60,8 +62,8 @@ npx http-server . -a 127.0.0.1 -p 8099 -c-1        # then http://127.0.0.1:8099
 | `node tests/sound.mjs` | every sound the code asks for exists and has a level | 9 of 9 |
 | `node tests/paint.mjs` | every figure's shape and paint come from the same model, and nobody loses their head in the far version | all 20 |
 | `node tests/net.mjs` | the game starts although files fail to arrive at first | 4 of 4 |
-| `node tests/flat.mjs` | mouse, keys and touch | 107 of 107 |
-| `node tests/headset.mjs` | every control in an emulated Quest 3 | 146 of 146 |
+| `node tests/flat.mjs` | mouse, keys and touch | 122 of 122 |
+| `node tests/headset.mjs` | every control in an emulated Quest 3 | 152 of 152 |
 | `node tests/heroes.mjs` | every hero through every power, seen from inside and above | 12 of 12 |
 | `node tests/light.mjs` | nothing flashes, whites out or darkens the view, no power, no running and no boss (section 3) | 22 of 22 |
 
@@ -100,7 +102,7 @@ Read `tools/art/FIGURE_GUIDE.md` first; it has the whole road from an idea to a 
 
 ## 5. Adding a hero
 
-`HEROES` in `data.js` with `CAST` and `TALL`; `abilities.js` (cases are named key + slot, such as `zeus0` to `zeus3`); `bots.js`; `DASH`, `TINT` and `REST` in `fps.js`; `SETS` and `CASTS` in `actors.js`; the tables at the top of `board.js`; `spells.js` for anything new to draw; `LETS`, `LANDS`, `CAST`, `FX`, `WARN` and `LASTS` in `vfx.js`; `MIX` in `sfx.js`; icons (`tools/dev/icons.mjs`), portrait, table figure, sounds and voice (`CAST` in `voices.py`). Look at every power with `node tools/dev/powers.mjs <hero> <slot> <eyes|side|back|foe|table> <times>`. Then `tests/heroes.mjs` and `tests/light.mjs`.
+`HEROES` in `data.js` (attributes, reach, the order in which bots learn and buy, eight talents) with `CAST` and `TALL`; `abilities.js` (cases are named key + slot, such as `zeus0` to `zeus3`); `bots.js`; `DASH`, `TINT` and `REST` in `fps.js`; `SETS` and `CASTS` in `actors.js`; the tables at the top of `board.js`; `spells.js` for anything new to draw; `LETS`, `LANDS`, `CAST`, `FX`, `WARN` and `LASTS` in `vfx.js`; `MIX` in `sfx.js`; icons (`tools/dev/icons.mjs`), portrait, table figure, sounds and voice (`CAST` in `voices.py`). Look at every power with `node tools/dev/powers.mjs <hero> <slot> <eyes|side|back|foe|table> <times>`. Then `tests/heroes.mjs` and `tests/light.mjs`.
 
 Who sees whom is decided in one place, `sim.seen(unit, team)`. Three small functions in `abilities.js` say what the views make of it: `unseen` (nobody of the other side sees them), `shimmer` (how much of an unseen enemy the player makes out up close) and `veiled` (what the belt shows). `u.hush` counts down while somebody stands in an enemy's smoke, and `Ab.ready` and `Ab.request` ask it before every power.
 

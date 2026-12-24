@@ -1,9 +1,21 @@
 // What each ability does. Numbers come from data.js.
-import { K, AIM, HEROES, TICK } from './data.js';
+import { K, AIM, HEROES, TICK, TALENTS } from './data.js';
 import { O, HOME, dist } from './sim.js';
 const PI = Math.PI;
-export const info = (u, s) => HEROES[u.hero].ab[s];
+/** a power as this very hero has it by now, see powers() */
+export const info = (u, s) => u.ab[s];
 export const val = (u, s, k = 'v') => info(u, s)[k][Math.max(0, u.ranks[s] - 1)];
+/** what the talents they have add. u.tal holds one number for each level of TALENTS: -1 nothing chosen yet, 0 the left one, 1 the right one, 2 both */
+export const talents = u => HEROES[u.hero].tal.flatMap((t, i) => t.filter((_, k) => u.tal[i] === k || u.tal[i] === 2).map(q => q[1]));
+/** the level of TALENTS whose two talents wait to be chosen from, counted from 0, or -1 */
+export const waiting = u => TALENTS.findIndex((l, i) => u.level >= l && u.tal[i] < 0);
+/** A hero's four powers with what the talents add to them. A range with a number for every rank always tells the one that counts now */
+export function powers(u) {
+  const T = talents(u); u.ab = HEROES[u.hero].ab.map((a, s) => {
+    const p = { ...a }; for (const t of T) if (t.s === s) for (const k in t) if (k !== 's') { const least = k === 'cd' ? 1 : 0, put = v => Math.max(least, +(v + t[k]).toFixed(3)); p[k] = Array.isArray(p[k]) ? p[k].map(put) : put(p[k]); }
+    if (Array.isArray(p.range)) { const far = p.range; Object.defineProperty(p, 'range', { enumerable: true, get: () => far[Math.max(0, u.ranks[s] - 1)] }); } return p;
+  });
+}
 /** nobody can begin a power in an enemy's smoke. What had begun before still happens */
 export const HUSH = 'No powers inside the smoke', ready = (u, s) => u.hush <= 0 && able(u, s);
 const able = (u, s) => u.ranks[s] > 0 && u.cds[s] <= 0 && u.mp >= val(u, s, 'mana') && u.alive && info(u, s).aim !== AIM.PASSIVE;

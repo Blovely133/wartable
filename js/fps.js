@@ -107,22 +107,22 @@ export class FirstPerson {
   /** Where a throw at p sets off. A real hand throws from where it is. Otherwise it starts on the very line you look down, or it would meet things the crosshair passes by. It is drawn leaving the hand all the same */
   muzzle(p) { if (this.g.S.xr && this.inside) return this.handAt(); const { o, d } = this.ray(); return o.clone().addScaledVector(d, Math.min(this.lead(o), Math.max(0, o.distanceTo(p) - .2))); }
   /** Follows the pointing hand's line to the first thing it meets. reach: how far a throw carries. lock: how near somebody must be before a throw finds its own way to them.
-      help: how far off their outline still counts, in radians. Gives { p, n, t, hit }: the end of the line, what is there, who it would go for, and who is simply in the way.
+      help: how far off their outline still counts, in radians. Gives { p, n, t, hit, out }: the end of the line, what is there, who it would go for, who is simply in the way, and an enemy who stands on the line but further away than a throw flies.
       Whoever was marked a moment ago stays so a little longer, or a trembling hand would make the ring jump to and fro. */
   sight(reach, lock, help) {
     const { S, field } = this.g, u = this.u, sim = S.sim, { o, d } = this.ray(), lv = Math.max(.001, Math.hypot(d.x, d.z)), skip = this.lead(o), far = reach * U + skip, low = t => o.y + d.y * t < field.hAt((o.x + d.x * t) / U, (o.z + d.z * t) / U) * U; let end = far, n = 'open';
     for (let a = 0, b; a < far; a = b) { b = Math.min(far, a + .3); if (!low(b)) continue; for (let i = 0; i < 6; i++) { const m = (a + b) / 2; if (low(m)) b = m; else a = m; } end = b; n = 'ground'; break; }
     const tr = end <= skip ? Infinity : sim.trunkOn((o.x + d.x * skip) / U, (o.z + d.z * skip) / U, d.x / lv, d.z / lv, (end - skip) * lv / U) * U / lv + skip; if (tr < end) { end = tr; n = 'tree'; }
     const from = end > skip ? skip : Math.max(0, end - .2);          // where the throw sets off, see muzzle(). Whoever is behind that point does not count, unless they touch it
-    let t = null, best = 1e9, by = 0, tp = null, hit = null, hk = end, hp = null, free = false; for (const e of sim.near(u.x, u.y, reach + 3)) {
+    let t = null, best = 1e9, by = 0, tp = null, hit = null, hk = end, hp = null, free = false, out = null; for (const e of sim.near(u.x, u.y, Math.max(24, reach + 3))) {
       const mine = e.team === u.team; if (e === u || !e.alive || e.kind === K.FOUNTAIN || mine && !(e.isCreep && e.hpf < .5) || unseen(e) && !mine) continue;
-      const a = field.live.get(e.id), x = a ? a.x : e.x * U, z = a ? a.z : e.y * U, y = field.hAt(x / U, z / U) * U, R = girth(e) * U, { k: past, h, gap } = pass(o.x + d.x * from - x, o.y + d.y * from - y, o.z + d.z * from - z, d.x, d.y, d.z, tall(e)), k = from + past, off = Math.max(0, gap - R) / Math.max(past, .8); if (!past && from && off > .01 || k > far + R || k > end + .8 + R) continue;
-      const can = Math.hypot(e.x - u.x, e.y - u.y) - e.radius <= lock && sim.canHit(u, e); if (!mine && off <= (e === this.on ? .010 : 0) && k - R * .7 < hk) { hk = k - R * .7; hit = e; free = !can; hp = off ? V3(x, y + h, z) : null; }
+      const a = field.live.get(e.id), x = a ? a.x : e.x * U, z = a ? a.z : e.y * U, y = field.hAt(x / U, z / U) * U, R = girth(e) * U, { k: past, h, gap } = pass(o.x + d.x * from - x, o.y + d.y * from - y, o.z + d.z * from - z, d.x, d.y, d.z, tall(e)), k = from + past, off = Math.max(0, gap - R) / Math.max(past, .8); if (!mine && n === 'open' && k > far + R && off < .02 && sim.canHit(u, e)) out = e; if (!past && from && off > .01 || k > far + R || k > end + .8 + R) continue;
+      const can = Math.hypot(e.x - u.x, e.y - u.y) - e.radius <= lock && sim.canHit(u, e) && !(e.kind === K.TOWER && this.away(e)); if (!mine && off <= (e === this.on ? .010 : 0) && k - R * .7 < hk) { hk = k - R * .7; hit = e; free = !can; hp = off ? V3(x, y + h, z) : null; }
       if (!can || off > (e === this.target ? help * 1.4 : help)) continue; const s = off + k * .0012 - (e.kind === K.HERO ? .016 : 0) - (e === this.target ? .012 : 0) + (mine ? .05 : 0) + (e.isBuilding ? .01 : 0); if (s < best) { best = s; by = off; t = e; tp = off === 0 ? o.clone().addScaledVector(d, Math.max(from + .2, k - R * .5)) : V3(x, y + h, z); }
     }
     // the line itself is on somebody too far off to home in on: it is them you mean, and the help must not hand your throw to a creep beside them
     if (t && by > 0 && hit && free && !hit.isBuilding && (hit.kind === K.HERO || t.kind !== K.HERO)) t = null;
-    if (t) return { p: tp, n: t.team === u.team ? 'ally' : 'foe', t, hit: t }; if (hit) return { p: hp || o.clone().addScaledVector(d, Math.max(from + .2, hk)), n: hit.invuln || this.away(hit) ? 'wall' : 'far', t: null, hit }; return { p: o.clone().addScaledVector(d, end), n, t: null, hit: null };
+    if (t) return { p: tp, n: t.team === u.team ? 'ally' : 'foe', t, hit: t }; if (hit) return { p: hp || o.clone().addScaledVector(d, Math.max(from + .2, hk)), n: hit.invuln || this.away(hit) ? 'wall' : 'far', t: null, hit }; return { p: o.clone().addScaledVector(d, end), n, t: null, hit: null, out };
   }
   /** the enemy you most plainly mean: near the ray, in reach, heroes first. cast: only those an ability can be aimed at, so no buildings and none of your own */
   seek(reach, cone = this.g.S.xr ? .30 : .20, ally = false, cast = false) {

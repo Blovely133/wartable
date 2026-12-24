@@ -1,5 +1,5 @@
 // The whole match as plain data: no rendering, fixed 20 ticks a second, all input arrives as commands.
-import { K, HEROES, ITEMS, MAX_LEVEL, TICK as DT, rankCap, xpNeed, TEAM_NAME, U, tall, girth, SLAM, ROAR, SWING, HEFT } from './data.js';
+import { K, HEROES, ITEMS, MAX_LEVEL, TICK as DT, rankCap, xpNeed, xpAll, POINTS, EVEN, LATE, PER, BASE, SHARE, TEAM_NAME, U, tall, girth, SLAM, ROAR, SWING, HEFT } from './data.js';
 import * as Ab from './abilities.js';
 import * as Bots from './bots.js';
 export const O = { IDLE: 0, MOVE: 1, ATTACK: 2, AMOVE: 3, CAST: 4, CHANNEL: 5 };
@@ -10,8 +10,8 @@ export const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
 export const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
 /** what a hero's own shot looks like: a number for the drawing. 10 to 28 are creeps, towers and abilities */
 const look = h => h < 8 ? 1 + h : 30 + h;
-/** how far a hand-aimed throw flies before it drops out of the air: further than the reach where it finds its own way */
-export const carry = u => u.rng * 1.4 + 1;
+/** how far a hand-aimed throw flies before it drops out of the air: as far as the hero reaches, which is measured to the body of whoever is struck */
+export const carry = u => u.rng + .8;
 const PASS = { k: 0, h: 0, gap: 0 };
 /** Where a straight line comes closest to somebody who stands there. w: from their feet to the start of the line, d: the way it goes (length 1), H: how tall they are.
     k: how far along the line that is, h: how high up on them, gap: how far apart the two are. The ring asks this and so does the throw, so what is marked is what gets hit. */
@@ -27,9 +27,9 @@ export class Unit {
     Object.assign(this, { id: 0, kind: 0, team: 0, model: 0, name: '', x: 0, y: 0, px: 0, py: 0, vx: 0, vy: 0, face: 0, pface: 0, radius: .6, hp: 1, maxhp: 1, mp: 0, maxmp: 0, hpr: 0, mpr: 0, armor: 0, mres: 0, dmg: 0, rng: 2, bat: 1, ps: 0, ms: 0, vision: 12,
       alive: true, goldB: 0, xpB: 0, lane: -1, prog: 0, tier: 0, invuln: false, order: 0, ox: 0, oy: 0, target: null, cslot: -1, cx: 0, cy: 0, ct: null, path: null, pathI: 0, repath: 0, think: 0, cd: 0, wind: -1, act: -1, actLen: .6, castt: -1, phase: 0, pphase: 0, amp: 0, flash: 0,
       stun: 0, root: 0, slowT: 0, slowP: 0, shield: 0, shieldT: 0, invis: 0, quiet: 0, haze: 0, hush: 0, bare: false, nextBonus: 0, hasteT: 0, haste: 0, asT: 0, asB: 0, rageT: 0, regenT: 0, blessT: 0, dashT: 0, dvx: 0, dvy: 0, dashHit: null, dashDmg: 0, dashStun: 0, dashFx: 'slamhit', leap: null, beam: null, fate: null, graceT: 0, graceV: 0, echo: null, pet: null, side: 0, life: 0, chanTo: null, leapAt: -9, knockT: 0, dots: null, fever: 0, feverT: 0,
-      hx: 0, hy: 0, camp: -1, lastHurt: -99, lastHurtHero: -99, lastAttacker: null, deadT: 0, hero: -1, player: false, level: 1, xp: 0, points: 1, gold: 0, worth: 0, kills: 0, deaths: 0, assists: 0, cs: 0, streak: 0, respawn: 0, aspd: 0, ls: 0, crit: 0, spell: 0, cdr: 0, chan: 0,
+      hx: 0, hy: 0, camp: -1, lastHurt: -99, lastHurtHero: -99, lastAttacker: null, deadT: 0, hero: -1, player: false, level: 1, xp: 0, points: 1, gold: 0, worth: 0, kills: 0, deaths: 0, assists: 0, cs: 0, streak: 0, respawn: 0, str: 0, agi: 0, int: 0, aspd: 0, ls: 0, crit: 0, spell: 0, cdr: 0, chan: 0,
       bot: false, backAt: 0, blane: 1, foe: null, madT: 0, madAt: 0, retreat: false, twiceT: 0, rise: null, bthink: 0, an: 0, cn: 0, cs2: 0, sn: 0, slam: 0, slamT: 0, roar: 0, peace: 0, duck: 0, gvx: 0, gvy: 0, fp: false, fpT: null, fpAt: -9, fpP: null, fpO: null, fpW: .32, fpR: 1, free: false, bath: false });
-    this.ranks = [0, 0, 0, 0]; this.cds = [0, 0, 0, 0]; this.items = []; this.next = []; this.hurtBy = new Map();
+    this.ranks = [0, 0, 0, 0]; this.tal = [-1, -1, -1, -1]; this.ab = null; this.cds = [0, 0, 0, 0]; this.items = []; this.next = []; this.hurtBy = new Map();
   }
   get isBuilding() { return this.kind >= K.TOWER; }
   get isCreep() { return this.kind >= K.MELEE && this.kind <= K.SIEGE && !this.echo; }
@@ -94,14 +94,14 @@ export class Sim {
   /** how high a leap has carried someone, from 0 up to 1 and back to 0. a: how far we are from the tick before to the latest one */
   lift(u, a = 1) { const k = (this.time - DT * (1 - a) - u.leapAt) / Ab.AIR; return k > 0 && k < 1 && this.winner < 0 ? 4 * k * (1 - k) : 0; }
   /** heroes 0 to 6 are models 0 to 6. Creeps, buildings and beasts own 7 to 23, so hero 7 is model 24 */
-  hero(h, team, i) { const p = this.spawnPos(team, i), u = this.make(K.HERO, team, p.x, p.y); u.hero = h; u.slot = i; u.face = u.pface = team ? -.785 : 2.356; u.model = h < 7 ? h : h + 17; u.radius = .8; u.vision = 15; u.name = HEROES[h].name; this.recalc(u); u.hp = u.maxhp; u.mp = u.maxmp; this.heroes.push(u); return u; }
+  hero(h, team, i) { const p = this.spawnPos(team, i), u = this.make(K.HERO, team, p.x, p.y); u.hero = h; u.slot = i; u.face = u.pface = team ? -.785 : 2.356; u.model = h < 7 ? h : h + 17; u.radius = .8; u.vision = 18; u.name = HEROES[h].name; this.recalc(u); u.hp = u.maxhp; u.mp = u.maxmp; this.heroes.push(u); return u; }
   /** in the water, spread round the altar on the two sides that lead out. on: towards the Heart, side: along the shore */
   spawnPos(team, i) { const s = team === 0 ? 1 : -1, [a, on] = [[-2.3, 3.3], [-4.9, 3.6], [2.3, 3.3], [4.9, 3.6], [0, 4.4]][i], side = a * s, q = Math.SQRT1_2 * s; return { x: HOME[team].x + (on + side) * q, y: HOME[team].y + (side - on) * q }; }
   creep(kind, team, lane, dx, dy) {
     const L = this.laneLen[lane].at(-1), start = 9, p = this.laneAt(lane, team === 0 ? start : L - start - 4), u = this.make(kind, team, p.x + dx, p.y + dy), m = this.time / 60; u.lane = lane; u.prog = start;
-    if (kind === K.MELEE) Object.assign(u, { maxhp: 450 + 14 * m, dmg: 20 + 1.1 * m, rng: 2.1, bat: 1, armor: 2, goldB: 60 + 1.5 * m, xpB: 52, model: 7 + team * 2, name: team ? 'Husk' : 'Footman' });
-    else if (kind === K.RANGED) Object.assign(u, { maxhp: 290 + 11 * m, dmg: 24 + 1.4 * m, rng: 7.8, bat: 1.05, ps: 16, goldB: 74 + 1.5 * m, xpB: 64, model: 8 + team * 2, name: team ? 'Wisp Priest' : 'Acolyte' });
-    else Object.assign(u, { maxhp: 780 + 12 * m, dmg: 42 + 1.5 * m, rng: 10.8, bat: 2.4, ps: 15, armor: 4, mres: .5, goldB: 115, xpB: 88, model: 11 + team, name: 'Catapult' });
+    if (kind === K.MELEE) Object.assign(u, { maxhp: 450 + 14 * m, dmg: 20 + 1.1 * m, rng: 2.1, bat: 1, armor: 2, goldB: 60 + 1.5 * m, xpB: 112 + 7 * m, model: 7 + team * 2, name: team ? 'Husk' : 'Footman' });
+    else if (kind === K.RANGED) Object.assign(u, { maxhp: 290 + 11 * m, dmg: 24 + 1.4 * m, rng: 8.3, bat: 1.05, ps: 16, goldB: 74 + 1.5 * m, xpB: 134 + 8 * m, model: 8 + team * 2, name: team ? 'Wisp Priest' : 'Acolyte' });
+    else Object.assign(u, { maxhp: 780 + 12 * m, dmg: 42 + 1.5 * m, rng: 11.5, bat: 2.4, ps: 15, armor: 4, mres: .5, goldB: 115, xpB: 195, model: 11 + team, name: 'Catapult' });
     if (this.raxDown[1 - team][lane]) { u.maxhp *= 1.6; u.dmg *= 1.7; u.armor += 3; u.goldB *= .6; u.tier = 1; }
     u.hp = u.maxhp; u.ms = 4.7; u.radius = kind === K.SIEGE ? 1 : .62; u.vision = 11;
   }
@@ -113,7 +113,7 @@ export class Sim {
   /** A young tree that woke for u and walks with them: a creep of their side for towers and for everybody who meets it. What it strikes and fells is theirs. side: its place beside them, 0 to 4 */
   sprout(u, side, dmg, hp) {
     const a = PI / 2 - u.face - BESIDE[side], p = this.openNear(u.x + Math.cos(a) * 2.4, u.y + Math.sin(a) * 2.4), e = this.make(K.MELEE, u.team, p.x, p.y);
-    Object.assign(e, { pet: u, side, life: Ab.GROVE.life, model: 60, name: 'Treeling', maxhp: hp, hp, dmg, rng: 2.1, bat: 1, ms: 5.6, armor: 1, radius: .55, vision: 10, goldB: 18, xpB: 20, face: u.face, pface: u.face, think: 0, stun: .35 }); this.fx('sprout', p.x, p.y, 1, e.id); return e;
+    Object.assign(e, { pet: u, side, life: Ab.GROVE.life, model: 60, name: 'Treeling', maxhp: hp, hp, dmg, rng: 2.1, bat: 1, ms: 5.6, armor: 1, radius: .55, vision: 10, goldB: 18, xpB: 45, face: u.face, pface: u.face, think: 0, stun: .35 }); this.fx('sprout', p.x, p.y, 1, e.id); return e;
   }
   /** The white stag. It begins at u and goes for one enemy after the other, n of them at most, a little harder each time */
   stag(u, dmg, n) { const g = { id: this.nextId++, src: u, team: u.team, x: u.x, y: u.y, px: u.x, py: u.y, k: 0, pk: 0, wait: Ab.GROVE.rear, n, dmg, hit: new Set(), dead: false }; if (!this.quarry(g)) return null; this.stags.push(g); this.ev('stag', g.id, u.x, u.y, u.team, u.player); return g; }
@@ -128,9 +128,9 @@ export class Sim {
   }
   neutral(kind, x, y, camp) {
     const u = this.make(kind, 2, x, y), m = this.time / 60; u.camp = camp; u.vision = 0; u.ms = 5.2; u.face = u.pface = this.rnd() * 6.283;
-    if (kind === K.BOAR) Object.assign(u, { maxhp: 330 + 12 * m, dmg: 18 + m, rng: 2, bat: 1.2, goldB: 48 + 1.5 * m, xpB: 42, model: 21, radius: .75, name: 'Thicket Boar' });
-    else if (kind === K.BRUTE) Object.assign(u, { maxhp: 920 + 30 * m, dmg: 42 + 1.6 * m, rng: 2.6, bat: 1.6, armor: 4, goldB: 130 + 3 * m, xpB: 105, model: 22, radius: 1, name: 'Mossback' });
-    else Object.assign(u, { maxhp: 3600 + 160 * m, dmg: 105 + 4 * m, rng: 4.2, bat: 1.7, armor: 8, mres: .35, goldB: 320, xpB: 500, model: 23, radius: 2, hpr: 12, name: 'Old Fenmaw', face: .6, pface: .6, roar: ROAR });
+    if (kind === K.BOAR) Object.assign(u, { maxhp: 330 + 12 * m, dmg: 18 + m, rng: 2, bat: 1.2, goldB: 48 + 1.5 * m, xpB: 85 + 5 * m, model: 21, radius: .75, name: 'Thicket Boar' });
+    else if (kind === K.BRUTE) Object.assign(u, { maxhp: 920 + 30 * m, dmg: 42 + 1.6 * m, rng: 2.6, bat: 1.6, armor: 4, goldB: 130 + 3 * m, xpB: 205 + 12 * m, model: 22, radius: 1, name: 'Mossback' });
+    else Object.assign(u, { maxhp: 3600 + 160 * m, dmg: 105 + 4 * m, rng: 4.2, bat: 1.7, armor: 8, mres: .35, goldB: 320, xpB: 1100, model: 23, radius: 2, hpr: 12, name: 'Old Fenmaw', face: .6, pface: .6, roar: ROAR });
     u.hp = u.maxhp; return u;
   }
   // ---------------------------------------------------------------- geometry
@@ -189,10 +189,11 @@ export class Sim {
   }
   // ---------------------------------------------------------------- stats
   recalc(u) {
-    const d = HEROES[u.hero], l = u.level - 1, hf = u.maxhp > 1 ? u.hp / u.maxhp : 1, mf = u.maxmp > 1 ? u.mp / u.maxmp : 1;
-    Object.assign(u, { maxhp: d.hp + d.hpl * l, maxmp: d.mp + d.mpl * l, dmg: d.dmg + d.dl * l, armor: d.arm + d.arl * l, hpr: d.hpr + .22 * l, mpr: 1.6 + .16 * l, rng: d.rng, bat: d.bat, ms: d.ms, ps: d.ps, mres: .22, aspd: d.asl * l, ls: 0, crit: 0, spell: 0, cdr: 0 }); let boots = false;
-    for (const i of u.items) { const s = ITEMS[i].s; for (const k in s) { const v = s[k]; if (k === 'hp') u.maxhp += v; else if (k === 'mp') u.maxmp += v; else if (k === 'dmg') u.dmg += v; else if (k === 'arm') u.armor += v; else if (k === 'hpr') u.hpr += v; else if (k === 'mpr') u.mpr += v; else if (k === 'as') u.aspd += v; else if (k === 'ls') u.ls += v; else if (k === 'crit') u.crit = 1 - (1 - u.crit) * (1 - v); else if (k === 'amp') u.spell += v; else if (k === 'cdr') u.cdr = Math.min(.35, u.cdr + v); else if (k === 'mr') u.mres = 1 - (1 - u.mres) * (1 - v); else if (k === 'ms') { if (!boots) u.ms += v; boots = true; } } }
-    u.hp = hf * u.maxhp; u.mp = mf * u.maxmp;
+    const d = HEROES[u.hero], l = u.level - 1, hf = u.maxhp > 1 ? u.hp / u.maxhp : 1, mf = u.maxmp > 1 ? u.mp / u.maxmp : 1, [str, agi, int] = d.at.map((v, i) => v + d.up[i] * l + 2 * EVEN.filter(e => e <= u.level).length);
+    const q = { str, agi, int, hp: 0, mp: 0, hpr: 0, mpr: 0, dmg: 0, arm: 0, as: 0, ls: 0, amp: 0, cdr: 0, ms: 0, rng: 0 }; let miss = 1, soft = 1 - BASE.mr, boots = false;          // miss: how often a blow is no critical one, soft: what gets through of a power
+    const add = s => { for (const k in s) if (k === 'crit') miss *= 1 - s[k]; else if (k === 'mr') soft *= 1 - s[k]; else q[k] += s[k]; }; for (const i of u.items) { if (!i && boots) continue; boots ||= !i; add(ITEMS[i].s); } for (const t of Ab.talents(u)) if (t.s === undefined) add(t);          // a second pair of boots does nothing
+    Object.assign(u, { str: q.str, agi: q.agi, int: q.int, maxhp: BASE.hp + PER.hp * q.str + q.hp, maxmp: BASE.mp + PER.mp * q.int + q.mp, hpr: BASE.hpr + PER.hpr * q.str + q.hpr, mpr: BASE.mpr + PER.mpr * q.int + q.mpr, armor: d.arm + PER.arm * q.agi + q.arm, aspd: PER.as * q.agi + q.as, dmg: d.dmg + (d.main === 'all' ? (q.str + q.agi + q.int) * PER.all : q[d.main]) + q.dmg, mres: 1 - soft * (1 - PER.mr * q.int), rng: d.rng + q.rng, ms: d.ms + q.ms, bat: BASE.bat, ps: d.ps, ls: q.ls, crit: 1 - miss, spell: q.amp, cdr: Math.min(.35, q.cdr) });
+    u.hp = hf * u.maxhp; u.mp = mf * u.maxmp; Ab.powers(u);
   }
   buy(u, i) { if (u.gold < ITEMS[i].cost || u.items.length >= 6 || i === 0 && u.items.includes(0)) return false; u.gold -= ITEMS[i].cost; u.items.push(i); this.recalc(u); return true; }
   /** what it costs the dead to be back at once: 200 and a thirteenth of all they own */
@@ -204,7 +205,13 @@ export class Sim {
   sell(u, s) { if (s >= u.items.length) return; u.gold += ITEMS[u.items[s]].cost * .6; u.items.splice(s, 1); this.recalc(u); }
   rankUp(u, s) { if (u.points <= 0 || u.ranks[s] >= rankCap(s, u.level)) return false; u.points--; u.ranks[s]++; return true; }
   giveGold(u, g, at) { u.gold += g; u.worth += g; if (u.player && at) this.ev('gold', at.x, at.y, g | 0); }
-  giveXp(u, x) { if (u.level >= MAX_LEVEL) return; u.xp += x; while (u.level < MAX_LEVEL && u.xp >= xpNeed(u.level)) { u.xp -= xpNeed(u.level); u.level++; u.points++; this.recalc(u); u.hp = Math.min(u.maxhp, u.hp + 60); this.ev('level', u.x, u.y, u.id, u.player); } }
+  giveXp(u, x) { if (u.level >= MAX_LEVEL) return; u.xp += x; while (u.xp >= xpNeed(u.level)) { u.xp -= xpNeed(u.level); this.rise(u); } if (u.level >= MAX_LEVEL) u.xp = 0; }
+  /** One level more. Whatever it adds to health and mana is there at once */
+  rise(u) {
+    const h = u.maxhp - u.hp, m = u.maxmp - u.mp; u.level++; if (POINTS.includes(u.level)) u.points++; if (u.level >= LATE) u.tal[u.level - LATE] = 2; this.recalc(u); if (u.alive) { u.hp = u.maxhp - h; u.mp = u.maxmp - m; } this.ev('level', u.x, u.y, u.id, u.player);
+  }
+  /** Chooses one of the two talents that wait, 0 the left one, 1 the right one. The lowest level comes first */
+  gift(u, side) { const i = Ab.waiting(u); if (i < 0) return false; u.tal[i] = side ? 1 : 0; this.recalc(u); return true; }
   ev(...a) { this.events.push(a); }
   fx(n, x, y, r = 1, a = 0, b = 0) { this.ev('fx', n, x, y, r, a, b); }
   // ---------------------------------------------------------------- damage
@@ -245,18 +252,18 @@ export class Sim {
     if (twice) {          // it counts for nothing and nobody is paid
       Object.assign(t, { twiceT: 0, respawn: 5, rise: this.openNear(t.x, t.y), invis: 0, shield: 0, stun: 0, root: 0, rageT: 0, blessT: 0, fever: 0, feverT: 0 }); t.hurtBy.clear(); this.reveal(t.team, t.x, t.y, 12, 5); this.ev('twice', t.x, t.y, t.id);
     } else if (t.kind === K.HERO) {
-      t.deaths++; this.score[foe]++; t.respawn = 5 + 2.1 * t.level; let killer = src && src.kind === K.HERO ? src : null; const help = [];
+      t.deaths++; this.score[foe]++; t.respawn = Math.min(48, 5 + 1.7 * t.level); let killer = src && src.kind === K.HERO ? src : null; const help = [];
       for (const h of this.heroes) if (h.team === foe && this.time - (t.hurtBy.get(h.id) ?? -99) < 12) { if (!killer) killer = h; else if (h !== killer) help.push(h); }
-      const g = 180 + 13 * t.level + 60 * Math.min(t.streak, 6); const one = !!killer && !this.blood; if (one) this.blood = true; if (killer) { killer.kills++; killer.streak++; this.giveGold(killer, g + (one ? 100 : 0), t); } for (const h of help) { h.assists++; this.giveGold(h, g * .45, t); }
-      const sh = this.heroes.filter(h => h.alive && h.team === foe && dist(h, t) < 20); for (const h of sh) this.giveXp(h, (110 + 62 * t.level) / Math.max(1, sh.length * .75));
+      const g = 180 + 10 * t.level + 60 * Math.min(t.streak, 6); const one = !!killer && !this.blood; if (one) this.blood = true; if (killer) { killer.kills++; killer.streak++; this.giveGold(killer, g + (one ? 100 : 0), t); } for (const h of help) { h.assists++; this.giveGold(h, g * .45, t); }
+      const sh = this.heroes.filter(h => h.alive && h.team === foe && dist(h, t) < SHARE.r); for (const h of sh) this.giveXp(h, (SHARE.base + SHARE.part * xpAll(t)) / sh.length);
       t.streak = 0; t.hurtBy.clear(); Object.assign(t, { invis: 0, quiet: 0, haze: 0, hush: 0, bare: false, shield: 0, stun: 0, root: 0, rageT: 0, blessT: 0, fever: 0, feverT: 0 }); this.ev('hero_death', t.x, t.y, t.id, killer ? killer.id : -1, foe, src ? src.id : -1, one);
     } else if (t.isBuilding) {
       this.ev('fall', t.x, t.y, t.kind, t.team, t.lane); if (t.kind === K.RAX) this.raxDown[t.team][t.lane] = true; if (t.kind === K.CORE) { this.winner = foe; this.ev('win', foe); }
       for (const h of this.heroes) if (h.team === foe) this.giveGold(h, h === src ? 260 : 130, t); this.unblock(t); this.refreshInvuln();
     } else {
       const deny = !!src && src.team === t.team; if (src && src.kind === K.HERO && !deny) { src.cs++; this.giveGold(src, t.goldB, t); } if (deny && src.kind === K.HERO) this.ev('deny', t.x, t.y);
-      const sh = this.heroes.filter(h => h.alive && h.team === foe && dist(h, t) < 17); for (const h of sh) this.giveXp(h, t.xpB * (deny ? .5 : 1) / Math.max(1, sh.length * .8));
-      if (t.kind === K.BOSS) { this.boss = null; this.bossT = 210; const w = this.heir(src, t, foe); if (w) w.twiceT = 300; for (const h of this.heroes) if (h.team === foe) { this.giveGold(h, 170, t); h.blessT = 120; this.giveXp(h, 260); } this.ev('boss', t.x, t.y, foe, w ? w.id : -1); }
+      const sh = this.heroes.filter(h => h.alive && h.team === foe && dist(h, t) < SHARE.r); for (const h of sh) this.giveXp(h, t.xpB * (deny ? .5 : 1) / sh.length);
+      if (t.kind === K.BOSS) { this.boss = null; this.bossT = 210; const w = this.heir(src, t, foe); if (w) w.twiceT = 300; for (const h of this.heroes) if (h.team === foe) { this.giveGold(h, 170, t); h.blessT = 120; this.giveXp(h, 600); } this.ev('boss', t.x, t.y, foe, w ? w.id : -1); }
       else if (t.camp >= 0) { const c = this.camps[t.camp]; if (--c.live <= 0) c.t = 55; }
       this.ev('die', t.x, t.y, t.kind, t.team);
     }
@@ -370,7 +377,8 @@ export class Sim {
     u.repath -= DT; const e = u.path && u.path.at(-1); if (!e || u.repath <= 0 && Math.hypot(e.x - x, e.y - y) > 1 || u.repath <= -1.5) { u.path = this.findPath(u.x, u.y, x, y); u.pathI = 0; u.repath = .35; }
     const P = u.path; while (u.pathI < P.length - 1 && dist(u, P[u.pathI]) < .7) u.pathI++; const last = u.pathI >= P.length - 1, q = P[Math.min(u.pathI, P.length - 1)], ok = this.moveDir(u, q.x, q.y, last ? stop : .3); if (ok && last) { u.path = null; return true; } return false;
   }
-  inRange(u, t, e = 0) { return dist(u, t) <= u.rng + t.radius + e; }
+  /** near enough for an attack. Whoever reaches further than a tower still has to come as near as it can answer, see beyond() */
+  inRange(u, t, e = 0) { return dist(u, t) <= u.rng + t.radius + e && !(u.kind === K.HERO && this.beyond(u, t)); }
   canHit(u, t) { return !!t && t.alive && !t.invuln && (u.kind === K.FOUNTAIN || (u.team < 2 ? this.seen(t, u.team) : t.invis <= 0)); }
   attack(u, t, chase = true) {
     if (this.inRange(u, t)) { this.turn(u, Math.atan2(t.y - u.y, t.x - u.x)); if (u.cd <= 0) { const at = u.attackTime(); u.target = t; u.wind = (HEFT[u.kind] || SWING) * Math.min(1, at); u.an++; u.act = 0; u.actLen = clamp(at * .85, .3, .75); u.cd = at; if (!u.ps) this.ev('swing', u.x, u.y, u.kind, u.pet ? 60 : u.hero, u.player); } }
@@ -471,7 +479,7 @@ export class Sim {
   zoneTick() { for (const z of this.zones) { if (z.held) this.thorns(z); if (z.follow) { z.x = z.follow.x; z.y = z.follow.y; if (!z.follow.alive && (z.follow === z.src || z.eff === 'foretell')) { z.dead = true; continue; } } z.t += DT; z.next -= DT; if (z.next <= 0) { z.next += z.every; Ab.zoneHit(this, z); } if (z.t >= z.life) z.dead = true; } this.zones = this.zones.filter(z => !z.dead); }
   // ---------------------------------------------------------------- player commands
   command(c) {
-    const u = this.player; if (!u || this.winner >= 0) return; if (c[0] === 'buy') this.ev('ui', this.buy(u, c[1]) ? 'buy' : 'error'); else if (c[0] === 'sell') { this.sell(u, c[1]); this.ev('ui', 'gold'); } else if (c[0] === 'rank') this.ev('ui', this.rankUp(u, c[1]) ? 'level' : 'error');
+    const u = this.player; if (!u || this.winner >= 0) return; if (c[0] === 'buy') this.ev('ui', this.buy(u, c[1]) ? 'buy' : 'error'); else if (c[0] === 'sell') { this.sell(u, c[1]); this.ev('ui', 'gold'); } else if (c[0] === 'rank') this.ev('ui', this.rankUp(u, c[1]) ? 'level' : 'error'); else if (c[0] === 'gift') this.ev('ui', this.gift(u, c[1]) ? 'level' : 'error');
     if (!u.alive) { if (c[0] === 'recall') this.buyback(u); return; } if (['move', 'attack', 'amove', 'stop', 'recall'].includes(c[0])) { u.next.length = 0; if (u.chan > 0 && c[0] !== 'recall') this.stay(u); }          // a new order replaces what was still waiting. An ability only does once it is accepted
     if (c[0] === 'fp') { u.fpT = this.byId(c[1]); u.fpAt = this.tick; u.fpR = c.length > 9 ? c[9] : 1; if (c.length > 8) { u.fpP = [c[2], c[3], c[4]]; u.fpO = [c[5], c[6], c[7]]; u.fpW = c[8]; } } else if (c[0] === 'move') this.setMove(u, c[1], c[2]); else if (c[0] === 'amove') { const p = this.openNear(c[1], c[2]); Object.assign(u, { order: O.AMOVE, ox: p.x, oy: p.y, path: null, wind: -1 }); } else if (c[0] === 'attack') { const t = this.byId(c[1]); if (t) Object.assign(u, { order: O.ATTACK, target: t, path: null }); } else if (c[0] === 'stop') Object.assign(u, { order: 0, target: null, wind: -1 }); else if (c[0] === 'cast') this.ev('cast_try', c[1], Ab.request(this, u, c[1], c[2], c[3], this.byId(c[4]))); else if (c[0] === 'recall') this.startRecall(u); else if (c[0] === 'sweep' && u.beam) { u.beam.x = c[1]; u.beam.y = c[2]; }
   }
