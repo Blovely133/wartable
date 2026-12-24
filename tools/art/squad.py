@@ -156,9 +156,9 @@ def picture(body, head=.42, hands=.30, more=None):
         if more is not None: V += more(p)
         return V*(p.texel if tex else 1.)
     figure.warp = warp
-def fingers(F, side, bends=(62, 164, 236), keep=.25, thumb=((.42, .66, .52), (.62, .74, -.30)), least=.022):
+def fingers(F, side, bends=(62, 164, 236), keep=.25, thumb=((.42, .66, .52), (.62, .74, -.30)), least=.022, root=False):
     """bends sculpted fingers along their own middle lines, for hands Fig.fist cannot read (fingers already curled, or of very different reach). The palm looks down.
-    bends: where the three parts of a finger point, in degrees from straight out towards the floor. keep: how much of the spread stays. thumb: the way its two parts point (out, down, forward). Returns the middle of the grip"""
+    bends: where the three parts of a finger point, in degrees from straight out towards the floor. keep: how much of the spread stays. thumb: the way its two parts point (out, down, forward). root: the thumb is the one that starts nearest to the wrist, not the one farthest in front. Returns the middle of the grip"""
     from scipy.sparse import csr_matrix; from scipy.sparse.csgraph import dijkstra, connected_components
     b = F.b; sg = 1 if side == 'l' else -1; C = getattr(b, 'curl', None); C = b.S.copy() if C is None else C; u = b.S[:, 0]*sg; w0 = abs(F.Js['hand_'+side][0]); H = np.nonzero(u > w0-.005)[0]; V = b.S[H]; A = b.links()[H][:, H].tocoo(); G = csr_matrix((np.linalg.norm(V[A.row]-V[A.col], axis=1)+1e-7, (A.row, A.col)), A.shape); g = dijkstra(G, directed=False, indices=np.nonzero(u[H] < w0+.004)[0], min_only=True); g[~np.isfinite(g)] = 0; A = A.tocsr(); live = []; out = []
     for g0 in np.arange(g.max()-.004, .02, -.0015):          # water going down: every finger is an island until it meets its neighbour
@@ -168,7 +168,7 @@ def fingers(F, side, bends=(62, 164, 236), keep=.25, thumb=((.42, .66, .52), (.6
             if len(big) > 1: out += [o for o in big if not o[2]]; new.append((g0, c, True))
             else: new.append((g0, np.r_[c[g[c].argmax()], c], any(o[2] for o in old)))
         live = new
-    out = sorted(out, key=lambda o: -V[o[1]][:, 2].mean())[:5]; mid = []; say(side, 'hand:', len(out), 'fingers', [round(float(g[o[1]].max()-o[0]), 3) for o in out])
+    out = sorted(out, key=lambda o: -V[o[1]][:, 2].mean())[:5]; mid = []; out = sorted(out, key=lambda o: o is not min(out, key=lambda q: q[0])) if root else out; say(side, 'hand:', len(out), 'fingers', [round(float(g[o[1]].max()-o[0]), 3) for o in out])
     for i, (g0, c, _) in enumerate(out):
         c = np.unique(c); L = g[c].max()-g0; t = (g[c]-g0)/L; kn = np.linspace(0, 1, 9); P = np.array([V[c][np.abs(t-k) < .09].mean(0) for k in kn[:-1]]+[V[c][t > .96].mean(0)]); T0 = unit(P[2]-P[0]); r = np.median(np.linalg.norm(np.cross(V[c][t < .3]-P[0], T0), axis=1)); back = .34; ts = np.linspace(-back, 1.12, 74); ds = (ts[1]-ts[0])*L; old = np.zeros((74, 3))
         from scipy.interpolate import CubicSpline

@@ -73,6 +73,6 @@ The browser tests need `playwright-core` and Chrome; the headset one uses `iwer.
 ## Credits
 
 - Base bodies, outfits, hair, motion library, trees and rocks: **Quaternius** (quaternius.com), CC0. Weapons, armour, creatures, buildings, painting and hero designs on top are made for this game.
-- The new bodies of nine heroes, the beasts of the wood and the soldiers of the lanes: original designs. The concept pictures and the rough sculpts come from image and 3D generators; the skeletons, cloth, painting and motions are the work of `tools/art`. The other heroes will follow.
+- The new bodies of ten heroes, the beasts of the wood and the soldiers of the lanes: original designs. The concept pictures and the rough sculpts come from image and 3D generators; the skeletons, cloth, painting and motions are the work of `tools/art`. The other heroes will follow.
 - Sounds, music and voices: made with **ElevenLabs** from the descriptions in `tools/sounds/prompts.mjs`. The voices are invented, not copies of real people.
 - three.js (MIT). Fonts: Grenze and Barlow (SIL Open Font License).
