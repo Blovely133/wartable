@@ -1,2 +1,5 @@
 web/
 __pycache__/
+
+# built by tools/art/forest.py in half a minute, and too big for GitHub
+world/forest.pkl
