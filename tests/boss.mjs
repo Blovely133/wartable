@@ -27,7 +27,7 @@ for (const wait of [.2, .4]) { const n = HEROES.map((_, i) => { const [s, u, b] 
 
 // what stops him
 { const [s, u, b] = den(); awake(b, u); run(s, 3, () => { stay(u); return !(b.slam > 0 && b.slam < .5); }); const hp = u.hp; s.stunUnit(b, 1); ok('a stun breaks it off', b.slam === 0 && b.stun > .3, `he is out for ${b.stun.toFixed(1)} s`); const E = run(s, .5, () => stay(u)); ok('and nobody is hurt', !blow(E).length && u.hp === hp); const F = run(s, 3, () => stay(u)); ok('but he lifts his fists again, and shows it again', ring(F).length >= 1 && blow(F).length >= 1 && near(blow(F)[0].at - ring(F)[0].at, SLAM.warn, TICK * .5)); }
-{ const [s, u, b] = den(); awake(b, u); run(s, 3, () => { stay(u); return !(b.slam > 0 && b.slam < .5); }); s.damage(u, b, 1e9, 2); ok('slain with his fists in the air, he hits nobody', !b.alive && b.slam === 0 && !blow(run(s, 2, () => stay(u))).length && u.hp === 1e6); }
+{ const [s, u, b] = den(); awake(b, u); run(s, 3, () => { stay(u); return !(b.slam > 0 && b.slam < .5); }); u.level = 30; /* there is nothing left to learn from him */ s.damage(u, b, 1e9, 2); ok('slain with his fists in the air, he hits nobody', !b.alive && b.slam === 0 && !blow(run(s, 2, () => stay(u))).length && u.hp === 1e6); }
 
 // as strong as before: 35 blows a minute, and a slam now and then
 { const [s, u, b] = den(); awake(b, u); const E = run(s, 60, () => stay(u)), S = swings(E).length, R = ring(E).map(e => e.at), gap = Math.min(...R.slice(1).map((t, i) => t - R[i])); ok('the slams cost him few of his blows', S > 29 && S <= 36, `${S} blows and ${R.length} slams in a minute`); ok('and never come in a row', R.length >= 9 && gap > 3, `at least ${gap.toFixed(1)} s from ring to ring`); }

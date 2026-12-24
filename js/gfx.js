@@ -80,6 +80,7 @@ export const decalMat = () => mat('decal', `attribute vec4 iAct; attribute vec4 
   else if (vQ.x < 3.5) { float e = abs(p.x); a = (e < .96 ? .18 : 0.) + (1. - smoothstep(.03, .10, abs(e - .92))) * .8; float ch = fract((1. - y) * vQ.z * .5 - time * 1.4 + e * .5); a += smoothstep(.75, 1., ch) * .35 * step(e, .9); a *= smoothstep(0., .06, 1. - y); }
   else if (vQ.x < 4.5) { float w = vQ.y; a = (1. - smoothstep(w - .28, w, d)) * smoothstep(w - .55, w - .05, d) * (1. - w) * 2.2; }
   else if (vQ.x < 5.5) a = (1. - smoothstep(px * .4, px * 1.4, abs(d - .97))) * step(.45, fract(an * 6.366 + time * .4)) + (d < .97 ? .035 : 0.);
+  else if (vQ.x > 6.5 && vQ.x < 7.5) a = smoothstep(.97 - .7 / vQ.z, .97, d) * (1. - smoothstep(.97, .97 + px, d));
   else if (vQ.x > 8.5) { float q = abs(mod(an - vQ.y + 3.14159, 6.28318) - 3.14159); a = (1. - smoothstep(1.17, 1.22, q)) * (smoothstep(.2, .95, d) * .34 + (1. - smoothstep(px * .6, px * 2., abs(d - .95))) * .7) + (1. - smoothstep(px * .5, px * 1.5, abs(q - 1.222) * d)) * step(.3, d) * .6; }
   else a = (1. - smoothstep(.8, 1., d)) * (.20 + .35 * smoothstep(.45, .6, sin(an * 3. + d * 9. - time * 5.) * .5 + .5)) + 1. - smoothstep(px * .6, px * 2., abs(d - .95));
   if (d > 1. && (vQ.x < 2.6 || vQ.x > 3.6)) a = 0.; gl_FragColor = vec4(vC.rgb, clamp(a * vC.a, 0., 1.)); }`, {}, { piece: false, params: { ...T, side: THREE.DoubleSide } });

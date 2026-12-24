@@ -79,9 +79,11 @@ def lid(p, l, rings=8, rounds=160, paint=None, sink=0., calm=0):
         for _ in range(rounds): p.W[new] = A@p.W/d
     if sink: r = np.linalg.norm((p.P[new]-m)[:, [0, 2]], axis=1); p.P[new, 1] -= sink*np.clip(1-(r/r.max())**2, 0, 1)
     say(p.name, 'closed', k, 'edges at', m.round(3)); return new
-def hem(p, l, by, rings=2, paint=None):
-    """lengthens an open run: by(points) gives how far each one goes, so a hood reaches into its collar"""
-    k = len(l); c0 = np.arange(k); c1 = np.roll(c0, -1); o = len(p.S); at = lambda j, c: l[c] if j == 0 else o+(j-1)*k+c; d = by(p.P[l]); V = np.concatenate([p.P[l]+d*(j/rings) for j in range(1, rings+1)]); F = np.concatenate([np.stack([at(j, c1), at(j, c0), at(j+1, c0)], 1) for j in range(rings)]+[np.stack([at(j, c1), at(j+1, c0), at(j+1, c1)], 1) for j in range(rings)]); return more(p, np.tile(l, rings), V, F, np.tile(along(p, l), (rings, 1)) if paint is None else paint)
+def hem(p, l, by, rings=2, paint=None, only=None):
+    """lengthens an open run: by(points) gives how far each one goes, so a hood reaches into its collar. only: which points of the run take part"""
+    k = len(l); c0 = np.arange(k); c1 = np.roll(c0, -1); o = len(p.S)
+    if only is not None: q = np.asarray(only) & np.roll(only, -1); c0, c1 = c0[q], c1[q]
+    at = lambda j, c: l[c] if j == 0 else o+(j-1)*k+c; d = by(p.P[l]); V = np.concatenate([p.P[l]+d*(j/rings) for j in range(1, rings+1)]); F = np.concatenate([np.stack([at(j, c1), at(j, c0), at(j+1, c0)], 1) for j in range(rings)]+[np.stack([at(j, c1), at(j+1, c0), at(j+1, c1)], 1) for j in range(rings)]); near = np.tile(l, rings); paint = np.tile(along(p, l), (rings, 1)) if paint is None else np.tile(np.asarray(paint, float), (len(near), 1)); use = np.unique(F[F >= o])-o; mp = np.arange(o+len(near)); mp[o+use] = o+np.arange(len(use)); return more(p, near[use], V[use], mp[F], paint[use])
 def swing(F, part, share, runs, root=.35):
     """share: (points, runs), how much of each point every hanging run carries. What is left over, and the top of each run, stays with the bones it had"""
     n = len(BONES)+len(F.bones); W0 = np.concatenate([part.W, np.zeros((len(part.W), n-part.W.shape[1]), np.float32)], 1); out = W0*(1-share.sum(1, keepdims=True))
@@ -154,3 +156,42 @@ def picture(body, head=.42, hands=.30, more=None):
         if more is not None: V += more(p)
         return V*(p.texel if tex else 1.)
     figure.warp = warp
+def fingers(F, side, bends=(62, 164, 236), keep=.25, thumb=((.42, .66, .52), (.62, .74, -.30)), least=.022):
+    """bends sculpted fingers along their own middle lines, for hands Fig.fist cannot read (fingers already curled, or of very different reach). The palm looks down.
+    bends: where the three parts of a finger point, in degrees from straight out towards the floor. keep: how much of the spread stays. thumb: the way its two parts point (out, down, forward). Returns the middle of the grip"""
+    from scipy.sparse import csr_matrix; from scipy.sparse.csgraph import dijkstra, connected_components
+    b = F.b; sg = 1 if side == 'l' else -1; C = getattr(b, 'curl', None); C = b.S.copy() if C is None else C; u = b.S[:, 0]*sg; w0 = abs(F.Js['hand_'+side][0]); H = np.nonzero(u > w0-.005)[0]; V = b.S[H]; A = b.links()[H][:, H].tocoo(); G = csr_matrix((np.linalg.norm(V[A.row]-V[A.col], axis=1)+1e-7, (A.row, A.col)), A.shape); g = dijkstra(G, directed=False, indices=np.nonzero(u[H] < w0+.004)[0], min_only=True); g[~np.isfinite(g)] = 0; A = A.tocsr(); live = []; out = []
+    for g0 in np.arange(g.max()-.004, .02, -.0015):          # water going down: every finger is an island until it meets its neighbour
+        q = np.nonzero(g > g0)[0]; n, lab = connected_components(A[q][:, q], directed=False); new = []
+        for i in range(n):
+            c = q[lab == i]; old = [o for o in live if np.isin(o[1][:1], c)[0]]; big = [o for o in old if g[o[1]].max()-o[0] > least]
+            if len(big) > 1: out += [o for o in big if not o[2]]; new.append((g0, c, True))
+            else: new.append((g0, np.r_[c[g[c].argmax()], c], any(o[2] for o in old)))
+        live = new
+    out = sorted(out, key=lambda o: -V[o[1]][:, 2].mean())[:5]; mid = []; say(side, 'hand:', len(out), 'fingers', [round(float(g[o[1]].max()-o[0]), 3) for o in out])
+    for i, (g0, c, _) in enumerate(out):
+        c = np.unique(c); L = g[c].max()-g0; t = (g[c]-g0)/L; kn = np.linspace(0, 1, 9); P = np.array([V[c][np.abs(t-k) < .09].mean(0) for k in kn[:-1]]+[V[c][t > .96].mean(0)]); T0 = unit(P[2]-P[0]); r = np.median(np.linalg.norm(np.cross(V[c][t < .3]-P[0], T0), axis=1)); back = .34; ts = np.linspace(-back, 1.12, 74); ds = (ts[1]-ts[0])*L; old = np.zeros((74, 3))
+        from scipy.interpolate import CubicSpline
+        sp = CubicSpline(kn, P, bc_type='natural'); ins = (ts >= 0) & (ts <= 1); old[ins] = sp(ts[ins]); old[ts < 0] = sp(0)+(ts[ts < 0]*L)[:, None]*T0; old[ts > 1] = sp(1)+((ts[ts > 1]-1)*L)[:, None]*unit(sp(1)-sp(.9)); To = unit(np.gradient(old, axis=0))
+        for _ in range(3): To = unit(np.r_[To[:1], (To[:-2]+To[1:-1]+To[2:])/3, To[-1:]])
+        ln = np.linalg.norm(np.gradient(old, axis=0), axis=1)
+        if i == 0: goal = [unit(v3(sg*a, -d, f_)) for a, d, f_ in thumb]; at = [(-.24, .10), (.36, .62)]
+        else: z = T0[2]*keep; goal = [unit(v3(sg*np.cos(np.radians(a)), -np.sin(np.radians(a)), z*np.cos(np.radians(a)))) for a in bends]; at = [(-.24, .06), (.24, .44), (.60, .78)]
+        Tn = np.repeat(To[:1], 74, 0)
+        for d, (a0, a1) in zip(goal, at):
+            for j, w in enumerate(step(ts, a0, a1)):
+                if w > 0: k, a = arc(Tn[j], d); Tn[j] = spin(Tn[j][None], np.zeros(3), k, a*w)[0]
+        new = old[0]+np.r_[np.zeros((1, 3)), np.cumsum((Tn[1:]+Tn[:-1])/2*ln[1:, None], 0)]
+        def frames(T):
+            n_ = unit(np.cross(T[0], [0, 0, 1.])); R = [n_]
+            for j in range(1, len(T)): k, a = arc(T[j-1], T[j]); R.append(unit(spin(R[-1][None], np.zeros(3), k, a)[0]))
+            R = np.array(R); return np.stack([T, R, np.cross(T, R)], 1)
+        Fo, Fn = frames(To), frames(Tn); inn = np.zeros(len(V), bool); inn[c] = True; d0 = V-P[0]; along = d0@T0/L; off = np.linalg.norm(np.cross(d0, T0), axis=1); others = np.zeros(len(V), bool)
+        for o in out: others[o[1]] = True
+        root = ~others & (along > -back) & (along < .22) & (off < r*2.0); ix = np.r_[c, np.nonzero(root)[0]]; tt = np.r_[t, along[root]]; lat = np.r_[np.ones(len(c)), step(off[root], r*2.0, r*1.05)]
+        # the nearest place of the middle line, close to where the distance from the wrist says it is
+        D = np.linalg.norm(V[ix][:, None]-old[None], axis=2)+np.abs(tt[:, None]-ts[None])*L*.5; j = D.argmin(1); e = V[ix]-old[j]; s_ = np.clip((e*To[j]).sum(1)/ds, -.5, .5); j2 = np.clip(j+np.sign(s_).astype(int), 0, 73); a_ = np.abs(s_)[:, None]
+        put_ = lambda j: new[j]+np.einsum('ni,nij->nj', np.einsum('nij,nj->ni', Fo[j], V[ix]-old[j]), Fn[j])
+        Q = put_(j)*(1-a_)+put_(j2)*a_; C[H[ix]] += (Q-V[ix])*lat[:, None]
+        if i: mid.append(new[(ts > .1) & (ts < 1)].mean(0))
+    b.curl = C; return np.mean(mid[:3], 0)

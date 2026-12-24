@@ -83,7 +83,7 @@ const homeward = (u, d) => { const h = HOME[u.team], l = Math.max(.01, dist(u, h
 
 export function think(sim, u) {
   if (u.order === O.CAST || u.dashT > 0 || u.chanTo) return;
-  while (u.points > 0) { const used = u.ranks.reduce((a, b) => a + b); if (used >= 15 || !sim.rankUp(u, HEROES[u.hero].skills[used])) { if (![3, 0, 1, 2].some(s => sim.rankUp(u, s))) break; } }
+  while (Ab.waiting(u) >= 0) sim.gift(u, sim.rnd() * 2 | 0); while (u.points > 0) { const used = u.ranks.reduce((a, b) => a + b); if (used >= 15 || !sim.rankUp(u, HEROES[u.hero].skills[used])) { if (![3, 0, 1, 2].some(s => sim.rankUp(u, s))) break; } }
   if (duck(sim, u)) return; if (sim.tick % 40 < 5) shop(sim, u); if (!sim.wave && sim.waveT > 18 - u.slot * .7) return; const foes = [], pals = []; let pe = 0, pa = 0;
   for (const h of sim.heroes) { if (!h.alive) continue; const d = dist(h, u); if (h.team === u.team) { if (d < 15) { pals.push(h); pa += power(h); } } else if (d < 17 && sim.seen(h, u.team)) { foes.push(h); pe += power(h); } }
   let danger = null; for (const b of sim.builds) if (b.alive && b.team !== u.team && (b.kind === K.TOWER || b.kind === K.FOUNTAIN) && dist(b, u) < b.rng + 2.5) danger = b; const hpf = u.hpf, mpf = u.mp / u.maxmp, home = HOME[u.team];

@@ -8,6 +8,8 @@ Three lanes, two towers each, creeps every 26 seconds, gold for last hits, a sho
 
 The basics are the ones Dota players know. When you are dead you can pay to be back at once, once in five minutes. Old Fenmaw, the boss at the river, leaves a second life to one of the heroes who slay him. Gold lies at the river when the first creeps march and again later, and pays the whole side. First blood brings 100 gold more. Creeps turn on whoever strikes a hero beside them. A throw from further away than a tower reaches does nothing to it, and alone you barely scratch the ones behind the first.
 
+**Levels and stats** work as in Dota too. There are thirty levels. Powers grow at 1 to 9, 11 to 14, 16 and 18, the last one opens at 6. Strength brings health, agility armour and faster attacks, intelligence mana, and each hero's main attribute also damage. At 10, 15, 20 and 25 you choose one of two talents. Your stats and your talents are on a sheet of their own. When you point at an enemy out of reach, a ring on the ground shows how far your attack goes.
+
 ## Controls
 
 | | Headset | Keyboard and mouse | Phone |
@@ -17,6 +19,8 @@ The basics are the ones Dota players know. When you are dead you can pay to be b
 | Attack | point with your right hand, hold the trigger | hold left click | hold the big button |
 | Abilities | hold A B X Y to aim, let go to cast; the right squeeze is the third one as well | hold Q E R F (or 1 to 4) | hold, drag, let go |
 | Pick an ability after a level-up | press its button | press its key | tap it |
+| Pick a talent at level 10, 15, 20 and 25 | press a power's button with your left or right hand | Q or E for the left one, R or F for the right one | tap it |
+| Your stats and talents | point at your picture on your belt | C | tap your picture |
 | Blink, dash, roll or leap | hold left trigger, let go | hold Space or right click | hold its button |
 | Cancel an aim | left squeeze | right click | |
 | Shop, recall (when you are dead: back at once) | point at your belt | B, H | top left |
@@ -54,6 +58,7 @@ js/settings.js                           how the stick turns you and what each b
 tests/match.mjs                          whole bot matches with no graphics: node tests/match.mjs 20
 tests/throw.mjs tests/zeus.mjs           hand-aimed throws, and Zeus's powers, also with no graphics
 tests/trio.mjs                           the twelve powers of Claudia, Marina and Gigi, also with no graphics
+tests/levels.mjs                         levels, attributes, talents and reach, also with no graphics
 tests/home.mjs tests/basics.mjs          the fountain and the way out, and the other basic rules, also with no graphics
 tests/cloak.mjs                          Sable: who sees them, blows from behind and the smoke, also with no graphics
 tests/sound.mjs                          every sound the game asks for is there and has a level
@@ -68,6 +73,6 @@ The browser tests need `playwright-core` and Chrome; the headset one uses `iwer.
 ## Credits
 
 - Base bodies, outfits, hair, motion library, trees and rocks: **Quaternius** (quaternius.com), CC0. Weapons, armour, creatures, buildings, painting and hero designs on top are made for this game.
-- The new bodies of Solenne, Claudia, Marina, Gigi, Garrun and Zeus: original designs. The concept pictures and the rough sculpts come from image and 3D generators; the skeletons, cloth, painting and motions are the work of `tools/art`. The other heroes will follow.
+- The new bodies of nine heroes, the beasts of the wood and the soldiers of the lanes: original designs. The concept pictures and the rough sculpts come from image and 3D generators; the skeletons, cloth, painting and motions are the work of `tools/art`. The other heroes will follow.
 - Sounds, music and voices: made with **ElevenLabs** from the descriptions in `tools/sounds/prompts.mjs`. The voices are invented, not copies of real people.
 - three.js (MIT). Fonts: Grenze and Barlow (SIL Open Font License).
