@@ -1,9 +1,9 @@
-# The white stag Rowan calls: sculpted by calculation, so that its legs know where they bend. Writes assets/fp/stag.bin (js/grove.js reads it) and, with a file name, a picture from the side and from the front.
+# The white stag Rowan calls: sculpted by calculation, so that its legs know where they bend. Writes assets/fp/stag.bin.gz (js/grove.js reads it) and, with a file name, a picture from the side and from the front.
 # python tools/art/stag.py [picture.png]        needs numpy, scikit-image, fast_simplification and Pillow (wartable-tools/venv has them)
 # Everything is in metres with the middle of the body at 0: x to the side, y up (its hooves stand at -1.03), z forward. js/spells.js makes it as big as a legend should be.
-import sys, os, numpy as np
+import sys, os, gzip, numpy as np
 from skimage.measure import marching_cubes; import fast_simplification
-OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'assets', 'fp', 'stag.bin'); rng = np.random.default_rng(11); L = lambda *p: np.array(p, float)
+OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'assets', 'fp', 'stag.bin.gz'); rng = np.random.default_rng(11); L = lambda *p: np.array(p, float)
 
 # a part is a rod from a to b that is ra thick at a and rb at b. sx: how narrow it is from the side to side
 TRUNK = [  # chest, belly, loin, rump, withers, breast
@@ -63,7 +63,7 @@ def leaves(n=34):
 bp, bt, bv = mesh(body, (-.46, -1.09, -1.0), (.46, 1.07, 1.34), .0165, 3400); cp, ct, cv = mesh(crown, (-.68, .86, .60), (.68, 2.12, 1.22), .0095, 1500); lp, ln, lt = leaves()
 bl, bk = limbs(bp); P = np.vstack([bp, cp, lp]); N = np.vstack([normals(body, bp), normals(crown, cp, .003), ln]); T = np.vstack([bt, ct + len(bp), lt + len(bp) + len(cp)]); zero = lambda n: np.zeros(n)
 F = np.stack([np.r_[bl, zero(len(cp) + len(lp))], np.r_[bk, zero(len(cp) + len(lp))], np.r_[zero(len(bp)), np.full(len(cp), .5), np.ones(len(lp))], zero(len(P))], 1); SCALE = 2.2; A = np.hstack([P / SCALE, N, F]); assert np.abs(A).max() <= 1 and len(P) < 65536
-with open(OUT, 'wb') as f: f.write(np.array([len(P), T.size, round(SCALE * 1000), 0], '<u4').tobytes()); f.write(np.round(A * 32767).astype('<i2').tobytes()); f.write(T.astype('<u2').tobytes())
+with open(OUT, 'wb') as f: f.write(gzip.compress(np.array([len(P), T.size, round(SCALE * 1000), 0], '<u4').tobytes() + np.round(A * 32767).astype('<i2').tobytes() + T.astype('<u2').tobytes(), 9, mtime=0))          # the game asks for every .bin with .gz behind it (js/gfx.js)
 print(f'{len(P)} points, {len(T)} triangles ({len(bt)} body, {len(ct)} antlers, {len(lt)} leaves), {os.path.getsize(OUT) / 1024:.0f} KB; y {P[:, 1].min():.2f} to {P[:, 1].max():.2f}')
 
 if len(sys.argv) > 1:          # the finished triangles, drawn without anything else: from the side, from the front and from above the shoulder

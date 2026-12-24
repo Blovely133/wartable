@@ -5,6 +5,7 @@
 //   node tools/dev/look.mjs solenne eyes            down at yourself from your own eyes
 //   node tools/dev/look.mjs solenne lods            the three levels of detail
 //   node tools/dev/look.mjs all line                everyone side by side
+//   node tools/dev/look.mjs all grid                everyone in a cell of their own, all of the same size: a look at the whole cast before a release
 import { open, shot } from '../../tests/lib.mjs';
 const [name = 'solenne', mode = 'turn', ...rest] = process.argv.slice(2), base = (process.env.GAME || 'http://127.0.0.1:8099/').replace(/\?.*$/, ''), clay = process.env.CLAY === '1';
 const r = await open({ w: 900, h: 600, url: base + 'tests/pages/characters.html', wait: () => document.title === 'ready' }), p = r.p;
@@ -14,6 +15,7 @@ const url = await p.evaluate(async ([name, mode, rest, clay]) => {
   const one = () => { T.spawn([name], 1); const a = T.actors[0]; T.step(1 / 60, 90); return a; }, at = (a, yaw, d = 3.5, h = 1.05, fov = 34, up = .12) => T.draw(W, H, [Math.sin(yaw) * d, h + up, Math.cos(yaw) * d], [0, h, 0], fov);
   const tall = a => a.ch.meta.eye ? a.ch.meta.eye * a.scale + .14 : a.ch.S * 2;
   if (mode === 'line') { const n = Object.keys(T.D.chars); W = 1700; H = 620; cols = 1; cell(1); T.spawn(n, 1.45); T.step(1 / 60, 60); T.draw(W, H, [0, 1.5, 21], [0, 1.0, 0], 26); put(''); }
+  else if (mode === 'grid') { const n = Object.keys(T.D.chars); W = 300; H = 400; cols = 8; cell(n.length); for (const c of n) { T.spawn([c], 1); const a = T.actors[0]; T.step(1 / 60, 90); const h = tall(a); at(a, .55, h * (a.ch.meta.eye ? 2.3 : 2.0), h * .55); put(c); } }
   else if (mode === 'turn') {
     const a = one(), h = tall(a), c = h * .53, d = h * 2.05; cell(8); at(a, 0, d, c); put('front'); at(a, .7, d, c); put('three-quarter'); at(a, 1.571, d, c); put('side'); at(a, 3.1416, d, c); put('back');
     const hd = a.point(5, [a.ch.J[15], a.ch.J[16] + .08, a.ch.J[17]]), look = (v, yaw, dd, t, fov = 26) => { T.draw(W, H, [v.x + Math.sin(yaw) * dd, v.y + .04, v.z + Math.cos(yaw) * dd], [v.x, v.y, v.z], fov); put(t); }; look(hd, 0, 1.0, 'face'); look(hd, .75, 1.0, 'face three-quarter');
