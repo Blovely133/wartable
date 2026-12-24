@@ -20,8 +20,9 @@ A five-a-side, three-lane hero battle played in first person in the Quest browse
 | Zeus | Playable, with his own body, bots, effects, sounds, voice and portrait |
 | Sable | New powers: a cloak that closes by itself when they neither strike nor cast, harder blows from behind, and a smoke bomb in which enemies cannot cast. The rules and all their numbers are in `abilities.js` (`NIGHT`, `cloak`, `stab`) and `data.js`, the looks in `spells.js` and `actors.js` (`GLASS`) |
 | Rowan | The forest hero the players asked for: a ring of thorns nobody inside can walk out of, a way through the roots to any place on the map, up to five trees that fight beside him, and a white stag that leaps from enemy to enemy. Rules and numbers in `abilities.js` (`GROVE`, `rootSpot`, `quarry`) and `sim.js` (`hunt`), looks in `grove.js` and `spells.js` |
+| The beasts of the wood | Thorn boars, the stone troll Mossback and Old Fenmaw, the boss at the river, each with a body, motions and sounds of its own. Whoever is only woken by the others of the pack strikes a moment later. Heavy blows take longer to land (`HEFT` in `data.js`). Old Fenmaw roars when somebody breaks his peace, and between two blows he lifts both fists over his head: everybody sees the ring they will come down on and has nine tenths of a second to step out of it (`SLAM` and `ROAR` in `data.js`, `fenmaw` and `slamAt` in `sim.js`, `duck` in `bots.js`: bots on the easy level hardly ever do) |
 | Powers that ask for a place on the map | `AIM.MAP`: the button opens a map in front of you and you shoot the place, with the controller, the mouse, a finger, or on the war table itself. `Chart` in `hud.js` draws it, `mapped`, `chart` and `intoMap` in `main.js` run it, `rootSpot` turns the place you hit into open ground nearby. A new power gets all of that by saying `aim: MAP` |
-| Sounds | Done with ElevenLabs: 145 effects, 5 pieces of music, 95 spoken lines. Measured and checked, but nobody has listened to them yet |
+| Sounds | Done with ElevenLabs: 151 effects, 5 pieces of music, 95 spoken lines. Measured and checked, but nobody has listened to them yet |
 | New sculpted models | **Solenne, Claudia, Marina, Gigi, Garrun, Zeus and Sable are in the game** |
 | Lines across the view | `say` is for what answers the player and comes at once. `tell` is for news: it waits while an important line is being read and is dropped once it is old. `once()` in `vfx.js` explains something a single time per match |
 | Gentle light | Done, see section 3 |
@@ -55,6 +56,7 @@ npx http-server . -a 127.0.0.1 -p 8099 -c-1        # then http://127.0.0.1:8099
 | `node tests/home.mjs` | the start in the fountain, the way back into the fight, what a tower answers | all good |
 | `node tests/basics.mjs` | buying yourself back, creeps that turn on you, reach of towers, second life, gold runes, first blood | all good |
 | `node tests/grove.mjs` | Rowan's ring, his way through the roots, his trees and his stag, and bots that use all of it | all good |
+| `node tests/boss.mjs` | Old Fenmaw's roar and ring, who is struck and who is spared, and bots that step out | all good |
 | `node tests/cloak.mjs` | when Sable's cloak closes and what opens it, who sees through it, blows from behind, the smoke, and bots that use all of it | all good |
 | `node tests/sound.mjs` | every sound the code asks for exists and has a level | 9 of 9 |
 | `node tests/paint.mjs` | every figure's shape and paint come from the same model, and nobody loses their head in the far version | all 20 |
@@ -62,7 +64,7 @@ npx http-server . -a 127.0.0.1 -p 8099 -c-1        # then http://127.0.0.1:8099
 | `node tests/flat.mjs` | mouse, keys and touch | 90 of 90 |
 | `node tests/headset.mjs` | every control in an emulated Quest 3 | 128 of 128 |
 | `node tests/heroes.mjs` | every hero through every power, seen from inside and above | 11 of 11 |
-| `node tests/light.mjs` | nothing flashes, whites out or darkens the view, no power and no running (section 3) | 19 of 19 |
+| `node tests/light.mjs` | nothing flashes, whites out or darkens the view, no power, no running and no boss (section 3) | 19 of 19 |
 
 The browser tests need `playwright-core`, Chrome and a local server (`GAME`, port 8099 if you say nothing). Run all of them before anything goes to `main`, and `heroes` and `light` whenever a hero or an effect changes. Run `headset` by itself: it works in real time and misses things when the computer is busy. `node tools/dev/soak.mjs 8` plays a long match with one hero and says whether anything keeps growing. `node tools/dev/crowd.mjs 9,10,8,0,1 10,8,9,2,5` counts what one eye has to draw when ten chosen heroes fight in front of you: about 650,000 triangles at worst, and only the nearest four or five heroes get their finest version (`ration` in `field.js`).
 
@@ -92,7 +94,8 @@ Read `tools/art/FIGURE_GUIDE.md` first; it has the whole road from an idea to a 
 - What a recipe says about its figure (`meta`) goes into the game as it is: `eye` height, `weapon` set, `throw`, `lift` (degrees the left arm hangs further out at rest, for wide hips), `solid` (closed everywhere, cloth with a lining: drawn from the front only, so a coat never shows through its own lining), `slide` (metres a long shaft slides forward through the hand in a blow and on the run, so that its end does not go through the body). Set `solid` only after looking at the figure from all sides, also running.
 - `node tools/dev/stretch.mjs <name>` counts skin and cloth that tears in motion. Fewer than 150 torn triangles and none longer than 20 cm is good; more needs a look.
 - Rowan's stag is no figure with bones: `python tools/art/stag.py` sculpts it by calculation and writes `assets/fp/stag.bin`, in which every point knows how far it goes with a leg and with what is below the knee. The shader `STAG` in `grove.js` moves it. The file is only loaded when a Rowan is in the match.
-- War table figures: `node tools/dev/pieces.mjs <name>` makes one from the packed model.
+- Motions: `python tools/art/anims.py` works out every motion and writes `out/clips.pkl`. The beasts have sets of their own (`hg_` boar, `tr_` troll, `bs_` Old Fenmaw), solved on their own bones, so do it again when one of them gets other joints. `hit` in a blow is the moment it lands; the game stretches the motion until that meets the moment the rules say.
+- War table figures: `node tools/dev/pieces.mjs <name>` makes one from the packed model. `OWN` in there says how tall, how fine and how dark the odd ones are.
 - Portraits: `node tools/dev/portraits.mjs <name>` takes one from the packed model. `<name>=picture.png` uses a painted head instead, as for Zeus. The sheet (`assets/faces.webp`) is four in a row and grows by itself; `main.js` counts the rows, `index.html` has their number in `0 0/400% 300%`.
 
 ## 5. Adding a hero
