@@ -1,13 +1,14 @@
 // Little figures for the war table (assets/pieces.*), made from the finished hero models. Needs a local server (GAME), playwright-core and meshoptimizer.
 //   node tools/dev/pieces.mjs claudia marina gigi        adds or renews these; every other piece stays as it is
 //   node tools/dev/pieces.mjs boar brute fenmaw          the beasts of the wood
+//   node tools/dev/pieces.mjs footman acolyte husk priest   the soldiers of the lanes
 //   TRIS=5000                                            how many triangles each may have
 // Their heads are made larger and all stand about as tall as the older pieces, so that you know them at a glance on a table.
 import { open } from '../../tests/lib.mjs'; import fs from 'node:fs'; import zlib from 'node:zlib'; import { pathToFileURL, fileURLToPath } from 'node:url';
 const { MeshoptSimplifier: M } = await import(pathToFileURL(fileURLToPath(new URL('../../../wartable-tools/node_modules/meshoptimizer/index.js', import.meta.url))).href).catch(() => import('meshoptimizer')); await M.ready;
 const names = process.argv.slice(2), TRIS = +(process.env.TRIS || 5000), base = (process.env.GAME || 'http://127.0.0.1:8099/').replace(/\?.*$/, ''), A = new URL('../../assets/', import.meta.url), RICH = 1.12, PACE = .7; if (!names.length) throw Error('which heroes?');
 /** what it is called among the pieces, how tall it stands in paces, how many triangles it may have, how much larger its head is made, how rich and dark the table paints it (1.12 as it is), and how often its colours are blended with their neighbours': fine fur and moss are only noise at this size */
-const OWN = { boar: ['neutral_boar', 2.5, 2600, 1.2, 1.25, 5], brute: ['neutral_brute', 3.6, 3400, 1.12, 1.3, 7], fenmaw: ['boss_fenmaw', 4.8, 5000, 1.1, 1.35, 1], treeling: ['treeling', 1.9, 2400, 1.15, 1.3, 2], garrun: ['hero_garrun', 2.9, TRIS, 1.42, 1.55], sable: ['hero_sable', 2.9, TRIS, 1.42, 1.55] }, about = n => OWN[n] || ['hero_' + n, 2.9, TRIS, 1.42, RICH];
+const OWN = { boar: ['neutral_boar', 2.5, 2600, 1.2, 1.25, 5], brute: ['neutral_brute', 3.6, 3400, 1.12, 1.3, 7], fenmaw: ['boss_fenmaw', 4.8, 5000, 1.1, 1.35, 1], treeling: ['treeling', 1.9, 2400, 1.15, 1.3, 2], footman: ['creep_melee_sun', 1.95, 1500, 1.2, 1.3, 1], acolyte: ['creep_ranged_sun', 2.0, 1500, 1.2, 1.3, 1], husk: ['creep_melee_dusk', 1.95, 1500, 1.2, 1.3, 1], priest: ['creep_ranged_dusk', 2.15, 1500, 1.2, 1.2, 1], garrun: ['hero_garrun', 2.9, TRIS, 1.42, 1.55], sable: ['hero_sable', 2.9, TRIS, 1.42, 1.55] }, about = n => OWN[n] || ['hero_' + n, 2.9, TRIS, 1.42, RICH];
 const { b, p } = await open({ w: 600, h: 400, url: base + 'tests/pages/characters.html', wait: () => document.title === 'ready' });
 /** the hero as she stands at ease, every point where her bones put it, with its colour and the bone it hangs on most */
 const got = await p.evaluate(async names => {

@@ -65,6 +65,17 @@ Metres, +Y up, +Z forward, +X the character's **left** (image right in a front v
 
 A good split for a hero: body 9 to 11 thousand, head 5.5, cloth 2, weapon .8 to 1.5. The head gets `texel=2.1` so the face has the most paint.
 
+## Soldiers and beasts
+
+They get 9,000, 3,400 and 1,100 triangles and one picture of 1,024. `squad.py` holds what they need more often than heroes do. The order that works (`goblin.py` and `hexer.py` are good to copy):
+
+1. `b.thin = True`, then `F.fit(...)` by hand. `STOP=fit` stops there and draws the joints over the sculpt.
+2. Drop what nobody can see (`unseen`: thighs under a robe, and the right hand, which `paw` replaces by a fist round the handle), then what is left over (`crumbs`). Dropping leaves small holes, so only drop what is really hidden.
+3. `sever(b, one, other)` wherever two things only touch: feathers and hood, nose and necklace, boots and robe. This is what cures most torn triangles (the hexer went from 647 to 4). Draw the group in a loud colour first: one that is too large cuts holes.
+4. `F.pose()`, then who follows which bone: `ownleg` for legs that stand close, `follow` for things that keep their shape, `ease` where skin or cloth has to give.
+5. `upright` straightens a weapon that was sculpted at an angle; the grip goes to the origin of the bone `weapon`.
+6. `picture(b, head, hands)` gives face and hands more of the paint, `far(F.finish(...))` ends it. `light=` can lift colours that are too dark to be seen from afar.
+
 ## What goes wrong, and why
 
 - **A plank sticks out behind when the head bows.** Hair below the neck is still tied to `Head`. Give it `spine_03` first, then hang it (see `solenne.py`). If it only sticks out when the hair flies up, something dark that is not hair, such as the back of a belt, was caught in the hair mask: start the mask higher and stop it above the belt.
