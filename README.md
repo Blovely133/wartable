@@ -27,7 +27,7 @@ The basics are the ones Dota players know. When you are dead you can pay to be b
 | War table | click left stick | M or Tab | War table button |
 | See yourself | click right stick | V or mouse wheel | |
 
-The **war table** shows the whole battle from above. You can give orders there too.
+The **war table** shows the whole battle from above, in miniature: the very woods, river and towers you walk among. You can give orders there too.
 
 **Settings**, in the lobby and in the pause, change the headset's controls: how fast the right stick turns you, or steps of 30 or 45 degrees instead, and what each of the ten buttons does. You can try out the turning right there. It is all kept in your browser, and one press puts everything back to usual.
 
@@ -51,7 +51,7 @@ Everything is static files: plain ES modules, no build step. Serve the folder (`
 js/sim.js abilities.js bots.js data.js   the match: pure data, 20 steps a second, no graphics
 js/field.js actors.js world.js           the life-size battlefield and its characters
 js/fps.js reticle.js thrown.js           eyes, hands, where you point, the blink arc, weapons in flight
-js/board.js                              the war table, plus sparks, marks and bars for both views
+js/board.js js/diorama.js                the war table and its small world, plus sparks, marks and bars for both views
 js/bolts.js js/spells.js                 lightning, then fire, water and pages: everything Claudia, Marina and Gigi cast, and Sable's smoke
 js/vfx.js hud.js sfx.js main.js          effects, panels, sound, and what ties it together
 js/settings.js                           how the stick turns you and what each button does, kept between visits

@@ -1,5 +1,5 @@
 // Light, shadow and air shared by everything on the life-size battlefield. Units here are metres.
-import { THREE } from './gfx.js';
+import { THREE, FINISH } from './gfx.js';
 import { U } from './data.js';
 export { U };
 const col = (r, g, b) => ({ value: new THREE.Vector3(r, g, b) });
@@ -13,8 +13,7 @@ vec2 mapUv(vec3 w){ return w.xz / (150. * U) + .5; }
 /** 0 on the Sunreach side of the river, 1 on the Duskmere side */
 float sideOf(vec3 w){ return smoothstep(-7., 7., (w.x - w.z) * .7071); }
 vec3 air(vec3 c, vec3 w){ vec3 d = w - eye; float L = length(d), f = 1. - exp(-pow(L * fogAmt, 1.35)); float low = exp(-max(w.y + .6, 0.) * .22); f = clamp(f * (.55 + .45 * low), 0., .94); vec3 a = mix(fogSun, fogDusk, sideOf(eye + d * .8)); float s = pow(max(dot(d / max(L, .01), keyDir), 0.), 6.); a += vec3(.55,.36,.18) * s * .55; return mix(c, a, f); }
-vec3 finish(vec3 c){ c = max(c, 0.); c = c * (1. + c * .10) / (1. + c * .42) * 1.12; vec3 k = min(c, 1.); c = mix(c, k * k * (3. - 2. * k) + (c - k), .34); float l = dot(c, vec3(.3,.59,.11)); return max(mix(vec3(l), c, 1.10), 0.); }
-`;
+${FINISH}`;
 export const SHADE = /* glsl */`
 uniform sampler2DShadow shMap;
 float dyn(vec3 w, float bias){ if (shOn < .5) return 1.; vec4 q = shMat * vec4(w, 1.); vec3 p = q.xyz; if (p.x < .01 || p.y < .01 || p.x > .99 || p.y > .99 || p.z > 1.) return 1.; p.z -= bias; const float t = 1. / 1024.; float s = texture(shMap, p + vec3(-.7,-.35,0.) * t) + texture(shMap, p + vec3(.35,-.7,0.) * t) + texture(shMap, p + vec3(.7,.35,0.) * t) + texture(shMap, p + vec3(-.35,.7,0.) * t); vec2 e = smoothstep(vec2(.5), vec2(.42), abs(p.xy - .5)); return mix(1., s * .25, e.x * e.y); }

@@ -24,6 +24,7 @@ A five-a-side, three-lane hero battle played in first person in the Quest browse
 | Powers that ask for a place on the map | `AIM.MAP`: the button opens a map in front of you and you shoot the place, with the controller, the mouse, a finger, or on the war table itself. `Chart` in `hud.js` draws it, `mapped`, `chart` and `intoMap` in `main.js` run it, `rootSpot` turns the place you hit into open ground nearby. A new power gets all of that by saying `aim: MAP` |
 | Sounds | Done with ElevenLabs: 151 effects, 5 pieces of music, 95 spoken lines. Measured and checked, but nobody has listened to them yet |
 | New sculpted models | **In the game:** Solenne, Claudia, Marina, Gigi, Garrun, Zeus, Sable, Wrenna, Cindra and Maelis, the beasts of the wood, and the soldiers of the lanes: a badger knight (`footman`), a fox with a lantern (`acolyte`), a goblin raider (`husk`) and a hexer (`priest`) |
+| The war table | It is the field itself in miniature: the same ground, water, trees and buildings in the same paint, so it needs no files of its own (`Diorama` in `diorama.js`; it replaced a painted ground, simple trees and towers, 11 MB in all). Trees stand at half the size of houses (`TREE`, `LOW`, `ROCK`, `HOUSE`, `LAMP`), or they would hide everybody behind them; their shade is the blue of the light map, so whoever changes these numbers changes `TABLE` in `packworld.py` too and runs `packworld.py -w`. Only what stands on the visible round is drawn, and from far away (`LEAVES`) only the closed inside of every crown. The two maps, the small one on the console and the large one you shoot at, are pictures of this table from straight above: `node tools/dev/maps.mjs` takes them anew after every change of the ground or the woods |
 | Lines across the view | `say` is for what answers the player and comes at once. `tell` is for news: it waits while an important line is being read and is dropped once it is old. `once()` in `vfx.js` explains something a single time per match |
 | Gentle light | Done, see section 3 |
 | Settings | Done: turning, and what each button does. `Settings` in `hud.js` is the panel in the headset, `settingsPage` in `main.js` the same for a flat screen. Whatever names a button asks `settings.js` for it (`buttonFor`, `powerOn`, `buttonOf`), and a panel that shows one needs `keys` in its key in `panels()`, or it goes on showing the old one. When a page changes under the pointer, a press on the same spot within half a second is the second half of a double click and does nothing (`turned`, `twice` in `main.js`) |
@@ -36,7 +37,6 @@ A five-a-side, three-lane hero battle played in first person in the Quest browse
 1. **What the players asked for and does not exist yet:** Rowan's body, his staff, the trees that walk with him (`treeling`), his portrait and his figure for the war table. The drawings are described in `tools/art/figures/designs.mjs` and `weapons.mjs`. Then take `soon` off him.
 2. **A body for Tamaya**, the last hero with an old one. There is no sculpt yet, so it begins with a drawing (`designs.mjs`).
 3. **Balance.** Over 240 matches between bots, every draft played on both sides, the sides are even (130 to 110) and a match takes 18 minutes. Every hero wins between 45 and 55%: Garrun, Marina and Gigi least often, Claudia and Sable most often. Each of these can be 3 or 4 off.
-4. The war table still has its own small trees, in other colours than the woods on the field.
 
 ## 2. Run it and test it
 
@@ -99,6 +99,7 @@ Read `tools/art/FIGURE_GUIDE.md` first; it has the whole road from an idea to a 
 - The woods are worked out by three scripts and need no generator: read `tools/art/FOREST_GUIDE.md` before you touch a tree. Kinds and places are fixed, because the rules know them too.
 - Rowan's stag is no figure with bones: `python tools/art/stag.py` sculpts it by calculation and writes `assets/fp/stag.bin`, in which every point knows how far it goes with a leg and with what is below the knee. The shader `STAG` in `grove.js` moves it. The file is only loaded when a Rowan is in the match.
 - Motions: `python tools/art/anims.py` works out every motion and writes `out/clips.pkl`. The beasts have sets of their own (`hg_` boar, `tr_` troll, `bs_` Old Fenmaw), solved on their own bones, so do it again when one of them gets other joints. `hit` in a blow is the moment it lands; the game stretches the motion until that meets the moment the rules say. A forearm that rolls past half a turn jumps to the other side from one frame to the next and takes the fist with it: `unroll` and `even` in there are the cure.
+- The picture people see when somebody passes the link on (`assets/share.jpg`) is a line-up of heroes in the dusk wood: `node tools/dev/share.mjs`. Take it again when somebody in it looks different.
 - War table figures: `node tools/dev/pieces.mjs <name>` makes one from the packed model. `OWN` in there says how tall, how fine and how dark the odd ones are.
 - Portraits: `node tools/dev/portraits.mjs <name>` takes one from the packed model. `<name>=picture.png` uses a painted head instead, as for Zeus. The sheet (`assets/faces.webp`) is four in a row and grows by itself; `main.js` counts the rows, `index.html` has their number in `0 0/400% 300%`.
 
@@ -138,12 +139,13 @@ Everything is made ahead of time and shipped as files. **Never call ElevenLabs f
 js/sim.js abilities.js bots.js data.js    the match: pure data, 20 steps a second, no graphics
 js/fps.js reticle.js thrown.js            eyes and hands, where you point, weapons in flight
 js/field.js actors.js world.js            the life-size battlefield and its characters
-js/board.js                               the war table, plus sparks, shots, marks and bars for both views
+js/board.js                               the war table's figures, plus sparks, shots, marks and bars for both views
+js/diorama.js                             the war table's ground, water, woods and buildings: the field in miniature
 js/bolts.js                               all lightning
 js/spells.js grove.js                     fire, water, whales, written pages: what Claudia, Marina and Gigi cast, Sable's smoke, and Rowan's vines, leaves and stag
 js/vfx.js hud.js sfx.js main.js           effects, panels, sound, controls and start-up
 js/settings.js                            turning, and what each button of the controllers does
 tools/art                                 models, painting, motions, packing
 tools/sounds                              the sound list and everything that makes the files
-tools/dev                                 portraits, icons, table figures, pictures and films of the game, and the checks for torn cloth and leaks
+tools/dev                                 portraits, icons, table figures, both maps, pictures and films of the game, and the checks for torn cloth and leaks
 ```
