@@ -6,7 +6,7 @@ import { HOME, START } from './sim.js';
 export const C = { ink: '#0f0d17', slate: '#1d1a2a', slate2: '#2b2740', brass: '#c4913f', pale: '#f1e6cc', dust: '#a79f9a', aqua: '#7fe8dc', red: '#e2553f', green: '#76cf5a', sun: '#ffd061', dusk: '#b08cff', gold: '#ffdc7a', moss: '#c8e86a' };
 const B = 'Barlow, "Barlow Condensed", sans-serif', M = 'BarlowM, "Barlow Condensed", sans-serif', G = 'Grenze, Georgia, serif', mmss = t => { const s = Math.abs(Math.floor(t - START)); return `${t < START ? '-' : ''}${s / 60 | 0}:${String(s % 60).padStart(2, '0')}`; };          // the horn of the first creeps is 0:00
 /** where an ability's picture sits on the icon sheet. Items (28 to 39) sit between hero 6 and hero 7 */
-export const ICON = (hero, slot) => (hero < 7 ? 0 : 12) + hero * 4 + slot, ICON_ROWS = 7;
+export const ICON = (hero, slot) => (hero < 7 ? 0 : 12) + hero * 4 + slot, ICON_ROWS = 8;
 /** what a button does, with a power's own name for the hero you play: Third power: High C. And why a dash is none for a hero who only walks */
 const walks = (job, hero) => job === 'dash' && DASH[hero] < 0 ? ` (${HEROES[hero].name} cannot dash)` : '';
 export const says = (job, hero) => { const i = slotOf(job, DASH[hero]), w = walks(job, hero); return i < 0 ? ACTIONS[job] : `${w ? 'Dash' : ACTIONS[job]}: ${HEROES[hero].ab[i].name}${w}`; };
