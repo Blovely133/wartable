@@ -255,7 +255,7 @@ class Figure:
         lo, hi = p.S.min(0), p.S.max(0); c = lo+(hi-lo)*(np.array(centre if centre is not None else (.5, .5, .5))); V = (p.S-c)*scale; M = np.eye(3) if turn_ is None else np.asarray(turn_, float); p.P = V@M.T+np.asarray(at, float); p.box = (lo, hi); s.parts.append(p); p.bone = bone; p.binder = bind; return p
     def bone(s, name, parent, pos): s.bones.append((name, parent, v3(*pos))); return name
     def chain(s, name, pts, parent, stiff=.4, drag=.08, grav=.9, rad=.04, kind=1):
-        """a hanging run of bones through pts; the last point is only where it ends. kind 1 cloth, 2 hair, 3 light ribbons"""
+        """a hanging run of bones through pts; the last point is only where it ends. kind 1 cloth, 2 hair, 3 light ribbons, 4 a wide panel in front that lies across the knees"""
         pts = [v3(*p) for p in pts]; ns = []
         for i, p in enumerate(pts[:-1]): ns.append(s.bone(f'{name}{i}', ns[-1] if ns else parent, p))
         s.chains.append(dict(bones=ns, end=pts[-1].tolist(), stiff=stiff, drag=drag, grav=grav, rad=rad, kind=kind)); return ns, pts
@@ -388,7 +388,7 @@ class Figure:
         o = 0; Q, F, N, who = [], [], [], []
         for i, g in enumerate(G): Q.append(g['Q']); N.append(g['N']); F.append(g['F']+o); who.append(np.full(len(g['V']), i)); o += len(g['V'])
         Q, F, N, who = np.concatenate(Q), np.concatenate(F), np.concatenate(N), np.concatenate(who); vm, F2, uv = unwrap(Q, F, N, size); cat = lambda k: np.concatenate([g[k] for g in G])[vm]; V, S, Nn, W, ao = cat('V'), cat('S'), cat('N'), cat('W'), cat('ao'); who = who[vm]; say('unwrapped:', len(V), 'vertices'); tex = bake(s, G, V, S, Nn, who, F2, uv, size, glow, spec, light, tone)
-        o_ = np.argsort(-W, 1)[:, :4]; bw = np.take_along_axis(W, o_, 1); bw[bw < .012] = 0; bw /= bw.sum(1, keepdims=True); L = chainlods(V, Nn, uv, F2, lods); rec = dict(name=os.path.splitext(os.path.basename(out))[0] if out else s.name, V=V.astype(np.float32), N=Nn.astype(np.float32), U=uv.astype(np.float32), bi=o_.astype(np.uint8), bw=bw.astype(np.float32), ao=ao.astype(np.float32), I=F2.astype(np.uint32), names=names, par=par, J=J, chains=s.chains, size=s.size, tex=tex, lods=L, meta=s.meta, clips=None)
+        o_ = np.argsort(-W, 1)[:, :4]; bw = np.take_along_axis(W, o_, 1); bw[bw < .012] = 0; bw /= bw.sum(1, keepdims=True); L = chainlods(V, Nn, uv, F2, lods); rec = dict(name=os.path.splitext(os.path.basename(out))[0] if out else s.name, V=V.astype(np.float32), N=Nn.astype(np.float32), U=uv.astype(np.float32), bi=o_.astype(np.uint8), bw=bw.astype(np.float32), ao=ao.astype(np.float32), I=F2.astype(np.uint32), names=names, par=par, J=J, chains=s.chains, size=s.size, tex=tex, lods=L, meta=s.meta, clips=None, who=who.astype(np.uint8), parts=[p.name for p in s.parts])
         fn = out or f'{_P.OUT}/{s.name}.pkl'; pickle.dump(rec, open(fn, 'wb')); cv2.imwrite(f'{s.lib}/atlas.jpg', cv2.cvtColor(tex[..., :3], cv2.COLOR_RGB2BGR)); say('saved', fn, 'lods', [len(l)//3 for l in L], 'bones', nb, 'tex mean', (tex[..., :3][tex[..., :3].sum(2) > 5].mean(0)/255).round(3)); return rec
 # ---------------------------------------------------------------- helpers
 def warp(s, p, tex=False):
