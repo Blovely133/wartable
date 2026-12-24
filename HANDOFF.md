@@ -18,19 +18,21 @@ A five-a-side, three-lane hero battle played in first person in the Quest browse
 | Aim with the controller, throw with the trigger | Done: ring and line where the hand points, real weapons in flight, a throw needs no target |
 | Claudia, Marina, Gigi | Playable: a body, four powers, bots, sounds, a voice, portrait and table figure each. Rules in `abilities.js`, looks in `spells.js` |
 | Zeus | Playable, with his own body, bots, effects, sounds, voice and portrait |
-| Sounds | Done with ElevenLabs: 129 effects, 5 pieces of music, 88 spoken lines. Measured and checked, but nobody has listened to them yet |
-| New sculpted models | **Solenne, Claudia, Marina, Gigi, Garrun and Zeus are in the game.** Sable's is finished and comes together with the new rules for that hero |
+| Sable | New powers: a cloak that closes by itself when they neither strike nor cast, harder blows from behind, and a smoke bomb in which enemies cannot cast. The rules and all their numbers are in `abilities.js` (`NIGHT`, `cloak`, `stab`) and `data.js`, the looks in `spells.js` and `actors.js` (`GLASS`) |
+| Sounds | Done with ElevenLabs: 133 effects, 5 pieces of music, 88 spoken lines. Measured and checked, but nobody has listened to them yet |
+| New sculpted models | **Solenne, Claudia, Marina, Gigi, Garrun, Zeus and Sable are in the game** |
+| Lines across the view | `say` is for what answers the player and comes at once. `tell` is for news: it waits while an important line is being read and is dropped once it is old. `once()` in `vfx.js` explains something a single time per match |
 | Gentle light | Done, see section 3 |
 | Settings | Done: turning, and what each button does. `Settings` in `hud.js` is the panel in the headset, `settingsPage` in `main.js` the same for a flat screen. Whatever names a button asks `settings.js` for it (`buttonFor`, `powerOn`, `buttonOf`), and a panel that shows one needs `keys` in its key in `panels()`, or it goes on showing the old one. When a page changes under the pointer, a press on the same spot within half a second is the second half of a double click and does nothing (`turned`, `twice` in `main.js`) |
-| Basics like in Dota | The players play Dota 2 and want the basics to work as they know them, so when a rule is in doubt, look there. In since 23 December: half a minute together in the fountain, coming back and healing there, a recall that hits do not break, the way from the fountain to the front tower, an enemy fountain that kills, towers that turn on whoever strikes a hero beside them (a power does not count). Different on purpose: the shop works everywhere, no couriers, no recipes, no gold lost when you die, no wards, no day and night, and everything goes faster |
+| Basics like in Dota | The players play Dota 2 and want the basics to work as they know them, so when a rule is in doubt, look there. In since 23 December: half a minute together in the fountain, coming back and healing there, a recall that hits do not break, the way from the fountain to the front tower, an enemy fountain that kills, towers that turn on whoever strikes a hero beside them (a power does not count), the dead who buy themselves back, creeps that turn on whoever strikes a hero beside them, towers that reach 12 paces and shrug off what is thrown from further away, a second life from Old Fenmaw, gold runes, first blood. Matches between bots last 16, 20 and 18 minutes on the three levels. Different on purpose: the shop works everywhere, no couriers, no recipes, no gold lost when you die, no wards, no day and night, and everything goes faster |
 | Real headset | Played on a Quest since 23 December, and people have fun. They asked for smooth turning, no dark edges, more gold for last hits, a trigger that always attacks (melee too), picking powers with their buttons, a fountain like in Dota and easy enemies by default: all done. Still unknown is the frame rate. The pause menu shows, bottom left, how many pictures a second you got (it asks for 72) and how much detail was left (100% is everything, 50% the least): ask a player for those two numbers |
 
 ### Next
 
-1. **What the players asked for and does not exist yet:** an assassin who is invisible most of the time (Sable's new body and rules, both built), a second batch of basics like in Dota (built), and new bodies for the jungle creeps and the river boss (being built).
+1. **What the players asked for and does not exist yet:** new bodies for the jungle creeps and the river boss (being built), and a hero of the forest who calls walking trees and can step out of the ground anywhere on the map (begun).
 2. **Bodies for the others.** The sculpts are made, each needs a recipe (section 4): the creeps badger, goblin, fox and hexer (they replace footman, acolyte, husk and priest), then wrenna, cindra and maelis. Fourteen sculpted weapons are ready too. Tamaya has no new sculpt.
 3. **A small thing the artists left:** from more than 17 m away Marina's face is a little blotchy.
-4. **Balance.** Over 240 matches between bots Tamaya wins 60% and Wrenna 59%, Solenne and Gigi 40%; everybody else is between 44 and 55. The two sides are even: 132 to 148 over 280 matches.
+4. **Balance.** Over 240 matches between bots Wrenna wins 63% and Cindra 58%, Maelis 40%, Solenne and Gigi 42%; everybody else is between 46 and 55. Since the rules of 23 December the side of the player also wins about 60% of the matches between bots on the middle level (before that it was even, 132 to 148). Nobody knows yet why.
 5. Trees, rocks and bushes are still from a free pack.
 
 ## 2. Run it and test it
@@ -46,16 +48,18 @@ npx http-server . -a 127.0.0.1 -p 8099 -c-1        # then http://127.0.0.1:8099
 |---|---|---|
 | `node tests/throw.mjs` | the rules of hand-aimed throws | 24 of 24 |
 | `node tests/match.mjs 60 9000 10` | whole matches between bots finish, and how each hero does | 60 of 60 finish, 28 to 32 |
-| `node tests/home.mjs` | the first half minute, fountain, recall, towers | all good |
 | `node tests/zeus.mjs` | his four powers, and that no lightning flickers | 46 of 46 |
 | `node tests/trio.mjs` | the twelve powers of Claudia, Marina and Gigi, and bots that use them | all good |
+| `node tests/home.mjs` | the start in the fountain, the way back into the fight, what a tower answers | all good |
+| `node tests/basics.mjs` | buying yourself back, creeps that turn on you, reach of towers, second life, gold runes, first blood | all good |
+| `node tests/cloak.mjs` | when Sable's cloak closes and what opens it, who sees through it, blows from behind, the smoke, and bots that use all of it | all good |
 | `node tests/sound.mjs` | every sound the code asks for exists and has a level | 9 of 9 |
 | `node tests/paint.mjs` | every figure's shape and paint come from the same model, and nobody loses their head in the far version | all 20 |
 | `node tests/net.mjs` | the game starts although files fail to arrive at first | 4 of 4 |
-| `node tests/flat.mjs` | mouse, keys and touch | 59 of 59 |
-| `node tests/headset.mjs` | every control in an emulated Quest 3 | 118 of 118 |
+| `node tests/flat.mjs` | mouse, keys and touch | 90 of 90 |
+| `node tests/headset.mjs` | every control in an emulated Quest 3 | 128 of 128 |
 | `node tests/heroes.mjs` | every hero through every power, seen from inside and above | 11 of 11 |
-| `node tests/light.mjs` | nothing flashes, whites out or darkens the view, no power and no running (section 3) | 15 of 15 |
+| `node tests/light.mjs` | nothing flashes, whites out or darkens the view, no power and no running (section 3) | 19 of 19 |
 
 The browser tests need `playwright-core`, Chrome and a local server (`GAME`, port 8099 if you say nothing). Run all of them before anything goes to `main`, and `heroes` and `light` whenever a hero or an effect changes. Run `headset` by itself: it works in real time and misses things when the computer is busy. `node tools/dev/soak.mjs 8` plays a long match with one hero and says whether anything keeps growing. `node tools/dev/crowd.mjs 9,10,8,0,1 10,8,9,2,5` counts what one eye has to draw when ten chosen heroes fight in front of you: about 650,000 triangles at worst, and only the nearest four or five heroes get their finest version (`ration` in `field.js`).
 
@@ -69,6 +73,7 @@ No flashing above 3 a second, no strobe, no forced camera motion. The measure is
 - **Domes** (`board.js`) level off the same way.
 - **Rain** is thin and pale from inside.
 - **Lightning** (`bolts.js`) brightens the view at most twice a second, however many strokes there are.
+- **Smoke** (`SMOKE` in `spells.js`) is measured from the ground up in every pixel and ends at the knee, on slopes too. Whoever stands in it sees as well as before; the powers on their belt look switched off instead.
 - **Nobody else moves your eyes.** Your own creeps walk around you instead of carrying you along (`glide` in `sim.js`), and when Marina's Riptide reels you in, the view stays dark until you are there.
 - **The ground evens out while you move** (`calm` in `world.js`, used by `TERRAIN` in `field.js`): stones and patches of straw that pass under you one after the other become equally bright, while every crack stays sharp. Without it the ground flickers over a sixth of the view when you run, and over a quarter at home.
 - **Nothing darkens, tints or narrows the view of somebody alive.** There used to be dark edges for this. The players do not want them, so please do not bring them back: `headset.mjs` fails if anything covers the view, `light.mjs` fails if a power takes a quarter of the light from more than a fifth of it, and `light.mjs run` measures running.
@@ -89,9 +94,11 @@ Read `tools/art/FIGURE_GUIDE.md` first; it has the whole road from an idea to a 
 
 `HEROES` in `data.js` with `CAST` and `TALL`; `abilities.js` (cases are named key + slot, such as `zeus0` to `zeus3`); `bots.js`; `DASH`, `TINT` and `REST` in `fps.js`; `SETS` and `CASTS` in `actors.js`; the tables at the top of `board.js`; `spells.js` for anything new to draw; `LETS`, `LANDS`, `CAST`, `FX`, `WARN` and `LASTS` in `vfx.js`; `MIX` in `sfx.js`; icons (`tools/dev/icons.mjs`), portrait, table figure, sounds and voice (`CAST` in `voices.py`). Look at every power with `node tools/dev/powers.mjs <hero> <slot> <eyes|side|back|foe|table> <times>`. Then `tests/heroes.mjs` and `tests/light.mjs`.
 
+Who sees whom is decided in one place, `sim.seen(unit, team)`. Three small functions in `abilities.js` say what the views make of it: `unseen` (nobody of the other side sees them), `shimmer` (how much of an unseen enemy the player makes out up close) and `veiled` (what the belt shows). `u.hush` counts down while somebody stands in an enemy's smoke, and `Ab.ready` and `Ab.request` ask it before every power.
+
 Two traps:
 - **Model numbers:** heroes 0 to 6 use models 0 to 6, creeps, buildings and beasts own 7 to 23, and later heroes are their number + 17. Zeus is 24, Claudia 25, Marina 26, Gigi 27.
-- **Icons:** `assets/icons.webp` is 8 by 7 and full. The next hero needs another row, in `icons.mjs` and wherever the sheet is read.
+- **Icons:** `assets/icons.webp` is 8 by 7 and full. The next hero needs another row, in `icons.mjs` and wherever the sheet is read. `node tools/dev/icons.mjs sable` draws only Sable's new pictures and leaves every other one as it is. It saves the sheet without loss (700 KB): before you commit it, save it once more as WebP at quality 94 (150 KB, no visible difference).
 
 ## 6. Sounds
 
@@ -121,7 +128,7 @@ js/fps.js reticle.js thrown.js            eyes and hands, where you point, weapo
 js/field.js actors.js world.js            the life-size battlefield and its characters
 js/board.js                               the war table, plus sparks, shots, marks and bars for both views
 js/bolts.js                               all lightning
-js/spells.js                              fire, water, whales, written pages: what Claudia, Marina and Gigi cast
+js/spells.js                              fire, water, whales, written pages: what Claudia, Marina and Gigi cast, and Sable's smoke
 js/vfx.js hud.js sfx.js main.js           effects, panels, sound, controls and start-up
 js/settings.js                            turning, and what each button of the controllers does
 tools/art                                 models, painting, motions, packing

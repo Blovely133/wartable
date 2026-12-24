@@ -6,6 +6,8 @@ A five-a-side hero battle you fight from inside your hero, in a VR headset's bro
 
 Three lanes, two towers each, creeps every 26 seconds, gold for last hits, a shop with 12 items, a river boss, and eleven heroes. You start in the fountain at home, with half a minute to shop before the first creeps march. You come back to life in it, and its water heals you. Recall takes you home from anywhere, and out of the fountain it takes you to your front tower once a minute. Stay out of the enemy's fountain: it kills in a moment. Break the enemy Heart to win. The other nine heroes are bots with three skill levels, the easiest unless you choose otherwise.
 
+The basics are the ones Dota players know. When you are dead you can pay to be back at once, once in five minutes. Old Fenmaw, the boss at the river, leaves a second life to one of the heroes who slay him. Gold lies at the river when the first creeps march and again later, and pays the whole side. First blood brings 100 gold more. Creeps turn on whoever strikes a hero beside them. A throw from further away than a tower reaches does nothing to it, and alone you barely scratch the ones behind the first.
+
 ## Controls
 
 | | Headset | Keyboard and mouse | Phone |
@@ -17,7 +19,7 @@ Three lanes, two towers each, creeps every 26 seconds, gold for last hits, a sho
 | Pick an ability after a level-up | press its button | press its key | tap it |
 | Blink, dash, roll or leap | hold left trigger, let go | hold Space or right click | hold its button |
 | Cancel an aim | left squeeze | right click | |
-| Shop, recall | point at your belt | B, H | top left |
+| Shop, recall (when you are dead: back at once) | point at your belt | B, H | top left |
 | War table | click left stick | M or Tab | War table button |
 | See yourself | click right stick | V or mouse wheel | |
 
@@ -29,9 +31,11 @@ The **war table** shows the whole battle from above. You can give orders there t
 
 Garrun the Stone Warden, Wrenna the Longshot, Cindra the Ashcaller, Maelis the Tidemender, Sable the Nightblade, Solenne the Midnight Aria, Tamaya the Firework Witch, Zeus the Sky Father, Claudia the Kindled Heart, Marina the Whalesinger, Gigi the Page Turner. Names, designs, kits and map are original; Zeus is our own take on the old god.
 
+**When Sable hunts you.** Sable fades from sight after a few quiet seconds and stays unseen until their next blow or power. Their blows hit harder from behind, and in their smoke you cannot use powers, though you can still walk and fight. What helps: a tower or the fountain sees them and shows them to everybody on its side. Within five paces, nine on Novice, the air shimmers where they are, and now and then you hear their cloak. So stay near a tower, turn round to them, and walk out of the smoke.
+
 ## Comfort
 
-Turning is smooth, or in steps if you set it so, and as long as you live nothing darkens, tints or narrows what you see. The view goes black for a moment when you die, come back or recall, when you change to the war table or look at yourself from outside, and while an enemy Marina reels you in, because nobody else moves your eyes. Your own creeps walk around you. A blink closes in colour and opens where the arc landed.
+Turning is smooth, or in steps if you set it so, and as long as you live nothing darkens, tints or narrows what you see. Smoke lies on the ground and ends at your knees. The view goes black for a moment when you die, come back or recall, when you change to the war table or look at yourself from outside, and while an enemy Marina reels you in, because nobody else moves your eyes. Your own creeps walk around you. A blink closes in colour and opens where the arc landed.
 
 Nothing strobes. Lightning brightens the view at most twice a second however many bolts fall, and big spells dim as they fill your view. A test measures every ability of every hero against the web's flashing limit (three a second). That is a measurement and not a medical promise, so take care if flashing light affects you.
 
@@ -44,13 +48,14 @@ js/sim.js abilities.js bots.js data.js   the match: pure data, 20 steps a second
 js/field.js actors.js world.js           the life-size battlefield and its characters
 js/fps.js reticle.js thrown.js           eyes, hands, where you point, the blink arc, weapons in flight
 js/board.js                              the war table, plus sparks, marks and bars for both views
-js/bolts.js js/spells.js                 lightning, then fire, water and pages: everything Claudia, Marina and Gigi cast
+js/bolts.js js/spells.js                 lightning, then fire, water and pages: everything Claudia, Marina and Gigi cast, and Sable's smoke
 js/vfx.js hud.js sfx.js main.js          effects, panels, sound, and what ties it together
 js/settings.js                           how the stick turns you and what each button does, kept between visits
 tests/match.mjs                          whole bot matches with no graphics: node tests/match.mjs 20
 tests/throw.mjs tests/zeus.mjs           hand-aimed throws, and Zeus's powers, also with no graphics
-tests/home.mjs                           fountain, recall, towers and the first half minute, also with no graphics
 tests/trio.mjs                           the twelve powers of Claudia, Marina and Gigi, also with no graphics
+tests/home.mjs tests/basics.mjs          the fountain and the way out, and the other basic rules, also with no graphics
+tests/cloak.mjs                          Sable: who sees them, blows from behind and the smoke, also with no graphics
 tests/sound.mjs                          every sound the game asks for is there and has a level
 tests/paint.mjs                          every figure wears its own paint and keeps its head far away
 tests/net.mjs                            the game starts although the Wi-Fi drops out for a moment
