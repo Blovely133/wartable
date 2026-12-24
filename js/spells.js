@@ -163,7 +163,7 @@ export class Spells {
     this.vines = crowd(140, vineShape(), 'vine', VINE, ['iA', 'iB', 'iC'], 0, solid); this.leaves = crowd(220, inst(new THREE.PlaneGeometry(1, 1), 0), 'leaf', LEAF, ['iA', 'iB', 'iC'], 0, solid); this.herd = crowd(4, inst(new THREE.PlaneGeometry(1, 1), 0), 'stag', STAG, ['iA', 'iB', 'iC'], 0, solid); this.run = new Map(); this.crowds = [this.herd, this.whales, this.lines, this.pages, this.puffs, this.bombs, this.knives, this.cuts, this.vines, this.leaves];
   }
   clear() { this.on.length = 0; this.run.clear(); this.warm = 2; }
-  /** the white stag's body has arrived (assets/fp/stag.bin). Until then you see only its light and its leaves */
+  /** the white stag's body has arrived (assets/fp/stag.bin.gz). Until then you see only its light and its leaves */
   body(buf) { const g = stagShape(buf), c = this.herd; ['iA', 'iB', 'iC'].forEach((s, i) => g.setAttribute(s, new THREE.InterleavedBufferAttribute(c.b, 4, i * 4))); g.instanceCount = 0; c.g = c.m.geometry = g; c.m.material.uniforms.S.value = g.userData.S; this.stag = true; this.warm = Math.max(this.warm, 2); }
   // ---------------------------------------------------------------- one of each, for this frame
   put(c, ...v) { if (c.n >= c.cap) return; c.b.array.set(v, c.n++ * c.w); }
@@ -249,7 +249,7 @@ export class Spells {
   hunt(dt, sim, inside) {
     const b = this.board, al = b.alpha, u = sim.player, all = !u, big = b.fp ? 1.7 : 2.4, live = new Set(), E = b.eye, lit = b.fp ? 1 : .22, clear = (x, y, z) => b.fp ? sm(Math.hypot(x - E.x, y - E.y, z - E.z), 2.5, 8) : 1;
     const show = (s, x, y, z, slope, gone) => {
-      const vis = 1 - gone; this.put(this.herd, x, y, z, big, Math.sin(s.yaw), slope, Math.cos(s.yaw), gone, s.ph, 1, s.n, s.leaps); const l = s.way[s.way.length - 1]; if (!s.still && (!l || Math.hypot(x - l.x, y - l.y, z - l.z) > .8)) { s.way.push({ x, y, z, t: 0, v: vis }); if (s.way.length > 26) s.way.shift(); }
+      const vis = 1 - gone; if (this.stag) this.put(this.herd, x, y, z, big, Math.sin(s.yaw), slope, Math.cos(s.yaw), gone, s.ph, 1, s.n, s.leaps); const l = s.way[s.way.length - 1]; if (!s.still && (!l || Math.hypot(x - l.x, y - l.y, z - l.z) > .8)) { s.way.push({ x, y, z, t: 0, v: vis }); if (s.way.length > 26) s.way.shift(); }
       if (vis > .1) { b.glow(x, y + .3, z, big * 2.1, [1, .80, .40, .30 * lit * vis * clear(x, y, z)]); s.leaf += dt; if (s.leaf > .05) { s.leaf = 0; this.shed(b.fp ? 2 : 1, x, y - .3, z, 1.5, 1.2, 1.9, .05, .65, .6); } }
     }, tail = s => { for (const p of s.way) { p.t += dt; const q = 1 - p.t / .6; if (q > 0) b.glow(p.x, p.y - p.t * .7, p.z, big * (.22 + .62 * q), [1, .78, .34, .34 * lit * q * p.v * clear(p.x, p.y, p.z)]); } };
     for (const g of sim.stags) {

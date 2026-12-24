@@ -22,5 +22,5 @@ for (const h of list) {
   }, h);
   for (const [s, v, x] of r) if (!v) ok(heroes[h] + ': ' + s, false, x); const n = r.filter(q => q[1]).length; if (n === r.length) ok(heroes[h] + ', all ' + n + ' checks', true);
 }
-for (const l of log) if (!/404|favicon|has no packed model yet/.test(l)) ok('nothing complains in the console', false, l.slice(0, 200));
+for (const l of new Set(log)) if (!/^error: Failed to load resource|favicon|ReadPixels/.test(l)) ok('nothing complains and no file is missing', false, l.slice(0, 200));          // the browser's own line about a missing file does not name it, MISSING does
 console.log(`RESULT ${good} passed, ${bad} failed`); await b.close(); process.exit(bad ? 1 : 0);

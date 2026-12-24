@@ -4,7 +4,7 @@ A five-a-side hero battle you fight from inside your hero, in a VR headset's bro
 
 **Play it:** open the site in the Quest browser and press **Enter VR**.
 
-Three lanes, two towers each, creeps every 26 seconds, gold for last hits, a shop with 12 items, a river boss, and eleven heroes. You start in the fountain at home, with half a minute to shop before the first creeps march. You come back to life in it, and its water heals you. Recall takes you home from anywhere, and out of the fountain it takes you to your front tower once a minute. Stay out of the enemy's fountain: it kills in a moment. Break the enemy Heart to win. The other nine heroes are bots with three skill levels, the easiest unless you choose otherwise.
+Three lanes, two towers each, creeps every 26 seconds, gold for last hits, a shop with 12 items, a river boss, and twelve heroes. You start in the fountain at home, with half a minute to shop before the first creeps march. You come back to life in it, and its water heals you. Recall takes you home from anywhere, and out of the fountain it takes you to your front tower once a minute. Stay out of the enemy's fountain: it kills in a moment. Break the enemy Heart to win. The other nine heroes are bots with three skill levels, the easiest unless you choose otherwise.
 
 The basics are the ones Dota players know. When you are dead you can pay to be back at once, once in five minutes. Old Fenmaw, the boss at the river, leaves a second life to one of the heroes who slay him. Gold lies at the river when the first creeps march and again later, and pays the whole side. First blood brings 100 gold more. Creeps turn on whoever strikes a hero beside them. A throw from further away than a tower reaches does nothing to it, and alone you barely scratch the ones behind the first.
 
@@ -33,13 +33,15 @@ The **war table** shows the whole battle from above, in miniature: the very wood
 
 ## Heroes
 
-Garrun the Stone Warden, Wrenna the Longshot, Cindra the Ashcaller, Maelis the Tidemender, Sable the Nightblade, Solenne the Midnight Aria, Tamaya the Firework Witch, Zeus the Sky Father, Claudia the Kindled Heart, Marina the Whalesinger, Gigi the Page Turner. Names, designs, kits and map are original; Zeus is our own take on the old god.
+Garrun the Stone Warden, Wrenna the Longshot, Cindra the Ashcaller, Maelis the Tidemender, Sable the Nightblade, Solenne the Midnight Aria, Tamaya the Firework Witch, Zeus the Sky Father, Claudia the Kindled Heart, Marina the Whalesinger, Gigi the Page Turner, Rowan the Grove Shepherd. Names, designs, kits and map are original; Zeus is our own take on the old god.
+
+**Rowan goes anywhere.** Rootwalk opens a map in front of you: shoot the place on it where you want to come out, or point at it on the war table. It takes three seconds of standing still. Wake the Grove calls up to five trees that fight beside you for forty seconds.
 
 **When Sable hunts you.** Sable fades from sight after a few quiet seconds and stays unseen until their next blow or power. Their blows hit harder from behind, and in their smoke you cannot use powers, though you can still walk and fight. What helps: a tower or the fountain sees them and shows them to everybody on its side. Within five paces, nine on Novice, the air shimmers where they are, and now and then you hear their cloak. So stay near a tower, turn round to them, and walk out of the smoke.
 
 ## Comfort
 
-Turning is smooth, or in steps if you set it so, and as long as you live nothing darkens, tints or narrows what you see. Smoke lies on the ground and ends at your knees. The view goes black for a moment when you die, come back or recall, when you change to the war table or look at yourself from outside, and while an enemy Marina reels you in, because nobody else moves your eyes. Your own creeps walk around you. A blink closes in colour and opens where the arc landed.
+Turning is smooth, or in steps if you set it so, and as long as you live nothing darkens, tints or narrows what you see. Smoke lies on the ground and ends at your knees. The view goes black for a moment when you die, come back or recall, and when you change to the war table or look at yourself from outside. An enemy can shove you or reel you in, and you see that happen. Your own creeps walk around you. A blink closes in colour and opens where the arc landed.
 
 Nothing strobes. Lightning brightens the view at most twice a second however many bolts fall, and big spells dim as they fill your view. A test measures every ability of every hero against the web's flashing limit (three a second). That is a measurement and not a medical promise, so take care if flashing light affects you.
 
@@ -74,6 +76,6 @@ The browser tests need `playwright-core` and Chrome; the headset one uses `iwer.
 ## Credits
 
 - Tamaya's body, outfit and hair, and the library that part of the motions come from: **Quaternius** (quaternius.com), CC0. Weapons, creatures, buildings, woods, painting and hero designs are made for this game.
-- The new bodies of ten heroes, the beasts of the wood and the soldiers of the lanes: original designs. The concept pictures and the rough sculpts come from image and 3D generators; the skeletons, cloth, painting and motions are the work of `tools/art`. Tamaya will follow.
+- The new bodies of eleven heroes, the beasts of the wood and the soldiers of the lanes: original designs. The concept pictures and the rough sculpts come from image and 3D generators; the skeletons, cloth, painting and motions are the work of `tools/art`. Rowan's leaves, roots and staff, his walking trees and the whole forest are grown by code (`grown.py`, `foliage.py`). Tamaya will follow.
 - Sounds, music and voices: made with **ElevenLabs** from the descriptions in `tools/sounds/prompts.mjs`. The voices are invented, not copies of real people.
 - three.js (MIT). Fonts: Grenze and Barlow (SIL Open Font License).
