@@ -1,5 +1,5 @@
 // The whole match as plain data: no rendering, fixed 20 ticks a second, all input arrives as commands.
-import { K, HEROES, ITEMS, MAX_LEVEL, TICK as DT, rankCap, xpNeed, TEAM_NAME, U, tall, girth } from './data.js';
+import { K, HEROES, ITEMS, MAX_LEVEL, TICK as DT, rankCap, xpNeed, TEAM_NAME, U, tall, girth, SLAM, ROAR } from './data.js';
 import * as Ab from './abilities.js';
 import * as Bots from './bots.js';
 export const O = { IDLE: 0, MOVE: 1, ATTACK: 2, AMOVE: 3, CAST: 4, CHANNEL: 5 };
@@ -28,7 +28,7 @@ export class Unit {
       alive: true, goldB: 0, xpB: 0, lane: -1, prog: 0, tier: 0, invuln: false, order: 0, ox: 0, oy: 0, target: null, cslot: -1, cx: 0, cy: 0, ct: null, path: null, pathI: 0, repath: 0, think: 0, cd: 0, wind: -1, act: -1, actLen: .6, castt: -1, phase: 0, pphase: 0, amp: 0, flash: 0,
       stun: 0, root: 0, slowT: 0, slowP: 0, shield: 0, shieldT: 0, invis: 0, quiet: 0, haze: 0, hush: 0, bare: false, nextBonus: 0, hasteT: 0, haste: 0, asT: 0, asB: 0, rageT: 0, regenT: 0, blessT: 0, dashT: 0, dvx: 0, dvy: 0, dashHit: null, dashDmg: 0, dashStun: 0, dashFx: 'slamhit', leap: null, beam: null, fate: null, graceT: 0, graceV: 0, echo: null, pet: null, side: 0, life: 0, chanTo: null, leapAt: -9, knockT: 0, dots: null, fever: 0, feverT: 0,
       hx: 0, hy: 0, camp: -1, lastHurt: -99, lastHurtHero: -99, lastAttacker: null, deadT: 0, hero: -1, player: false, level: 1, xp: 0, points: 1, gold: 0, worth: 0, kills: 0, deaths: 0, assists: 0, cs: 0, streak: 0, respawn: 0, aspd: 0, ls: 0, crit: 0, spell: 0, cdr: 0, chan: 0,
-      bot: false, backAt: 0, blane: 1, foe: null, madT: 0, madAt: 0, retreat: false, twiceT: 0, rise: null, bthink: 0, an: 0, cn: 0, cs2: 0, sn: 0, gvx: 0, gvy: 0, fp: false, fpT: null, fpAt: -9, fpP: null, fpO: null, fpW: .32, fpR: 1, free: false, bath: false });
+      bot: false, backAt: 0, blane: 1, foe: null, madT: 0, madAt: 0, retreat: false, twiceT: 0, rise: null, bthink: 0, an: 0, cn: 0, cs2: 0, sn: 0, slam: 0, slamT: 0, roar: 0, peace: 0, duck: 0, gvx: 0, gvy: 0, fp: false, fpT: null, fpAt: -9, fpP: null, fpO: null, fpW: .32, fpR: 1, free: false, bath: false });
     this.ranks = [0, 0, 0, 0]; this.cds = [0, 0, 0, 0]; this.items = []; this.next = []; this.hurtBy = new Map();
   }
   get isBuilding() { return this.kind >= K.TOWER; }
@@ -130,7 +130,7 @@ export class Sim {
     const u = this.make(kind, 2, x, y), m = this.time / 60; u.camp = camp; u.vision = 0; u.ms = 5.2; u.face = u.pface = this.rnd() * 6.283;
     if (kind === K.BOAR) Object.assign(u, { maxhp: 330 + 12 * m, dmg: 18 + m, rng: 2, bat: 1.2, goldB: 48 + 1.5 * m, xpB: 42, model: 21, radius: .75, name: 'Thicket Boar' });
     else if (kind === K.BRUTE) Object.assign(u, { maxhp: 920 + 30 * m, dmg: 42 + 1.6 * m, rng: 2.6, bat: 1.6, armor: 4, goldB: 130 + 3 * m, xpB: 105, model: 22, radius: 1, name: 'Mossback' });
-    else Object.assign(u, { maxhp: 3600 + 160 * m, dmg: 105 + 4 * m, rng: 4.2, bat: 1.7, armor: 8, mres: .35, goldB: 320, xpB: 500, model: 23, radius: 2, hpr: 12, name: 'Old Fenmaw', face: .6, pface: .6 });
+    else Object.assign(u, { maxhp: 3600 + 160 * m, dmg: 105 + 4 * m, rng: 4.2, bat: 1.7, armor: 8, mres: .35, goldB: 320, xpB: 500, model: 23, radius: 2, hpr: 12, name: 'Old Fenmaw', face: .6, pface: .6, roar: ROAR });
     u.hp = u.maxhp; return u;
   }
   // ---------------------------------------------------------------- geometry
@@ -241,7 +241,7 @@ export class Sim {
   fade(e) { e.alive = false; e.hp = 0; this.fx(e.pet ? 'wither' : 'echoend', e.x, e.y, 1.2, e.id); }
   kill(src, t) {
     if (t.echo) { this.fade(t); return; } const twice = t.twiceT > 0;
-    Object.assign(t, { alive: false, hp: 0, deadT: 0, target: null, order: 0, wind: -1, castt: -1, chan: 0, chanTo: null, dashT: 0, leap: null, beam: null, fate: null, graceT: 0, knockT: 0, dots: null, ct: null }); t.next.length = 0; const foe = t.team < 2 ? 1 - t.team : src ? src.team : 0; if (t.kind !== K.HERO) this.corpses.push(t);
+    Object.assign(t, { alive: false, hp: 0, deadT: 0, target: null, order: 0, wind: -1, castt: -1, chan: 0, chanTo: null, dashT: 0, leap: null, beam: null, fate: null, graceT: 0, knockT: 0, dots: null, ct: null, slam: 0, roar: 0 }); t.next.length = 0; const foe = t.team < 2 ? 1 - t.team : src ? src.team : 0; if (t.kind !== K.HERO) this.corpses.push(t);
     if (twice) {          // it counts for nothing and nobody is paid
       Object.assign(t, { twiceT: 0, respawn: 5, rise: this.openNear(t.x, t.y), invis: 0, shield: 0, stun: 0, root: 0, rageT: 0, blessT: 0, fever: 0, feverT: 0 }); t.hurtBy.clear(); this.reveal(t.team, t.x, t.y, 12, 5); this.ev('twice', t.x, t.y, t.id);
     } else if (t.kind === K.HERO) {
@@ -354,7 +354,7 @@ export class Sim {
   thorns(z) { for (const e of this.near(z.x, z.y, z.r + 1)) { if (e.team === z.src.team || e.isBuilding || e.kind === K.BOSS) continue; const d = dist(e, z), fly = e.dashT > 0 || e.knockT > 0, was = z.held.has(e.id), now = fly ? d <= z.r : was ? d < z.r + .4 : d < z.r - .3; if (now && !was) z.held.add(e.id); else if (was && !now) z.held.delete(e.id); if (!fly) this.fence(e, e); } for (const id of z.held) { const e = this.byId(id); if (!e || !e.alive || dist(e, z) > z.r + .4) z.held.delete(id); } }
   /** breaks off a recall, or the way through the roots */
   stay(u) { u.chan = 0; u.chanTo = null; if (u.order === O.CHANNEL) u.order = O.IDLE; this.ev('recall_stop', u.id); }
-  stunUnit(e, t) { if (e.isBuilding) return; if (e.kind === K.BOSS) t *= .4; e.stun = Math.max(e.stun, t); e.wind = -1; e.castt = -1; if (e.chan > 0) this.stay(e); }
+  stunUnit(e, t) { if (e.isBuilding) return; if (e.kind === K.BOSS) t *= .4; e.stun = Math.max(e.stun, t); e.wind = -1; e.castt = -1; e.roar = 0; if (e.slam > 0) e.slam = e.slamT = 0; if (e.chan > 0) this.stay(e); }          // stunned under the ring, he strikes nobody and has to lift his fists anew
   slowUnit(e, p, t) { if (e.isBuilding) return; if (e.slowT <= 0 || p >= e.slowP) e.slowP = p; e.slowT = Math.max(e.slowT, t); }
   // ---------------------------------------------------------------- movement and attacks
   turn(u, a) { const d = angDiff(u.face, PI / 2 - a), m = DT * 13; u.face += clamp(d, -m, m); }
@@ -438,9 +438,19 @@ export class Sim {
     if (u.target && this.canHit(u, u.target)) { this.attack(u, u.target); return; } const L = this.laneLen[u.lane].at(-1), p = this.lanePos(u.lane, u.team, Math.min(L, u.prog + 4)); this.moveDir(u, p.x, p.y, .5); u.prog = Math.min(L, u.prog + u.speed() * DT);
   }
   neutralAi(u) {
-    if (u.target) { if (!this.canHit(u, u.target) || Math.hypot(u.x - u.hx, u.y - u.hy) > (u.kind === K.BOSS ? 8 : 11)) u.target = null; else { this.attack(u, u.target); if (u.kind === K.BOSS && this.tick % 100 === 0) { u.sn++; this.fx('slam', u.x, u.y, 5.5); for (const e of this.near(u.x, u.y, 5.5)) if (e.team !== 2) { this.damage(u, e, 90 + this.time * .08, 1); this.stunUnit(e, .5); } } return; } }
+    if (u.kind === K.BOSS && this.fenmaw(u)) return; if (u.target) { if (!this.canHit(u, u.target) || Math.hypot(u.x - u.hx, u.y - u.hy) > (u.kind === K.BOSS ? 8 : 11)) u.target = null; else { this.attack(u, u.target); return; } }
     if (Math.hypot(u.x - u.hx, u.y - u.hy) > .6) { this.moveDir(u, u.hx, u.hy); u.hp = Math.min(u.maxhp, u.hp + u.maxhp * .25 * DT); }
   }
+  /** What only Old Fenmaw does: he stands and roars when he comes up and when somebody breaks his peace, and between two blows he lifts both fists over his head. From then on everybody sees the ring they will come down on, and whoever is out of it in time is spared. True while he is busy with either */
+  fenmaw(u) {
+    if (u.slam > 0) { if ((u.slam -= DT) > 1e-6) return true; u.slam = 0; this.fx('slam', u.x, u.y, SLAM.r); for (const e of this.slamAt(u)) { this.damage(u, e, SLAM.dmg + this.time * SLAM.more, 1); this.stunUnit(e, SLAM.stun); } return true; }
+    if (u.roar > 0 || !u.target) { u.slamT = this.time + SLAM.first; if (u.roar > 0) { u.roar -= DT; return true; } u.peace += DT; return false; }
+    const calm = u.peace > 5; u.peace = 0; if (calm) { u.roar = ROAR; this.ev('roar', u.x, u.y); return true; }
+    if (this.time < u.slamT || u.cd < SLAM.warn && this.inRange(u, u.target) || !this.slamAt(u).length) return false;
+    u.slamT = Math.max(u.slamT, this.time - 1.7) + SLAM.every; u.slam = SLAM.warn; u.sn++; this.ev('zone', 'slam', u.x, u.y, SLAM.r, SLAM.warn, SLAM.warn, u.id, u.team, false, u.x, u.y); return true;
+  }
+  /** everybody a slam would strike right now. It goes through the ground: somebody in the middle of a leap feels nothing */
+  slamAt(u) { return this.near(u.x, u.y, SLAM.r).filter(e => e.team !== u.team && !e.isBuilding && !e.leap && dist(e, u) <= SLAM.r); }
   tower(u) {
     if (u.wind >= 0) { this.windup(u); return; } u.think -= DT; const t = u.target; if (t && (!t.alive || !this.inRange(u, t) || !this.canHit(u, t))) u.target = null;
     if (u.think <= 0 && !u.target) { u.think = .15; let bs = 1e9; for (const e of this.near(u.x, u.y, u.rng)) { if (e.team === u.team || e.team === 2 || !this.canHit(u, e)) continue; const s = dist(e, u) + (e.kind === K.HERO ? 20 : 0); if (s < bs) { bs = s; u.target = e; } } }

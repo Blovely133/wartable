@@ -114,6 +114,9 @@ export const xpNeed = level => 150 + 72 * level;
 /** the power that moves each hero: a charge, a roll, a blink, a leap or the way through the roots. -1: this one walks */
 export const DASH = [1, 1, 2, -1, 0, 1, -1, 2, 2, -1, 2, 1];
 
+/** Old Fenmaw's slam. r: how far it reaches from his middle, in paces: the ring on the ground is drawn just there. warn: seconds from the ring to the blow. first and every: seconds from waking up to his first ring, and from one ring to the next. dmg, and how much more of it with every second of the match. stun: seconds. ROAR: how long he stands and roars */
+export const SLAM = { r: 6.3, warn: .9, first: .5, every: 5.4, dmg: 90, more: .08, stun: .5 }, ROAR = 1.2;
+
 /** Metres in one pace. The rules count in paces, everything you see is in metres */
 export const U = .7;
 /** which model number is whom (13 to 20 are buildings, 28 is Rowan, and 28 to 59 are kept for heroes: their number and 17), and how tall they stand, in metres */

@@ -1,5 +1,5 @@
 // Team strategy plus individual decisions for the computer-controlled heroes.
-import { K, HEROES } from './data.js';
+import { K, HEROES, SLAM } from './data.js';
 import { O, HOME, dist, clamp } from './sim.js';
 import * as Ab from './abilities.js';
 const power = u => (u.level + 3) * (.25 + .75 * u.hpf) * (1 + u.worth / 9000);
@@ -73,12 +73,18 @@ function choke(sim, u, t, foes) {
   if (!Ab.ready(u, 2)) return null; let best = null, n = 1; for (const e of foes) { if (dist(e, u) > 9) continue; let k = 0; for (const h of foes) if (dist(h, e) < 3.2 && loaded(h)) k++; if (k > n) { n = k; best = e; } } if (best) return best;
   const d = dist(u, t); return d < 4 && (loaded(t) && t.hpf > .3 || u.hpf < .5) ? { x: (u.x + t.x) / 2, y: (u.y + t.y) / 2 } : null;
 }
+/** Old Fenmaw has lifted his fists: whoever minds the ring walks out of it and stays out until they have come down. The easy ones seldom do */
+function duck(sim, u) {
+  const b = sim.boss, d = b && b.slam > 0 ? dist(u, b) : 99, r = SLAM.r + .5; if (d > r + 3 || d > r && sim.inRange(u, b)) return false;
+  if (Math.abs(u.duck) !== b.sn) u.duck = sim.rnd() < (u.team === 1 ? [.12, .5, .8][sim.diff] : .5) ? b.sn : -b.sn;
+  if (u.duck < 0) return false; if (u.chan <= 0) go(sim, u, b.x + (u.x - b.x) / Math.max(.01, d) * r, b.y + (u.y - b.y) / Math.max(.01, d) * r); return true;
+}
 const homeward = (u, d) => { const h = HOME[u.team], l = Math.max(.01, dist(u, h)); return { x: u.x + (h.x - u.x) / l * d, y: u.y + (h.y - u.y) / l * d }; };
 
 export function think(sim, u) {
   if (u.order === O.CAST || u.dashT > 0 || u.chanTo) return;
   while (u.points > 0) { const used = u.ranks.reduce((a, b) => a + b); if (used >= 15 || !sim.rankUp(u, HEROES[u.hero].skills[used])) { if (![3, 0, 1, 2].some(s => sim.rankUp(u, s))) break; } }
-  if (sim.tick % 40 < 5) shop(sim, u); if (!sim.wave && sim.waveT > 18 - u.slot * .7) return; const foes = [], pals = []; let pe = 0, pa = 0;
+  if (duck(sim, u)) return; if (sim.tick % 40 < 5) shop(sim, u); if (!sim.wave && sim.waveT > 18 - u.slot * .7) return; const foes = [], pals = []; let pe = 0, pa = 0;
   for (const h of sim.heroes) { if (!h.alive) continue; const d = dist(h, u); if (h.team === u.team) { if (d < 15) { pals.push(h); pa += power(h); } } else if (d < 17 && sim.seen(h, u.team)) { foes.push(h); pe += power(h); } }
   let danger = null; for (const b of sim.builds) if (b.alive && b.team !== u.team && (b.kind === K.TOWER || b.kind === K.FOUNTAIN) && dist(b, u) < b.rng + 2.5) danger = b; const hpf = u.hpf, mpf = u.mp / u.maxmp, home = HOME[u.team];
   if (u.retreat && hpf > .88 && mpf > .55) u.retreat = false; if (hpf < .27 || hpf < .42 && pe > pa * 1.1 || mpf < .08 && hpf < .55) u.retreat = true; if (u.graceT > .9 && foes.length) u.retreat = false; const close = foes.filter(e => dist(e, u) < 9); if (u.chan <= 0 && (storm(sim, u) || rewrite(sim, u, close) || loose(sim, u))) return;
