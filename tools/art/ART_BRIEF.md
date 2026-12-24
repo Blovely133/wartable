@@ -30,11 +30,11 @@ Your work replaces that. The bar is a hand-sculpted, hand-painted hero from a to
 - Every vertex has up to 4 bone weights that sum to 1. Joints must bend cleanly: elbows and knees to 130 degrees, shoulders from T-pose down to the hips and up overhead, wrists 60 degrees. Keep volume.
 - Hands: the right hand is a closed fist round a grip of about 13 mm radius whose axis is +Z through the palm centre `g`. The weapon hangs on bone `weapon` (parent `hand_r`, at `g`) and points along +Z in the T-pose.
   The left hand is relaxed and slightly open unless the design says otherwise. Fingers are rigid with the hand bone (no finger bones).
-- First person: the camera sits at `meta.eye` (height of the eyes) and everything weighted to Head or neck is hidden for the owner. So anything that stands above chin height or within 15 cm in front of the eyes must be weighted to Head,
+- First person: the camera sits at `meta.eye` (height of the eyes) and everything weighted to Head is hidden for the owner (what hangs on neck_01 is not). So anything that stands above chin height or within 15 cm in front of the eyes must be weighted to Head,
   and collars, pauldrons and chest pieces must leave a clear view forward and down.
 - `H.meta = dict(eye=<eye height>, weapon='<motion set>', grip=g.tolist(), tip=<weapon tip in T-pose>.tolist())`.
 - Budget after `finish()`: 20-22k triangles for the near model, 7.6k middle, 1.9k far, one 2048x2048 texture (RGB = painted colour, alpha above .5 = glow strength). No separate transparent parts.
-- Output goes to `art2/out_new/<name>.pkl` (set `forge_out.OUTDIR`), never to `art2/out`, which the live game uses.
+- Output goes to `out/<name>.pkl` in the art folder. What the game ships is packed from `finished/out`, and only a finished figure is copied there.
 
 ## Tools that exist in `/home/claude/wartable/art2` (python3, bpy 5.3.1, numpy, scipy, cv2, meshoptimizer; gcc is available)
 - (In this repo the tools are in `tools/art` and the data in the `art-source` checkout; read `art2/` below as those two.)

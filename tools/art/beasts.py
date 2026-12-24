@@ -1,7 +1,6 @@
 """Creatures and machines with their own skeletons, and the motion for each."""
 import paths as _P
 from hero import *
-from heroes import CREEP, simple_head, eye_c, eyes_dye, HT
 from anims import eul, tidy
 sin, cos, pi = math.sin, math.cos, math.pi
 def blob(balls, voxel=.035, mat='hide', smooth_it=6):

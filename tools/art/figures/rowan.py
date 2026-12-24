@@ -267,12 +267,5 @@ def light(c, q):
     arm = step(ax, .20, .30)[:, None]; g = lambda f, s_: noise(p*(v3(.15, 1, 1)*arm+v3(1, .15, 1)*(1-arm)), f, s_); n1, n2 = g(105, 21), g(230, 22); crack = np.exp(-(n1/.10)**2)*step(g(38, 23), -.15, .25); c[k] = np.clip(c[k]*(1+br*(.13*n1+.09*n2-.30*crack))[:, None], 0, 1)
     d, j = vt.query(p, distance_upper_bound=.016, workers=-1); on = np.nonzero(np.isfinite(d) & (q['part'][k] == ib))[0]; d, w = d[on], VW[j[on]]; r = .0020+.0012*w; core = step(d, r+.0012, r-.0004)*w; halo = np.exp(-(d/.0085)**2)*w; edge = np.exp(-((d-r-.0032)/.0026)**2)*w; m = k[on]
     c[m] = np.clip((c[m]*(1-.50*edge)[:, None])*(1-.45*halo[:, None])+col_(.200, .560, .110)*.45*halo[:, None], 0, 1)*(1-core[:, None])+col_(.560, 1., .340)*core[:, None]; gl[m, 0] = np.maximum(gl[m, 0], core*.85); return c
-def levels(rec, groups):
-    """Many small leaves on one large body: cut down together the leaves would go first, and from a dozen metres he would stand there bare; and the mantle would become so stiff that his back comes through. So each group is cut on its own.
-    groups: (names of the parts, triangles in the middle level, triangles in the far level); the group without names is everything else"""
-    from far import cut, torn, relay, lost, tri
-    V, N, U = (np.asarray(rec[k], np.float32) for k in 'VNU'); f0 = tri(rec['lods'][0]); who = rec['who'][f0[:, 0]]; left = np.ones(len(f0), bool); A = np.concatenate([N*.5, U*2.], 1).astype(np.float32); mid, away = [], []
-    for names, m_, a_ in sorted(groups, key=lambda g: not g[0]): m = left & (np.isin(who, [rec['parts'].index(n) for n in names]) if names else True); left &= ~m; q = f0[m]; mid.append(figure.chainlods(V, N, U, q, (len(q), m_))[1]); away.append(cut(V, A, q.astype(np.uint32).ravel(), a_)); say('level of', names or 'all else', len(q), len(mid[-1])//3, len(away[-1])//3)
-    rec['lods'][1], rec['lods'][2] = np.concatenate(mid).astype(np.uint32), np.concatenate(away).astype(np.uint32); relay(rec, torn(rec)[0], say); say('levels', [len(l)//3 for l in rec['lods']], 'lost', [round(lost(rec, l), 2) for l in (1, 2)], 'torn', round(torn(rec)[2], 3)); return rec
 F.proof(pose='P'); cut_ = levels(F.finish(lods=(21000, 7600, 1900), light=light, meta=dict(weapon='staff', solid=1, eye=1.755, sink=(v3(0, 1.500, -.030)-F.D['neck_01']).round(4).tolist(), grip=gp.tolist(), tip=(gp+[0, 0, 1.03]).tolist())), ((('leaves', 'sprigs', 'berries'), 2000, 640), (('mantle',), 330, 110), ((), 5900, 1560)))
 inside(cut_, dict(mantle=.75))

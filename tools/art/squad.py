@@ -2,6 +2,7 @@
 follow: gives points new shares. ease: lets shares run into each other along the surface. sever: cuts what only touches. unseen: what nobody standing near can ever see. paw: a closed fist around a handle. upright: lays a tilted weapon straight. picture: how much of the painting head and hands get"""
 import math, numpy as np, figure
 from figure import *
+from scipy.ndimage import gaussian_filter1d
 E = np.eye(len(BONES), dtype=np.float32)
 of = lambda n: E[IDX[n]]
 def both(x, n): return np.where((np.asarray(x) > 0)[:, None], of(n+'_l'), of(n+'_r'))
@@ -56,7 +57,7 @@ def loops(T):
 def more(p, near, V, F, paint=None):
     """new points at V with faces F. near: the old point each takes its colour and its shares from. paint: a colour of their own. Gives their numbers"""
     o = len(p.S); uv = np.zeros((o, 2)); uv[p.F.ravel()] = p.C.reshape(-1, 2); near = np.asarray(near)
-    for k in ('col', 'rou', 'met', 'W', 'glow', 'tint', 'imp'):
+    for k in ('col', 'rou', 'met', 'W', 'glow', 'tint', 'imp', 'curl'):
         if getattr(p, k, None) is not None: setattr(p, k, np.concatenate([getattr(p, k), getattr(p, k)[near]]))
     if getattr(p, 'vw', None) is not None: p.vw = {q: np.r_[w, np.zeros(len(V), w.dtype)] for q, w in p.vw.items()}
     p.S, p.P = np.concatenate([p.S, p.S[near]+(V-p.P[near])]), np.concatenate([p.P, V]); q = np.r_[np.arange(o), near]; p.F, p.C, p._A = np.concatenate([p.F, F]), np.concatenate([p.C, uv[q[F]]]), None; new = np.arange(o, len(p.S))
@@ -75,7 +76,7 @@ def lid(p, l, rings=8, rounds=160, paint=None, sink=0., calm=0):
     if paint is None: c = along(p, l, max(9, k//8)); paint = np.concatenate([np.tile(c, (rings-1, 1))*(1-t*.6)+c.mean(0)*t*.6, c.mean(0)[None]])
     new = more(p, np.r_[np.tile(l, rings-1), l[0]], np.concatenate([np.tile(p.P[l], (rings-1, 1))*(1-t)+m*t, m[None]]), F, paint); A = p.links()[new]; d = np.asarray(A.sum(1)).ravel()[:, None]
     for _ in range(rounds): p.P[new] = A@p.P/d
-    if p.W is not None:
+    if getattr(p, 'W', None) is not None:
         for _ in range(rounds): p.W[new] = A@p.W/d
     if sink: r = np.linalg.norm((p.P[new]-m)[:, [0, 2]], axis=1); p.P[new, 1] -= sink*np.clip(1-(r/r.max())**2, 0, 1)
     say(p.name, 'closed', k, 'edges at', m.round(3)); return new
@@ -158,7 +159,7 @@ def picture(body, head=.42, hands=.30, more=None):
     figure.warp = warp
 def fingers(F, side, bends=(62, 164, 236), keep=.25, thumb=((.42, .66, .52), (.62, .74, -.30)), least=.022, root=False):
     """bends sculpted fingers along their own middle lines, for hands Fig.fist cannot read (fingers already curled, or of very different reach). The palm looks down.
-    bends: where the three parts of a finger point, in degrees from straight out towards the floor. keep: how much of the spread stays. thumb: the way its two parts point (out, down, forward). root: the thumb is the one that starts nearest to the wrist, not the one farthest in front. Returns the middle of the grip"""
+    bends: where the three parts of a finger point, in degrees from straight out towards the floor. keep: how much of the spread stays. bends=None: only the thumb. thumb: the way its two parts point (out, down, forward). root: the thumb is the one that starts nearest to the wrist, not the one farthest in front. Returns the middle of the grip"""
     from scipy.sparse import csr_matrix; from scipy.sparse.csgraph import dijkstra, connected_components
     b = F.b; sg = 1 if side == 'l' else -1; C = getattr(b, 'curl', None); C = b.S.copy() if C is None else C; u = b.S[:, 0]*sg; w0 = abs(F.Js['hand_'+side][0]); H = np.nonzero(u > w0-.005)[0]; V = b.S[H]; A = b.links()[H][:, H].tocoo(); G = csr_matrix((np.linalg.norm(V[A.row]-V[A.col], axis=1)+1e-7, (A.row, A.col)), A.shape); g = dijkstra(G, directed=False, indices=np.nonzero(u[H] < w0+.004)[0], min_only=True); g[~np.isfinite(g)] = 0; A = A.tocsr(); live = []; out = []
     for g0 in np.arange(g.max()-.004, .02, -.0015):          # water going down: every finger is an island until it meets its neighbour
@@ -169,7 +170,7 @@ def fingers(F, side, bends=(62, 164, 236), keep=.25, thumb=((.42, .66, .52), (.6
             else: new.append((g0, np.r_[c[g[c].argmax()], c], any(o[2] for o in old)))
         live = new
     out = sorted(out, key=lambda o: -V[o[1]][:, 2].mean())[:5]; mid = []; out = sorted(out, key=lambda o: o is not min(out, key=lambda q: q[0])) if root else out; say(side, 'hand:', len(out), 'fingers', [round(float(g[o[1]].max()-o[0]), 3) for o in out])
-    for i, (g0, c, _) in enumerate(out):
+    for i, (g0, c, _) in enumerate(out if bends else out[:1]):
         c = np.unique(c); L = g[c].max()-g0; t = (g[c]-g0)/L; kn = np.linspace(0, 1, 9); P = np.array([V[c][np.abs(t-k) < .09].mean(0) for k in kn[:-1]]+[V[c][t > .96].mean(0)]); T0 = unit(P[2]-P[0]); r = np.median(np.linalg.norm(np.cross(V[c][t < .3]-P[0], T0), axis=1)); back = .34; ts = np.linspace(-back, 1.12, 74); ds = (ts[1]-ts[0])*L; old = np.zeros((74, 3))
         from scipy.interpolate import CubicSpline
         sp = CubicSpline(kn, P, bc_type='natural'); ins = (ts >= 0) & (ts <= 1); old[ins] = sp(ts[ins]); old[ts < 0] = sp(0)+(ts[ts < 0]*L)[:, None]*T0; old[ts > 1] = sp(1)+((ts[ts > 1]-1)*L)[:, None]*unit(sp(1)-sp(.9)); To = unit(np.gradient(old, axis=0))
@@ -194,4 +195,13 @@ def fingers(F, side, bends=(62, 164, 236), keep=.25, thumb=((.42, .66, .52), (.6
         put_ = lambda j: new[j]+np.einsum('ni,nij->nj', np.einsum('nij,nj->ni', Fo[j], V[ix]-old[j]), Fn[j])
         Q = put_(j)*(1-a_)+put_(j2)*a_; C[H[ix]] += (Q-V[ix])*lat[:, None]
         if i: mid.append(new[(ts > .1) & (ts < 1)].mean(0))
-    b.curl = C; return np.mean(mid[:3], 0)
+    b.curl = C; return np.mean(mid[:3], 0) if mid else None
+def roll(F, side, u0, rs, least, joints=.55, gap=.028, lean=0., ramp=.010):
+    """rolls the four fingers in one row, for hands whose fingers are grown together at their roots, where fingers() has too little to bend. The palm looks down.
+    u0: where the bend begins, counted from the middle of the body. rs: the radius the undersides of the fingers end up with: the shaft they hold, or something large for a hand at rest. least: what lies lower than this is the thumb. joints: how much of the bend sits in the joints, which are `gap` apart. lean: how much more the little finger bends than the first one. Returns the middle of the shaft"""
+    b = F.b; sg = 1 if side == 'l' else -1; C = getattr(b, 'curl', None); C = b.S.copy() if C is None else C; m = np.nonzero((b.S[:, 0]*sg > u0) & (b.S[:, 1] > least))[0]; s, y, z = b.S[m, 0]*sg-u0, b.S[m, 1], b.S[m, 2]; ds = .0005; ts = np.arange(0, s.max()+.004, ds)
+    at = np.arange(.002, s.max()*.72, .004); lo, hi = (np.array([np.percentile(y[np.abs(s-q) < .003], k) for q in at]) for k in (4, 90)); c = np.polyfit(at, lo, 1); half = np.interp(ts, at, np.maximum(gaussian_filter1d(hi-lo, 2., mode='nearest')/2, .004)); zc = (np.percentile(z, 2)+np.percentile(z, 98))/2; w = np.clip((zc-z)/(np.ptp(z)/2), -1, 1); say(side, 'hand rolled:', round(float(s.max()), 3), 'long, thick', (half[[0, len(half)//2, -1]]*2).round(3), 'underside rises', round(float(c[0]), 2)); out = []; ks = np.linspace(-1, 1, 9)
+    for k_ in ks:
+        kap = (1+lean*k_)/(rs+half)*step(ts, 0, ramp)*(1+joints*np.cos(2*np.pi*ts/gap)); th = np.arctan(c[0])-np.r_[0, np.cumsum(kap[1:]+kap[:-1])/2*ds]; e = np.stack([np.cos(th), np.sin(th)], 1)*(1-kap*half)[:, None]; B = np.array([u0, np.polyval(c, 0)])+np.r_[np.zeros((1, 2)), np.cumsum((e[1:]+e[:-1])/2*ds, 0)]; out.append(np.c_[B, -np.sin(th), np.cos(th)])
+    out = np.array(out); f = (w+1)/2*(len(ks)-1); i = np.clip(f.astype(int), 0, len(ks)-2); f = (f-i)[:, None]; j = np.clip(s/ds, 0, len(ts)-1.001); j0 = j.astype(int); j = (j-j0)[:, None]; q = (out[i, j0]*(1-j)+out[i, j0+1]*j)*(1-f)+(out[i+1, j0]*(1-j)+out[i+1, j0+1]*j)*f; h = (y-np.polyval(c, s))[:, None]; new = q[:, :2]+h*q[:, 2:]
+    C[m, 0], C[m, 1] = new[:, 0]*sg, new[:, 1]; b.curl = C; k = ts > ramp*1.5; mid = (out[len(ks)//2][k, :2]-rs*out[len(ks)//2][k, 2:]).mean(0); return np.array([mid[0]*sg, mid[1], zc])

@@ -4,7 +4,7 @@
 import { open } from '../../tests/lib.mjs'; import fs from 'node:fs'; import { HEROES } from '../../js/data.js';
 const base = (process.env.GAME || 'http://127.0.0.1:8099/').replace(/\?.*$/, ''), out = process.env.OUT || new URL('../../assets/faces.webp', import.meta.url), want = process.argv.slice(2).map(a => { const [name, file] = a.split('='); return { name, i: HEROES.findIndex(h => h.key === name), pic: file ? 'data:image/png;base64,' + fs.readFileSync(file).toString('base64') : '' }; });
 /** how far away the camera stands, how far to one side, and how much above the middle of the head it looks */
-const LOOK = { solenne: [1.36, .20, .045], maelis: [1.42, .26, -.03], garrun: [1.5, -.22, .02], wrenna: [1.17, .20, .025], cindra: [1.34, .20, .055], rowan: [1.40, .20, .078] };
+const LOOK = { solenne: [1.36, .20, .045], maelis: [1.42, .26, -.03], garrun: [1.5, -.22, .02], wrenna: [1.17, .20, .025], cindra: [1.34, .20, .055], rowan: [1.40, .20, .078], tamaya: [1.35, .22, 0] };
 const bad = want.find(w => w.i < 0); if (!want.length || bad) throw new Error('which hero? ' + (bad ? bad.name : HEROES.map(h => h.key).join(' ')));
 const r = await open({ w: 900, h: 600, url: base + 'tests/pages/characters.html', wait: () => document.title === 'ready' });
 const url = await r.p.evaluate(async ([want, LOOK, rows]) => {

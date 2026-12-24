@@ -1,4 +1,4 @@
-"""The seven heroes. Original designs: bodies and base outfits are CC0, everything that makes a silhouette is modelled here."""
+"""How the first version of seven heroes was built, on ready-made CC0 bodies and outfits. None of it is in the game any more: the figures come from tools/art/figures. Nothing needs this file any more; it stays as an example of putting a body together from parts."""
 import paths as _P
 from hero import *
 sin, cos, pi = math.sin, math.cos, math.pi
