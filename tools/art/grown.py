@@ -1,7 +1,7 @@
-"""What grows: wood, bark and leaves by calculation instead of by the sculptor. Rowan's leaves and staff and his treelings are made with it.
+"""What grows: wood, bark and leaves by calculation instead of by the sculptor. Rowan's leaves and staff, his treelings and all of Tamaya's hair are made with it.
 Shapes are distances: a function gives for every point how far it is from the surface, negative inside. rods, curve, blob: the pieces. melt, carve: joins and cuts with a soft edge. plates: old bark. strands: several roots twisted into one limb.
-sculpt: turns such a function into points and faces. part: makes a figure's part of them, to be painted point by point (`tint`). Leaves: any number of flat leaves as one part, painted from a much finer cloud of coloured points"""
-import figure
+sculpt: turns such a function into points and faces. part: makes a figure's part of them, to be painted point by point (`tint`). Leaves: any number of flat leaves as one part, painted from a much finer cloud of coloured points. levels: the far versions of a figure with many small parts"""
+import pickle, figure
 from squad import *
 from skimage.measure import marching_cubes
 from scipy.interpolate import PchipInterpolator as smooth_
@@ -88,3 +88,11 @@ class Leaves:
         rng = s.rng; m = (dense or s.dense)//(3 if figure.QUICK else 1); t = rng.random(m*2)**.85; w = (rng.random(m*2)*2-1)*1.04; ww = w*outline(t); low = np.arange(m*2) >= m; N = way(t, ww); s.S.append(place(t, ww)-N*np.where(low, th, 0)[:, None]); s.N.append(np.where(low[:, None], -N, N)); s.C.append(np.clip(painted(t, w, ww, size, fall, hues, low), 0, 1))
     def part(s, name='leaves', texel=.72, spec=.55):
         V, T = np.concatenate(s.V), np.concatenate(s.F); p = part(name, V, T, len(T)+9, texel, spec); p.donor = p; p.donorS = np.concatenate(s.S); p.donorN = unit(np.concatenate(s.N)); q = np.concatenate(s.C); p.donorC = np.c_[q, np.full(len(q), .5), np.full(len(q), .62), np.zeros(len(q))].astype(np.float32); p.col = p.donorC[cKDTree(p.donorS).query(V)[1]][:, :3]; say(name, len(s.V), 'with', len(T), 'triangles'); return p
+# ---------------------------------------------------------------- the levels for further away
+def levels(rec, groups):
+    """A body with many small or thin things on it (a mantle of leaves, a skirt of panels, the cord of a lantern): cut down together those would go first, and from a dozen metres it would stand there bare, or so stiff that it comes through its own cloth. So each group is cut on its own.
+    groups: (names of the parts, triangles in the middle level, triangles in the far level); the group without names is everything else. Saves the figure anew"""
+    from far import cut, torn, relay, lost, tri
+    V, N, U = (np.asarray(rec[k], np.float32) for k in 'VNU'); f0 = tri(rec['lods'][0]); who = rec['who'][f0[:, 0]]; left = np.ones(len(f0), bool); A = np.concatenate([N*.5, U*2.], 1).astype(np.float32); mid, away = [], []
+    for names, m_, a_ in sorted(groups, key=lambda g: not g[0]): m = left & (np.isin(who, [rec['parts'].index(n) for n in names]) if names else True); left &= ~m; q = f0[m]; mid.append(figure.chainlods(V, N, U, q, (len(q), m_))[1]); away.append(cut(V, A, q.astype(np.uint32).ravel(), a_)); say('level of', names or 'all else', len(q), len(mid[-1])//3, len(away[-1])//3)
+    rec['lods'][1], rec['lods'][2] = np.concatenate(mid).astype(np.uint32), np.concatenate(away).astype(np.uint32); relay(rec, torn(rec)[0], say); say('levels', [len(l)//3 for l in rec['lods']], 'lost', [round(lost(rec, l), 2) for l in (1, 2)], 'torn', round(torn(rec)[2], 3)); pickle.dump(rec, open(f'{figure._P.OUT}/{rec["name"]}.pkl', 'wb')); return rec

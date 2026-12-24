@@ -112,6 +112,19 @@ class Part:
         a = (s.place or (lambda q: q))(P); C = np.zeros((len(P), 3), np.float32); W = np.zeros(len(P), np.float32)
         for p in s.pics: qx, qy, vis, cs = s.sees(p, a, N, s.zb[p['name']], res); w = s.vw[p['name']][j]*(vis | (s.vw[p['name']][j] > .2)); C += np.clip(grab(p['img'], qx, qy), 0, 1)*s.gain[p['name']].astype(np.float32)*w[:, None]; W += w
         return C/np.maximum(W, 1e-6)[:, None], W
+    face = sharp = None
+    def straight(s, S, mirror=None, off=.012):
+        """The front picture laid straight on these places of the sculpt, place by place: eyes, brows and lips stay as sharp as they were drawn (`project` goes by whole points of the sculpt and leaves out what lies deep, such as eyes).
+        Returns the colours and how much of each place the picture really shows: 0 behind a lock of hair. What stands closer than `off` in front does not count, or the lids would lose their line. mirror=(x, side): a lock of hair hangs over the half of the face on that side (-1 or 1) of x, so what is hidden there is taken from the other half. The other half is taken as it is drawn, folds and edges too: filled from the hidden one they would take on the colour of the hair"""
+        from embreex import rtcore_scene as rtcs; from embreex.mesh_construction import TriangleMesh
+        if getattr(s, 'zb', None) is None: s.weigh()
+        fwd = s.place or (lambda q: q); p = next(p for p in s.pics if p['name'] == 'front'); c = np.asarray(AX['front'][1], float); a = fwd(np.asarray(S, float)); V = fwd(s.S); sc = rtcs.EmbreeScene(); TriangleMesh(sc, V[s.F].astype(np.float32)); see = np.zeros(len(a), np.float32); rng = np.random.default_rng(2); no = np.zeros((len(a), 3)); no[:, 2] = 1
+        def seen(a): d = unit(c*s.D-a); return sc.run((a+d*off).astype(np.float32), d.astype(np.float32)) < 0
+        def colour(a): qx, qy, _, _ = s.sees(p, a, no, s.zb['front'], s.zb['front'].shape[0]); return np.clip(grab(p['img'], qx, qy), 0, 1)*np.float32(s.gain['front']), np.clip(grab(p['mask'], qx, qy)*1.6-.6, 0, 1)
+        for _ in range(8): see += seen(a+rng.normal(0, .0016, a.shape))/8          # a soft edge where the hair begins
+        C, m = colour(a)
+        if mirror is None: return C, m*see
+        x0, side = mirror; half = (np.asarray(S)[:, 0]-x0)*side > 0; C2, m2 = colour(a*[-1, 1, 1]+[2*x0, 0, 0]); k = np.where(half, see, 1.).astype(np.float32)[:, None]; return C*k+C2*(1-k), np.where(half, m*see+m2*(1-see), m)
     def look(s, uv):
         """texture values at uv: rgb, then the packed roughness (green) and metal (blue) picture"""
         out = []
@@ -397,7 +410,7 @@ def warp(s, p, tex=False):
     if p.name == 'body':
         for sd in 'lr': h = s.D['hand_'+sd]; V += p.W[:, IDX['hand_'+sd]:IDX['hand_'+sd]+1]*(V-h)*((1.0 if tex else 1.2)*getattr(s, 'handy', 1.))
         if len(s.parts) and not any(q.name == 'head' for q in s.parts): n = s.D['neck_01']; w = (p.W[:, IDX['Head']]+p.W[:, IDX['neck_01']])[:, None]; V += w*(V-n)*(1.3 if tex else 1.5)
-    if getattr(p, 'imp', None) is not None: V = V+0
+    if tex and p.sharp is not None: c, r, k = p.sharp; V += (V-c)*(k-1)*np.exp(-.5*(((p.P-c)/r)**2).sum(1))[:, None]          # (middle, how far it reaches each way, how many times as fine): more texels for the eyes
     return V*f
 def node(script, head, *arrays):
     fn = f'{_P.TMP}/mesh_{os.getpid()}'; m = dict(head, parts=[]); o = 0
@@ -454,19 +467,28 @@ def bake(s, G, V, S, N, who, F, uv, size, glow, spec, light, tone):
         # the way the surface faced on the sculpt, not in the new pose
         own = p.normals(p.S, 1); tm = cKDTree(p.S); _, j = tm.query(Ps[ix], workers=-1)
         if getattr(p, 'thin', False): c3 = S[F[t[ix]]]; gn = unit(np.cross(c3[:, 1]-c3[:, 0], c3[:, 2]-c3[:, 0])); _, jk = tm.query(Ps[ix], k=48, workers=-1); same = np.einsum('nkj,nj->nk', own[jk], gn) > .25; j = np.where(same.any(1), jk[np.arange(len(jk)), same.argmax(1)], j)          # two layers close together (a skirt, a hollow plate): only places that face the same way count, or the inner side shows through as speckles
-        nq = own[j]; d, q = tree.query(np.concatenate([Ps[ix], nq*lam], 1).astype(np.float32), k=5, workers=-1); ww = 1/np.maximum(d, 1e-5)**2; ww /= ww.sum(1, keepdims=True); val = lambda x: np.einsum('nk...,nk->n...', x[q], ww); c = val(tx); res['col'][ix] = c[:, :3]; res['rou'][ix, 0] = c[:, 4]; res['met'][ix, 0] = c[:, 5]
+        nq = own[j]
+        if getattr(p, 'cut', False): c3 = S[F[t[ix]]]; nq = unit(np.cross(c3[:, 1]-c3[:, 0], c3[:, 2]-c3[:, 0]))          # cut like a stone: every facet looks for its own colour only
+        d, q = tree.query(np.concatenate([Ps[ix], nq*lam], 1).astype(np.float32), k=5, workers=-1); ww = 1/np.maximum(d, 1e-5)**2; ww /= ww.sum(1, keepdims=True); val = lambda x: np.einsum('nk...,nk->n...', x[q], ww); c = val(tx); res['col'][ix] = c[:, :3]; res['rou'][ix, 0] = c[:, 4]; res['met'][ix, 0] = c[:, 5]
         if p.pics: pc, pw = p.project(Ps[ix], nq, j); res['col'][ix] = np.clip(res['col'][ix]*p.vgain, 0, 1); pk = (pw/(pw+.06))[:, None]*p.believe; res['col'][ix] = res['col'][ix]*(1-pk)+np.clip(pc, 0, 1)*pk; res['lit'][ix] = pk
+        if p.face is not None:          # which places of the head take the picture as it is: a function of where they are and which way they look, 0 to 1
+            fw = np.asarray(p.face(Pt[ix], Nt[ix]), np.float32); k = np.nonzero(fw > .004)[0]; fc, fs = p.straight(Ps[ix[k]], getattr(p, 'mirror', None)); fw = (fw[k]*fs)[:, None]; res['col'][ix[k]] = res['col'][ix[k]]*(1-fw)+fc*fw; res['lit'][ix[k]] = res['lit'][ix[k]]*(1-fw)+.92*fw; say(p.name, 'drawing laid straight on', len(k), 'texels')
         for nm in ('ao', 'occ', 'ridge'): res[nm][ix, 0] = val(mix(getattr(p, nm), p, f, b))
         res['N'][ix] = unit(val(mix(p.N, p, f, b)))
         if p.glow is not None: res['glow'][ix, 0] = val(mix(p.glow, p, f, b))
         if p.tint is not None: tt = val(mix(p.tint, p, f, b)); res['col'][ix] = res['col'][ix]*(1-tt[:, 3:])+tt[:, :3]*tt[:, 3:]
         if getattr(p, 'seam', None) is not None: sm = val(mix(p.seam, p, f, b))[:, None]*.85; res['col'][ix] = res['col'][ix]*(1-sm)+val(mix(p.seamcol, p, f, b))*sm
         res['sp'][ix, 0] = p.spec
-    c = res['col']; m = res['met']; ro = res['rou']; ao = res['ao']; oc = res['occ']; rd = res['ridge']; ny = res['N'][:, 1:2]; h = np.clip(Pt[:, 1:2]/s.H, 0, 1.2); lum = (c@np.array([.3, .59, .11], np.float32))[:, None]; tn = dict(gain=1.10, sat=1.08, lift=.018, shade=.74, edge=.13, feet=.20, top=.22, gamma=.95); tn.update(tone or {})
-    c = np.clip(c, 0, 1)**tn['gamma']*tn['gain']+tn['lift']; c = lum+(c-lum)*tn['sat'] if False else c
-    warm, cool = np.float32([1.05, 1., .93]), np.float32([.56, .52, .74]); sh = np.clip(.42*ao+.58*oc, 0, 1)**.85; k = 1-tn['shade']*(1-.45*res['lit'])*(1-sh); c = c*(cool*(1-k)+k)                                      # shade turns violet, never grey
-    up = .5+.5*ny; c = c*(1-tn['top']*.55+tn['top']*up)*(1+(warm-1)*up*.8); c = c*(1-tn['feet']*step(h, .55, 0.)); e = np.clip(rd, 0, 1); cr = np.clip(-rd, 0, 1); c = c*(1-cr*.42)*(1+e*(1-m)*tn['edge'])+e*(1-m)*.010; c = c+e*m*tn['edge']*2.2*(np.maximum(c, c.max(1, keepdims=True)*np.float32([1., .80, .42]))*1.12+.03-c)
-    g = (c@np.array([.3, .59, .11], np.float32))[:, None]; c = np.clip(g+(c-g)*tn['sat'], 0, 1); c = c*(1-.14*m); sp = np.clip(.05+.31*m+.18*(1-ro)*(1-m), 0, .485)*res['sp']*(.55+.45*sh); gl = np.clip(res['glow'], 0, 1)
-    c = c*(1-.30*step(c.max(1, keepdims=True), .50, 1.))
-    if light: c = light(c, dict(res, P=Pt, part=part, h=h, gl=gl))
+    h = np.clip(Pt[:, 1:2]/s.H, 0, 1.2); tn = dict(gain=1.10, sat=1.08, lift=.018, shade=.74, edge=.13, feet=.20, top=.22, gamma=.95); tn.update(tone or {}); warm, cool = np.float32([1.05, 1., .93]), np.float32([.56, .52, .74])
+    def dress(k, c, m, ro, lit):
+        """colour and shine of the texels k out of a plain colour, metal and roughness: the light, the shade and the worn edges of their place are painted in"""
+        ao, oc, rd, up = res['ao'][k], res['occ'][k], res['ridge'][k], .5+.5*res['N'][k][:, 1:2]; c = np.clip(c, 0, 1)**tn['gamma']*tn['gain']+tn['lift']; sh = np.clip(.42*ao+.58*oc, 0, 1)**.85; d = 1-tn['shade']*(1-.45*lit)*(1-sh); c = c*(cool*(1-d)+d)          # shade turns violet, never grey
+        c = c*(1-tn['top']*.55+tn['top']*up)*(1+(warm-1)*up*.8); c = c*(1-tn['feet']*step(h[k], .55, 0.)); e = np.clip(rd, 0, 1); cr = np.clip(-rd, 0, 1); c = c*(1-cr*.42)*(1+e*(1-m)*tn['edge'])+e*(1-m)*.010; c = c+e*m*tn['edge']*2.2*(np.maximum(c, c.max(1, keepdims=True)*np.float32([1., .80, .42]))*1.12+.03-c)
+        g = (c@np.array([.3, .59, .11], np.float32))[:, None]; c = np.clip(g+(c-g)*tn['sat'], 0, 1); c = c*(1-.14*m); return c*(1-.30*step(c.max(1, keepdims=True), .50, 1.)), np.clip(.05+.31*m+.18*(1-ro)*(1-m), 0, .485)*res['sp'][k]*(.55+.45*sh)
+    c, sp = dress(slice(None), res['col'], res['met'], res['rou'], res['lit']); gl = np.clip(res['glow'], 0, 1)
+    if light:
+        def paint(k, a, met=0., rou=.6, w=1.):
+            """own paint on the texels k (one plain colour for all or one for each), w: how much of it covers what was there. It goes into the array the hook was given: keep that one, change it only in place"""
+            k = np.asarray(k); k = np.nonzero(k)[0] if k.dtype == bool else k; col = lambda x: np.broadcast_to(np.asarray(x, np.float32).reshape(-1, 1), (len(k), 1)); w = col(w); a, g = dress(k, np.broadcast_to(np.asarray(a, np.float32), (len(k), 3)), col(met), col(rou), 0.); c[k] = c[k]*(1-w)+a*w; sp[k] = sp[k]*(1-w)+g*w
+        c = light(c, dict(res, P=Pt, S=Ps, part=part, h=h, gl=gl, shine=sp, paint=paint))          # gl (light of its own) and shine may be changed in place
     a = np.where(gl > .04, .5+.5*gl, np.clip(sp, 0, .495)); img = np.zeros((size, size, 4), np.float32); img[ys, xs, :3] = np.clip(c, 0, 1); img[ys, xs, 3] = a[:, 0]; hole = np.uint8(tri < 0); _, lab = cv2.distanceTransformWithLabels(hole, cv2.DIST_L2, 5, labelType=cv2.DIST_LABEL_PIXEL); flat = np.zeros(lab.max()+1, int); zy, zx = np.nonzero(tri >= 0); flat[lab[zy, zx]] = zy*size+zx; img = img.reshape(-1, 4)[flat[lab.ravel()]].reshape(size, size, 4); soft = cv2.bilateralFilter(img[..., :3].astype(np.float32), 5, .05, 1.6); img[..., :3] = soft; say('baked', n, 'texels'); return np.uint8(np.clip(img*255+.5, 0, 255))

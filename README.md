@@ -51,10 +51,12 @@ Everything is static files: plain ES modules, no build step. Serve the folder (`
 
 ```
 js/sim.js abilities.js bots.js data.js   the match: pure data, 20 steps a second, no graphics
+js/gfx.js                                light, shaders, and fetching every file, again and again if it must
 js/field.js actors.js world.js           the life-size battlefield and its characters
 js/fps.js reticle.js thrown.js           eyes, hands, where you point, the blink arc, weapons in flight
 js/board.js js/diorama.js                the war table and its small world, plus sparks, marks and bars for both views
 js/bolts.js js/spells.js                 lightning, then fire, water and pages: everything Claudia, Marina and Gigi cast, and Sable's smoke
+js/grove.js                              the shapes of Rowan's thorns, leaves and stag
 js/vfx.js hud.js sfx.js main.js          effects, panels, sound, and what ties it together
 js/settings.js                           how the stick turns you and what each button does, kept between visits
 tests/match.mjs                          whole bot matches with no graphics: node tests/match.mjs 20
@@ -62,6 +64,7 @@ tests/throw.mjs tests/zeus.mjs           hand-aimed throws, and Zeus's powers, a
 tests/trio.mjs                           the twelve powers of Claudia, Marina and Gigi, also with no graphics
 tests/levels.mjs                         levels, attributes, talents and reach, also with no graphics
 tests/home.mjs tests/basics.mjs          the fountain and the way out, and the other basic rules, also with no graphics
+tests/grove.mjs tests/boss.mjs           Rowan's four powers, and Old Fenmaw's roar and ring, also with no graphics
 tests/cloak.mjs                          Sable: who sees them, blows from behind and the smoke, also with no graphics
 tests/sound.mjs                          every sound the game asks for is there and has a level
 tests/paint.mjs                          every figure wears its own paint and keeps its head far away
@@ -71,11 +74,11 @@ tests/headset.mjs tests/flat.mjs         plays through an emulated Quest 3, then
 tests/heroes.mjs tests/light.mjs         every hero through every power, and how much each one flashes
 ```
 
-The browser tests need `playwright-core` and Chrome; the headset one uses `iwer.min.js` from Meta's Immersive Web Emulator Runtime, which is in `tools/dev`.
+The browser tests need `playwright-core` and Chrome; the headset one uses `iwer.min.js` from Meta's Immersive Web Emulation Runtime, which is in `tools/dev`.
 
 ## Credits
 
-- Tamaya's body, outfit and hair, and the library that part of the motions come from: **Quaternius** (quaternius.com), CC0. Weapons, creatures, buildings, woods, painting and hero designs are made for this game.
-- The new bodies of eleven heroes, the beasts of the wood and the soldiers of the lanes: original designs. The concept pictures and the rough sculpts come from image and 3D generators; the skeletons, cloth, painting and motions are the work of `tools/art`. Rowan's leaves, roots and staff, his walking trees and the whole forest are grown by code (`grown.py`, `foliage.py`). Tamaya will follow.
+- The library that part of the motions come from: **Quaternius** (quaternius.com), CC0. Bodies, weapons, creatures, buildings, woods, painting and hero designs are made for this game.
+- The bodies of the twelve heroes, the beasts of the wood and the soldiers of the lanes: original designs. The concept pictures and the rough sculpts come from image and 3D generators; the skeletons, cloth, painting and the other motions are the work of `tools/art`. Rowan's leaves, roots and staff, his walking trees and the whole forest are grown by code (`grown.py`, `forest.py`, `foliage.py`).
 - Sounds, music and voices: made with **ElevenLabs** from the descriptions in `tools/sounds/prompts.mjs`. The voices are invented, not copies of real people.
-- three.js (MIT). Fonts: Grenze and Barlow (SIL Open Font License).
+- three.js (MIT). Fonts: Grenze and Barlow (SIL Open Font License). For the tests only: IWER, Meta's Immersive Web Emulation Runtime (MIT, see `tools/dev/iwer.LICENSE`).

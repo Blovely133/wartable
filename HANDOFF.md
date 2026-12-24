@@ -7,7 +7,7 @@ A five-a-side, three-lane hero battle played in first person in the Quest browse
 | Live site | https://blovely133.github.io/wartable |
 | `main` | the live site. A push there is online in about a minute |
 | `next` | where work happens. Merge into `main` once every test passes |
-| `art-source` | heavy art data: finished models (`out/*.pkl`), terrain, motions |
+| `art-source` | heavy art data: finished models (`out/*.pkl`), terrain, motions. Every release that changes a figure commits its `out/<name>.pkl` (and `out/clips.pkl` when motions changed) there. The sculpts they came from (`gen/`) and the generators (`wartable-tools`) are only on the computer they were made on |
 
 **Everything pushed here is public.** Keep keys and private files out.
 
@@ -23,7 +23,7 @@ A five-a-side, three-lane hero battle played in first person in the Quest browse
 | The beasts of the wood | Thorn boars, the stone troll Mossback and Old Fenmaw, the boss at the river, each with a body, motions and sounds of its own. Whoever is only woken by the others of the pack strikes a moment later. Heavy blows take longer to land (`HEFT` in `data.js`). Old Fenmaw roars when somebody breaks his peace, and between two blows he lifts both fists over his head: everybody sees the ring they will come down on and has nine tenths of a second to step out of it (`SLAM` and `ROAR` in `data.js`, `fenmaw` and `slamAt` in `sim.js`, `duck` in `bots.js`: bots on the easy level hardly ever do) |
 | Powers that ask for a place on the map | `AIM.MAP`: the button opens a map in front of you and you shoot the place, with the controller, the mouse, a finger, or on the war table itself. `Chart` in `hud.js` draws it, `mapped`, `chart` and `intoMap` in `main.js` run it, `rootSpot` turns the place you hit into open ground nearby. A new power gets all of that by saying `aim: MAP` |
 | Sounds | Done with ElevenLabs: 151 effects, 5 pieces of music, 95 spoken lines. Measured and checked, but nobody has listened to them yet |
-| New sculpted models | **In the game:** Solenne, Claudia, Marina, Gigi, Garrun, Zeus, Sable, Wrenna, Cindra, Maelis and Rowan with his trees, the beasts of the wood, and the soldiers of the lanes: a badger knight (`footman`), a fox with a lantern (`acolyte`), a goblin raider (`husk`) and a hexer (`priest`) |
+| New sculpted models | Done, all of them are in the game: the twelve heroes (Tamaya was the last, release 17), Rowan's trees, the beasts of the wood, and the soldiers of the lanes: a badger knight (`footman`), a fox with a lantern (`acolyte`), a goblin raider (`husk`) and a hexer (`priest`) |
 | The war table | It is the field itself in miniature: the same ground, water, trees and buildings in the same paint, so it needs no files of its own (`Diorama` in `diorama.js`; it replaced a painted ground, simple trees and towers, 11 MB in all). Trees stand at half the size of houses (`TREE`, `LOW`, `ROCK`, `HOUSE`, `LAMP`), or they would hide everybody behind them; their shade is the blue of the light map, so whoever changes these numbers changes `TABLE` in `packworld.py` too and runs `packworld.py -w`. Only what stands on the visible round is drawn, and from far away (`LEAVES`) only the closed inside of every crown. The two maps, the small one on the console and the large one you shoot at, are pictures of this table from straight above: `node tools/dev/maps.mjs` takes them anew after every change of the ground or the woods |
 | Lines across the view | `say` is for what answers the player and comes at once. `tell` is for news: it waits while an important line is being read and is dropped once it is old. `once()` in `vfx.js` explains something a single time per match |
 | Gentle light | Done, see section 3 |
@@ -34,8 +34,7 @@ A five-a-side, three-lane hero battle played in first person in the Quest browse
 
 ### Next
 
-1. **A body for Tamaya**, the last hero with an old one. Drawing, sculpts and staff exist; her recipe (`tamaya.py`) does not.
-2. **Balance.** Over 240 matches between bots with all twelve heroes a match takes 18 minutes, the sunny side won 134 and the dusk side 106 (130 to 110 the time before), and every hero wins between 42 and 56%: Gigi, Marina, Garrun and Wrenna least often, Sable, Rowan, Maelis and Tamaya most often. Each of these can be 3 or 4 off. Rowan's bots die the most, 12 times a match.
+1. **Balance.** Over 240 matches between bots with all twelve heroes a match takes 18 minutes, the sunny side won 134 and the dusk side 106 (130 to 110 the time before), and every hero wins between 42 and 56%: Gigi, Marina, Garrun and Wrenna least often, Sable, Rowan, Maelis and Tamaya most often. Each of these can be 3 or 4 off. Rowan's bots die the most, 12 times a match.
 
 ## 2. Run it and test it
 
@@ -59,7 +58,8 @@ npx http-server . -a 127.0.0.1 -p 8099 -c-1        # then http://127.0.0.1:8099
 | `node tests/boss.mjs` | Old Fenmaw's roar and ring, who is struck and who is spared, and bots that step out | all good |
 | `node tests/cloak.mjs` | when Sable's cloak closes and what opens it, who sees through it, blows from behind, the smoke, and bots that use all of it | all good |
 | `node tests/sound.mjs` | every sound the code asks for exists and has a level | 9 of 9 |
-| `node tests/paint.mjs` | every figure's shape and paint come from the same model, and nobody loses their head in the far version | all 20 |
+| `node tests/paint.mjs` | every figure's shape and paint come from the same model, and nobody loses their head in the far version | all 22 |
+| `node tests/woods.mjs` | the trees you see stand where the rules know them, and you can walk under them | all good |
 | `node tests/net.mjs` | the game starts although files fail to arrive at first | 4 of 4 |
 | `node tests/flat.mjs` | mouse, keys and touch | 122 of 122 |
 | `node tests/headset.mjs` | every control in an emulated Quest 3 | 152 of 152 |
@@ -86,9 +86,9 @@ No flashing above 3 a second, no strobe, no forced camera motion. The measure is
 
 ## 4. Models
 
-Read `tools/art/FIGURE_GUIDE.md` first; it has the whole road from an idea to a hero you can stand inside, and `tools/art/figures/solenne.py` is the finished example. `tools/art/ART_BRIEF.md` has the look and the budgets.
+Read `tools/art/FIGURE_GUIDE.md` first; it has the whole road from an idea to a hero you can stand inside, and names a finished figure as the example for each subject. `tools/art/ART_BRIEF.md` has the look and the budgets.
 
-- A recipe ends with `far(F.finish(...))`. `far.py` cuts the farthest version again when it came out torn, looks at every triangle that is left, and lays those that show something else than the near version anew on the picture. Look at `lods` afterwards: for a hero with a large smooth cloak the old cut can be the better one, and `python tools/art/far.py <name>:<triangles>` repairs a finished one.
+- A recipe usually ends with `far(F.finish(...))`, or with `levels` from `grown.py` in its place when small parts must survive far away. `far.py` cuts the farthest version again when it came out torn, looks at every triangle that is left, and lays those that show something else than the near version anew on the picture. Look at `lods` afterwards: for a hero with a large smooth cloak the old cut can be the better one, and `python tools/art/far.py <name>:<triangles>` repairs a finished one.
 - Open cloth (robes, front panels, beards) gets its inside at the very end: `inside(far(F.finish(...)), dict(skirt=.8))`. Every triangle has a twin right behind it that faces the other way. A lining made earlier is cut down to other triangles than the cloth and comes through it as soon as the cloth folds: Maelis's robe was full of dark holes that way. Many a sculpt has such an inner wall of its own, so look for one and drop it (`covered` in `maelis.py`).
 - `pack.py <name>` packs the shapes of all figures and the paint of those you name, `squash.py` compresses them. Point `WARTABLE_ART` at a folder that holds finished models only (`wartable-art/finished` on this computer, which `ship.sh` in `wartable-tools` fills for you), never at the folder somebody is still working in: a draft of Garrun once went live that way, new shape in old paint. `tests/paint.mjs` notices it now. Afterwards look at everybody with `node tools/dev/look.mjs all line`. Packing needs ARM's `astcenc`.
 - Small bodies (soldiers, beasts) have their own box of tools, `tools/art/squad.py`: paws that close round a handle, things that only touch cut apart, legs that stand close kept apart, hidden skin found and dropped. `goblin.py` and `hexer.py` show all of it. It helps with heroes as well: `wrenna.py` cuts hood, braid and brooches out of the finely sculpted head, closes what that opens (`lid`, `hem`), lets every leaf of a skirt swing on its own (`petals`, `swing`), and makes thin leaves a little thicker so that no lining comes through (`thicken`). Before you cut along a colour mask, look for small patches in it (`islands`): each of them becomes a hole. `part.thin = True` belongs in every new recipe: without it the paint of the inside of a thin sheet can end up on its outside.
@@ -104,7 +104,7 @@ Read `tools/art/FIGURE_GUIDE.md` first; it has the whole road from an idea to a 
 
 ## 5. Adding a hero
 
-`HEROES` in `data.js` (attributes, reach, the order in which bots learn and buy, eight talents) with `CAST` and `TALL`; `abilities.js` (cases are named key + slot, such as `zeus0` to `zeus3`); `bots.js`; `DASH`, `TINT` and `REST` in `fps.js`; `SETS` and `CASTS` in `actors.js`; the tables at the top of `board.js`; `spells.js` for anything new to draw; `LETS`, `LANDS`, `CAST`, `FX`, `WARN` and `LASTS` in `vfx.js`; `MIX` in `sfx.js`; icons (`tools/dev/icons.mjs`), portrait, table figure, sounds and voice (`CAST` in `voices.py`). Look at every power with `node tools/dev/powers.mjs <hero> <slot> <eyes|side|back|foe|table> <times>`. Then `tests/heroes.mjs` and `tests/light.mjs`.
+`HEROES` in `data.js` (attributes, reach, the order in which bots learn and buy, eight talents) with `CAST`, `TALL` and `DASH`; `abilities.js` (cases are named key + slot, such as `zeus0` to `zeus3`); `bots.js`; `TINT` and `REST` in `fps.js`; `SETS` and `CASTS` in `actors.js`; the tables at the top of `board.js`; `spells.js` for anything new to draw; `LETS`, `LANDS`, `CAST`, `FX`, `WARN` and `LASTS` in `vfx.js`; `MIX` in `sfx.js`; icons (`tools/dev/icons.mjs`), portrait, table figure, sounds and voice (`CAST` in `voices.py`). Look at every power with `node tools/dev/powers.mjs <hero> <slot> <eyes|side|back|foe|table> <times>`. Then `tests/heroes.mjs` and `tests/light.mjs`.
 
 Who sees whom is decided in one place, `sim.seen(unit, team)`. Three small functions in `abilities.js` say what the views make of it: `unseen` (nobody of the other side sees them), `shimmer` (how much of an unseen enemy the player makes out up close) and `veiled` (what the belt shows). `u.hush` counts down while somebody stands in an enemy's smoke, and `Ab.ready` and `Ab.request` ask it before every power.
 
@@ -136,6 +136,7 @@ Everything is made ahead of time and shipped as files. **Never call ElevenLabs f
 
 ```
 js/sim.js abilities.js bots.js data.js    the match: pure data, 20 steps a second, no graphics
+js/gfx.js                                 light, shaders, and fetching every file, again and again if it must
 js/fps.js reticle.js thrown.js            eyes and hands, where you point, weapons in flight
 js/field.js actors.js world.js            the life-size battlefield and its characters
 js/board.js                               the war table's figures, plus sparks, shots, marks and bars for both views
