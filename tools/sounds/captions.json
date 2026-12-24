@@ -131,5 +131,17 @@
  "revision": "a reversed tape rewind whoosh",
  "rewrite": "a magical blast with paper sheets flying around",
  "golden_page": "a magical golden swell of bells and chimes",
- "grace_end": "a small soft bell with sparkling chimes"
+ "grace_end": "a small soft bell with sparkling chimes",
+ "seed_shot": "a branch whips through the air with a woody snap",
+ "seed_hit": "an acorn knocks against a hollow log",
+ "leaves": "leaves of a branch rustle quickly",
+ "bramble": "wood creaking and twisting with rustling leaves",
+ "roots": "wood creaking and cracking slowly with crumbling earth",
+ "rootburst": "a burst of earth and splintering wood",
+ "grove": "wood creaking and stretching with a rush of leaves",
+ "wither": "dry leaves crumbling",
+ "twig_hit": "a wooden stick smacks against leather",
+ "stag_call": "a red deer stag bellowing",
+ "stag_hit": "a heavy hoof thump on the ground with a magical shimmer",
+ "stag_end": "a soft magical shimmer fading away"
 }

@@ -1,10 +1,11 @@
 # Judges every take by measurement, because nobody could listen: does it sound like its own words (CLAP, an audio-text model, two versions of it), and is it clean, whole, prompt and a single event?
 # python tools/sounds/score.py <folder holding larger_clap_general and clap-htsat-unfused, as saved from huggingface.co/laion> [names...]
+# With --quick it looks only at the names you give and judges them by the yardstick of everything it heard before: a minute instead of ten.
 # With --built (or --built=<folder>) it judges the finished files in assets/sfx instead, by the same yardstick, worst first.
 # Needs torch and transformers (any venv, CPU is fine). Writes raw/takes/scores.json, best first, and prints a table. What CLAP heard is kept in raw/takes/clap.npz, so running it again is quick.
 import sys, json, os, gc, numpy as np; from concurrent.futures import ThreadPoolExecutor
 from audio import *; from plan import *
-MODELS = ['larger_clap_general', 'clap-htsat-unfused']; where, only = sys.argv[1], [a for a in sys.argv[2:] if a[0] != '-']; BUILT = next((pathlib.Path(a[8:] or OUT) for a in sys.argv if a.startswith('--built')), None); P = {n: p for n, p in prompts().items() if p['kind'] == 'sfx'}; CAP = json.load(open(HERE / 'captions.json', encoding='utf8')); names = list(P); family = [n.rsplit('_', 1)[0] if n.startswith('step_') else n for n in names]
+MODELS = ['larger_clap_general', 'clap-htsat-unfused']; where, only = sys.argv[1], [a for a in sys.argv[2:] if a[0] != '-']; BUILT = next((pathlib.Path(a[8:] or OUT) for a in sys.argv if a.startswith('--built')), None); QUICK = '--quick' in sys.argv and bool(only); P = {n: p for n, p in prompts().items() if p['kind'] == 'sfx'}; CAP = json.load(open(HERE / 'captions.json', encoding='utf8')); names = list(P); family = [n.rsplit('_', 1)[0] if n.startswith('step_') else n for n in names]
 
 def look(job):
     """Everything about one take that can be measured, for the whole of it and for each separate event in it."""
@@ -30,7 +31,7 @@ def faults(t):
     if t['side'] < -4: f['sides fight'] = .5
     return {k: round(v, 2) for k, v in f.items() if v > .05}
 
-files = [(n, f) for n in names for f in ([BUILT / f'{n}.mp3', *(BUILT / f'{n}_{i}.mp3' for i in range(1, 7))] if BUILT else [RAW / f'{n}.mp3', *sorted(TAKES.glob(f'{n}.*.wav'))]) if f.exists() and not (BUILT and only and n not in only)]
+files = [(n, f) for n in names for f in ([BUILT / f'{n}.mp3', *(BUILT / f'{n}_{i}.mp3' for i in range(1, 7))] if BUILT else [RAW / f'{n}.mp3', *sorted(TAKES.glob(f'{n}.*.wav'))]) if f.exists() and not ((BUILT or QUICK) and only and n not in only)]
 with ThreadPoolExecutor(6) as ex: takes = [t for r in ex.map(look, files) for t in r]
 key = lambda t: f"{t['file']}@{t['a']}-{t['b']}"; store = TAKES / 'clap.npz'; heard = {}
 if store.exists():
@@ -50,7 +51,7 @@ with torch.inference_mode():
             for j, v in enumerate(unit(m.get_audio_features(input_features=pr.feature_extractor(xs, sampling_rate=48000, return_tensors='pt')['input_features']))): ear[i + j].append(v)
             if i // 12 % 20 == 19: print(d, i + 12, 'of', len(new), flush=True)
         del m; gc.collect()
-R = np.stack(list(heard.values())) if BUILT else None          # the yardstick is what all the takes sounded like
+R = np.stack(list(heard.values())) if BUILT or QUICK else None          # the yardstick is what all the takes sounded like
 if new:
     for t, v in zip(new, ear): heard[key(t)] = np.concatenate(v).astype(np.float32)
     if not BUILT: np.savez(store, keys=np.array(list(heard)), vecs=np.stack(list(heard.values())))
@@ -61,6 +62,7 @@ for i, (half, ref) in enumerate([(V[:, :k], R[:, :k]), (V[:, k:], R[:, k:])]):
 Z /= 4; own = np.array([names.index(t['name']) for t in takes]); fam = np.array(family)
 for i, t in enumerate(takes): t['fit'] = round(float(Z[i, own[i]]), 2); t['rank'] = 1 + len(set(fam[Z[i] > Z[i, own[i]]]) - {fam[own[i]]}); t['like'] = [names[j] for j in np.argsort(-Z[i])[:3]]; t['faults'] = faults(t); t['score'] = round(t['fit'] - sum(t['faults'].values()), 2)
 best = {n: sorted([t for t in takes if t['name'] == n], key=lambda t: -t['score']) for n in names}
+if QUICK and (TAKES / 'scores.json').exists(): best = {**json.load(open(TAKES / 'scores.json')), **{n: b for n, b in best.items() if b}}
 if not BUILT: json.dump(best, open(TAKES / 'scores.json', 'w'), indent=0, default=float)
 r = np.array([t['rank'] for t in takes]); print(f'over all takes: own words first {np.mean(r == 1):.0%}, in the first five {np.mean(r <= 5):.0%}, middle rank {np.median(r):.0f} of {len(set(family))}\n')
 if BUILT:
