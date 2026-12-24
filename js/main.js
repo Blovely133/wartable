@@ -13,7 +13,7 @@ import { HUSH, veiled, rootSpot, info, waiting } from './abilities.js';
 import { mat } from './world.js';
 import { SET, BUTTONS, ACTIONS, TURNS, SPEEDS, save, usual, slotOf, buttonOf, powerOn } from './settings.js';
 const $ = id => document.getElementById(id), V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), rnd = (a = 1, b) => b === undefined ? Math.random() * a : a + Math.random() * (b - a), clamp = (v, a, b) => Math.max(a, Math.min(b, v)), wrap = a => { a %= 6.28319; return a > Math.PI ? a - 6.28319 : a < -Math.PI ? a + 6.28319 : a; };
-const query = new URLSearchParams(location.search), coarse = () => matchMedia('(pointer: coarse)').matches, quest3 = /Quest 3/i.test(navigator.userAgent);
+const query = new URLSearchParams(location.search), touch = matchMedia('(pointer: coarse)'), coarse = () => touch.matches, quest3 = /Quest 3/i.test(navigator.userAgent);
 
 export const renderer = (() => { try { return new THREE.WebGLRenderer({ canvas: $('view'), antialias: true, powerPreference: 'high-performance', stencil: false }); } catch (e) { $('pct').textContent = 'This browser has 3D graphics (WebGL) switched off, so Wartable cannot start. Turn on hardware acceleration in its settings, or try another browser.'; throw e; } })(); renderer.setPixelRatio(Math.min(devicePixelRatio, coarse() ? 1.5 : 1.75)); renderer.setClearColor('#08080f'); renderer.info.autoReset = false;
 renderer.xr.enabled = true; renderer.xr.setReferenceSpaceType('local-floor'); renderer.xr.setFramebufferScaleFactor(quest3 ? 1.1 : 1);
@@ -129,7 +129,7 @@ let pulse = 0; function heart(u, dt) { if (!S.xr || !u.alive || u.hpf >= .3 || S
 // ---------------------------------------------------------------- frame
 let prev = 0; const fwd = V(0, 0, -1), eyeB = V();
 function frame(t, xf) {
-  const dt = Math.min(.25, (t - prev) / 1000 || .016); prev = t; if (S.state === 'load') return; S.time += dt; S.frames++; if (S.state === 'play') { const k = S.run ||= { n: 0, t: 0 }; k.n++; k.t += dt; if (k.t > 5) { S.rate = k.n / k.t; k.n = k.t = 0; } } renderer.info.reset(); if (S.xr && xf) { readHands(xf); pace(dt); } if (S.xr) inFP() ? vrFP(dt) : vr(dt);
+  const dt = Math.min(.25, (t - prev) / 1000 || .016); prev = t; if (S.state === 'load') return; S.time += dt; S.frames++; if (S.sim && S.time > (S.warmT || .6)) S.warmT = S.time + (field.warm(renderer, S.state === 'play' ? S.sim.heroes : []) ? .12 : 1); if (S.state === 'play') { const k = S.run ||= { n: 0, t: 0 }; k.n++; k.t += dt; if (k.t > 5) { S.rate = k.n / k.t; k.n = k.t = 0; } } renderer.info.reset(); if (S.xr && xf) { readHands(xf); pace(dt); } if (S.xr) inFP() ? vrFP(dt) : vr(dt);
   if (fade !== fadeGo || fade > 0) { fade = fadeGo > fade ? Math.min(fadeGo, fade + dt * 9) : Math.max(fadeGo, fade - dt * 7); if (fade >= 1 && fadeGo === 1) { fadeGo = 0; const f = fadeDo; fadeDo = null; f && f(); } veil.visible = fade > 0; veil.material.opacity = fade; }
   if (S.state === 'over' && !S.overShown && performance.now() > S.overAt) { S.overShown = true; shut(); } hudT -= dt; if (hudT <= 0) { hudT = .1; panels(); } chart(); inFP() ? frameFP(dt) : frameTable(dt);
 }
