@@ -18,8 +18,8 @@ A five-a-side, three-lane hero battle played in first person in the Quest browse
 | Aim with the controller, throw with the trigger | Done: ring and line where the hand points, real weapons in flight, a throw needs no target |
 | Claudia, Marina, Gigi | Playable: a body, four powers, bots, sounds, a voice, portrait and table figure each. Rules in `abilities.js`, looks in `spells.js` |
 | Zeus | Playable, with his own body, bots, effects, sounds, voice and portrait |
-| Sable | New powers: a cloak that closes by itself when they neither strike nor cast, harder blows from behind, and a smoke bomb in which enemies cannot cast. The rules and all their numbers are in `abilities.js` (`NIGHT`, `cloak`, `stab`) and `data.js`, the looks in `spells.js` and `actors.js` (`GLASS`). Four of the sounds are borrowed from other powers: `cloak`, `stab`, `smoke` and `lurk` in `vfx.js` |
-| Sounds | Done with ElevenLabs: 129 effects, 5 pieces of music, 88 spoken lines. Measured and checked, but nobody has listened to them yet |
+| Sable | New powers: a cloak that closes by itself when they neither strike nor cast, harder blows from behind, and a smoke bomb in which enemies cannot cast. The rules and all their numbers are in `abilities.js` (`NIGHT`, `cloak`, `stab`) and `data.js`, the looks in `spells.js` and `actors.js` (`GLASS`). |
+| Sounds | Done with ElevenLabs: 133 effects, 5 pieces of music, 88 spoken lines. Measured and checked, but nobody has listened to them yet |
 | New sculpted models | **Solenne, Claudia, Marina, Gigi, Garrun and Zeus are in the game.** Sable is being built |
 | Gentle light | Done, see section 3 |
 | Real headset | Played on a Quest since 23 December, and people have fun. They asked for smooth turning, no dark edges, more gold for last hits, a trigger that always attacks (melee too), picking powers with their buttons, a fountain like in Dota and easy enemies by default: all done. Still unknown is the frame rate. The pause menu shows, bottom left, how many pictures a second you got (it asks for 72) and how much detail was left (100% is everything, 50% the least): ask a player for those two numbers |
