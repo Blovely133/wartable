@@ -24,9 +24,93 @@ def sever(p, a, b):
     """cuts two things that only touch: every face with corners in both groups goes, no point is lost"""
     a, b = np.asarray(a), np.asarray(b); k = ~(a[p.F].any(1) & b[p.F].any(1)); say(p.name, 'severed', int((~k).sum()), 'faces'); p.F, p.C, p._A = p.F[k], p.C[k], None
 def crumbs(p, least=300): _, lab = connected_components(p.links(), directed=False); return np.bincount(lab)[lab] < least
+def islands(p, m, least=600):
+    """points of a mask that lie in small patches of it. Cutting along such a patch leaves a hole"""
+    ix = np.nonzero(m)[0]; L = p.links().tocsr()[ix][:, ix]; _, lab = connected_components(L, directed=False); n = np.bincount(lab); out = np.zeros(len(m), bool); out[ix] = n[lab] < least; say('islands', int((n < least).sum()), 'largest', np.sort(n)[::-1][:6].tolist()); return out
 def biggest(p, where, n=1):
     """of the points in `where`: only the n biggest pieces that hang together"""
     from scipy.sparse import coo_matrix; where = np.asarray(where); f = p.F[where[p.F].all(1)]; m = len(p.S); g = coo_matrix((np.ones(len(f)*2), (np.r_[f[:, 0], f[:, 1]], np.r_[f[:, 1], f[:, 2]])), (m, m)); _, lab = connected_components(g, directed=False); c = np.bincount(lab[where], minlength=lab.max()+1); return where & np.isin(lab, np.argsort(-c)[:n])
+def keepviews(p):
+    """settles which picture paints which place while the sculpt is still whole, and carries that along when points are thrown away"""
+    p.weigh(); old = p.drop
+    def drop(bad): u = old(bad); p.vw = {k: w[u] for k, w in p.vw.items()}; return u
+    p.drop = drop; return p
+def twin(p, name, tris, texel=1.):
+    """the same sculpt in the same place once more, as a part of its own: afterwards each drops what the other keeps"""
+    q = Part(name, tris=tris, texel=texel, data={k: (w.copy() if isinstance(w, np.ndarray) and k not in ('base', 'mr') else dict(w) if k == 'vw' else w) for k, w in p.__dict__.items() if k not in ('name', 'tris', 'texel', '_A', 'drop')}); old = q.drop
+    def drop(bad): u = old(bad); q.vw = {k: w[u] for k, w in q.vw.items()}; return u
+    q.drop = drop; return q
+def loops(T):
+    """the open edges of a mesh, as closed runs of points"""
+    e = np.concatenate([T[:, [0, 1]], T[:, [1, 2]], T[:, [2, 0]]]); _, inv, n = np.unique(np.sort(e, 1), axis=0, return_inverse=True, return_counts=True); nx = {}; out = []
+    for a, c in e[n[inv.ravel()] == 1].tolist(): nx.setdefault(a, []).append(c)
+    while nx:
+        s = next(iter(nx)); l = [s]; cur = s
+        while cur in nx:
+            n = nx[cur].pop()
+            if not nx[cur]: del nx[cur]
+            if n == s: break
+            l.append(n); cur = n
+        out.append(np.array(l))
+    return out
+def more(p, near, V, F, paint=None):
+    """new points at V with faces F. near: the old point each takes its colour and its shares from. paint: a colour of their own. Gives their numbers"""
+    o = len(p.S); uv = np.zeros((o, 2)); uv[p.F.ravel()] = p.C.reshape(-1, 2); near = np.asarray(near)
+    for k in ('col', 'rou', 'met', 'W', 'glow', 'tint', 'imp'):
+        if getattr(p, k, None) is not None: setattr(p, k, np.concatenate([getattr(p, k), getattr(p, k)[near]]))
+    if getattr(p, 'vw', None) is not None: p.vw = {q: np.r_[w, np.zeros(len(V), w.dtype)] for q, w in p.vw.items()}
+    p.S, p.P = np.concatenate([p.S, p.S[near]+(V-p.P[near])]), np.concatenate([p.P, V]); q = np.r_[np.arange(o), near]; p.F, p.C, p._A = np.concatenate([p.F, F]), np.concatenate([p.C, uv[q[F]]]), None; new = np.arange(o, len(p.S))
+    if paint is not None: p.tint = np.zeros((len(p.S), 4), np.float32) if p.tint is None else p.tint; p.tint[new, :3] = paint; p.tint[new, 3] = 1; p.col[new] = paint
+    return new
+def along(p, l, wide=15):
+    """the colours along an open run, blurred, so new cloth does not come out striped"""
+    from scipy.ndimage import uniform_filter1d; c = p.col[l] if p.tint is None else p.col[l]*(1-p.tint[l, 3:])+p.tint[l, :3]*p.tint[l, 3:]; return uniform_filter1d(np.asarray(c, float), min(wide, len(l)), axis=0, mode='wrap')
+def lid(p, l, rings=8, rounds=160, paint=None, sink=0., calm=0):
+    """closes one open run with a smooth skin. sink: how far its middle lies lower than the rim. calm: evens out a ragged rim first, over that many points"""
+    if calm:
+        from scipy.ndimage import uniform_filter1d; V = p.P[l]
+        for _ in range(4): V = uniform_filter1d(V, calm, axis=0, mode='wrap')
+        d = V-p.P[l]; p.P[l] = V; p.S[l] += d
+    k = len(l); c0 = np.arange(k); c1 = np.roll(c0, -1); o = len(p.S); at = lambda j, c: l[c] if j == 0 else o+(j-1)*k+c; mid = o+(rings-1)*k; t = np.repeat(np.arange(1, rings)/rings, k)[:, None]; m = p.P[l].mean(0)-[0, sink, 0]; F = np.concatenate([np.stack([at(j, c1), at(j, c0), at(j+1, c0)], 1) for j in range(rings-1)]+[np.stack([at(j, c1), at(j+1, c0), at(j+1, c1)], 1) for j in range(rings-1)]+[np.stack([at(rings-1, c1), at(rings-1, c0), np.full(k, mid)], 1)])
+    if paint is None: c = along(p, l, max(9, k//8)); paint = np.concatenate([np.tile(c, (rings-1, 1))*(1-t*.6)+c.mean(0)*t*.6, c.mean(0)[None]])
+    new = more(p, np.r_[np.tile(l, rings-1), l[0]], np.concatenate([np.tile(p.P[l], (rings-1, 1))*(1-t)+m*t, m[None]]), F, paint); A = p.links()[new]; d = np.asarray(A.sum(1)).ravel()[:, None]
+    for _ in range(rounds): p.P[new] = A@p.P/d
+    if p.W is not None:
+        for _ in range(rounds): p.W[new] = A@p.W/d
+    if sink: r = np.linalg.norm((p.P[new]-m)[:, [0, 2]], axis=1); p.P[new, 1] -= sink*np.clip(1-(r/r.max())**2, 0, 1)
+    say(p.name, 'closed', k, 'edges at', m.round(3)); return new
+def hem(p, l, by, rings=2, paint=None):
+    """lengthens an open run: by(points) gives how far each one goes, so a hood reaches into its collar"""
+    k = len(l); c0 = np.arange(k); c1 = np.roll(c0, -1); o = len(p.S); at = lambda j, c: l[c] if j == 0 else o+(j-1)*k+c; d = by(p.P[l]); V = np.concatenate([p.P[l]+d*(j/rings) for j in range(1, rings+1)]); F = np.concatenate([np.stack([at(j, c1), at(j, c0), at(j+1, c0)], 1) for j in range(rings)]+[np.stack([at(j, c1), at(j+1, c0), at(j+1, c1)], 1) for j in range(rings)]); return more(p, np.tile(l, rings), V, F, np.tile(along(p, l), (rings, 1)) if paint is None else paint)
+def swing(F, part, share, runs, root=.35):
+    """share: (points, runs), how much of each point every hanging run carries. What is left over, and the top of each run, stays with the bones it had"""
+    n = len(BONES)+len(F.bones); W0 = np.concatenate([part.W, np.zeros((len(part.W), n-part.W.shape[1]), np.float32)], 1); out = W0*(1-share.sum(1, keepdims=True))
+    for (ns, pts), w in zip(runs, share.T):          # by height, not by the nearest place: inside a bend the nearest place jumps, and the cloth would tear there
+        y = np.array([p[1] for p in pts]); y = np.minimum.accumulate(y-np.arange(len(y))*1e-4); t = np.interp(-part.P[:, 1], -y, np.arange(len(y))); up = part.P[:, 1] > y[0]; t[up] = np.maximum((y[0]-part.P[up, 1])/(y[0]-y[1]), -1); down = part.P[:, 1] < y[-1]; t[down] = len(y)-1; g = step(t, -.10, root); c = t-.5; k = len(ns); out += (w*(1-g))[:, None]*W0
+        for i, nm in enumerate(ns): lo = 1. if i == 0 else step(c, i-.75, i-.25); hi = 0. if i == k-1 else step(c, i+.25, i+.75); out[:, [*BONES, *[q[0] for q in F.bones]].index(nm)] += w*g*lo*(1-hi)
+    part.W = out.astype(np.float32)
+def petals(p, ix, tops, mids, mid=(0, 0), least=60, wide=95):
+    """a skirt of leaves: which share of the leaf in each direction `mids` (degrees from straight ahead, + to the left) a point has. Below its split a leaf goes alone, above they flow into each other. tops: the heights at which to look for splits, highest first"""
+    from scipy.sparse.linalg import splu
+    q = p.P[ix]-[mid[0], 0, mid[1]]; A = p.links()[ix][:, ix].astype(float); mids = np.asarray(mids, float); L = np.full(len(q), -1); way = np.degrees(np.arctan2(q[:, 0], q[:, 2]))
+    for top in tops:
+        j = np.nonzero((q[:, 1] < top) & (L < 0))[0]; _, lab = connected_components(A[j][:, j], directed=False)
+        for i in range(lab.max()+1 if len(j) else 0):
+            w = j[lab == i]; m = math.degrees(math.atan2(q[w, 0].mean(), q[w, 2].mean())); d = (way[w]-m+180) % 360-180
+            if len(w) > least and (np.percentile(d, 94)-np.percentile(d, 6) < wide or top == tops[-1]): L[w] = np.abs((m-mids+180) % 360-180).argmin()
+    fx, fr = L >= 0, L < 0; T = np.zeros((len(q), len(mids))); T[np.nonzero(fx)[0], L[fx]] = 1; K = (sparse.diags(np.asarray(A.sum(1)).ravel()+1e-7)-A).tocsc(); T[fr] = splu(K[fr][:, fr].tocsc()).solve(-(K[fr][:, fx]@T[fx])); T = np.clip(T, 0, 1); lost = T.sum(1) < .2; T[lost] = np.eye(len(mids))[np.abs((way[lost][:, None]-mids+180) % 360-180).argmin(1)]; T /= T.sum(1, keepdims=True); say('leaves', [int((L == i).sum()) for i in range(len(mids))], 'shared', int(fr.sum())); return T, L, way
+def layers(q, way, v, low, high):
+    """the same value for every layer of cloth at one height and in one direction, so a lining never slips through its outside. v: (points, values)"""
+    from scipy.ndimage import gaussian_filter, map_coordinates
+    v = np.asarray(v, float).reshape(len(q), -1); n = int((high-low)/.005)+2; a, u = (way+180)/3, (q[:, 1]-low)/.005; w = np.c_[v, np.ones(len(q))]; m = np.zeros((n, 120, w.shape[1])); np.add.at(m, (np.clip(np.rint(u).astype(int), 0, n-1), np.rint(a).astype(int) % 120), w); m = [gaussian_filter(m[..., i], 1.2, mode=('nearest', 'wrap')) for i in range(w.shape[1])]; return np.stack([map_coordinates(k/np.maximum(m[-1], 1e-6), [np.clip(u, 0, n-1), a], order=1, mode='grid-wrap') for k in m[:-1]], 1)
+def thicken(p, where, least=.005):
+    """a sheet thinner than this is pushed apart a little. Otherwise its lining comes through the front as soon as the triangles get larger"""
+    import trimesh; from trimesh.ray.ray_pyembree import RayMeshIntersector
+    N = p.normals(p.P); ix = np.nonzero(where)[0]; g = trimesh.Trimesh(p.P, p.F, process=False); o = p.P[ix]-N[ix]*2e-4; at, ray, tri = RayMeshIntersector(g).intersects_location(o, -N[ix], multiple_hits=False); d = np.linalg.norm(at-o[ray], axis=1); ok = (d < least) & ((g.face_normals[tri]*-N[ix][ray]).sum(1) > .3); q = np.zeros(len(p.P)); q[ix[ray[ok]]] = (least-d[ok])/2; soft = np.maximum(p.soften(q, 4), q*.5); p.P = p.P+N*soft[:, None]; say('thicker', int(ok.sum()), 'points, by up to', round(float(soft.max())*1e3, 1), 'mm'); return soft
+def rod(F, name, a, b, r, color, bone, sides=5):
+    """a straight thin cord from a to b"""
+    a, b = v3(*a), v3(*b); d = unit(b-a); u = unit(np.cross(d, v3(.3, .9, .1))); w = np.cross(d, u); t = np.arange(sides)*2*np.pi/sides; c = np.cos(t)[:, None]*u+np.sin(t)[:, None]*w; P = np.concatenate([a+c*r, b+c*r]); i = np.arange(sides); j = (i+1) % sides; T = np.concatenate([np.stack([i, j, j+sides], 1), np.stack([i, j+sides, i+sides], 1)]); T = T if ((np.cross(P[T[:, 1]]-P[T[:, 0]], P[T[:, 2]]-P[T[:, 0]])*(P[T].mean(1)-(a+b)/2)).sum(1)).mean() > 0 else T[:, ::-1]; n = len(P); col = np.tile(np.array(color, float), (n, 1))
+    p = Part(name, tris=len(T), texel=.6, data=dict(S=P.copy(), P=P, F=T, C=np.zeros((len(T), 3, 2)), col=col, rou=np.full(n, .7), met=np.zeros(n), base=np.full((8, 8, 3), .5, np.float32), mr=np.full((8, 8, 3), .5, np.float32))); p.tint = np.concatenate([col, np.ones((n, 1))], 1).astype(np.float32); p.bone = bone; p.binder = None; F.parts.append(p); return p
 def unseen(p, where, low=-.30, rays=140):
     """of the points in `where`: those from which no straight line leads out to eyes at about the same height or higher"""
     from embreex import rtcore_scene as rtcs; from embreex.mesh_construction import TriangleMesh
