@@ -32,7 +32,7 @@ A five-a-side, three-lane hero battle played in first person in the Quest browse
 1. **What the players asked for and does not exist yet:** new bodies for the jungle creeps and the river boss (being built), and a hero of the forest who calls walking trees and can step out of the ground anywhere on the map (begun).
 2. **Bodies for the others.** The sculpts are made, each needs a recipe (section 4): the creeps badger, goblin, fox and hexer (they replace footman, acolyte, husk and priest), then wrenna, cindra and maelis. Fourteen sculpted weapons are ready too. Tamaya has no new sculpt.
 3. **A small thing the artists left:** from more than 17 m away Marina's face is a little blotchy.
-4. **Balance.** Over 240 matches between bots Tamaya wins 60% and Wrenna 59%, Solenne and Gigi 40%; everybody else is between 44 and 55. The two sides are even: 132 to 148 over 280 matches.
+4. **Balance.** Over 240 matches between bots Wrenna wins 63% and Cindra 58%, Maelis 40%, Solenne and Gigi 42%; everybody else is between 46 and 55. Since the rules of 23 December the side of the player also wins about 60% of the matches between bots on the middle level (before that it was even, 132 to 148). Nobody knows yet why.
 5. Trees, rocks and bushes are still from a free pack.
 
 ## 2. Run it and test it
