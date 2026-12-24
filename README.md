@@ -63,6 +63,7 @@ tests/home.mjs tests/basics.mjs          the fountain and the way out, and the o
 tests/cloak.mjs                          Sable: who sees them, blows from behind and the smoke, also with no graphics
 tests/sound.mjs                          every sound the game asks for is there and has a level
 tests/paint.mjs                          every figure wears its own paint and keeps its head far away
+tests/woods.mjs                          the trees you see stand where the rules know them, and you can walk under them
 tests/net.mjs                            the game starts although the Wi-Fi drops out for a moment
 tests/headset.mjs tests/flat.mjs         plays through an emulated Quest 3, then mouse, keys and touch
 tests/heroes.mjs tests/light.mjs         every hero through every power, and how much each one flashes
@@ -72,7 +73,7 @@ The browser tests need `playwright-core` and Chrome; the headset one uses `iwer.
 
 ## Credits
 
-- Base bodies, outfits, hair, motion library, trees and rocks: **Quaternius** (quaternius.com), CC0. Weapons, armour, creatures, buildings, painting and hero designs on top are made for this game.
-- The new bodies of ten heroes, the beasts of the wood and the soldiers of the lanes: original designs. The concept pictures and the rough sculpts come from image and 3D generators; the skeletons, cloth, painting and motions are the work of `tools/art`. The other heroes will follow.
+- Tamaya's body, outfit and hair, and the library that part of the motions come from: **Quaternius** (quaternius.com), CC0. Weapons, creatures, buildings, woods, painting and hero designs are made for this game.
+- The new bodies of ten heroes, the beasts of the wood and the soldiers of the lanes: original designs. The concept pictures and the rough sculpts come from image and 3D generators; the skeletons, cloth, painting and motions are the work of `tools/art`. Tamaya will follow.
 - Sounds, music and voices: made with **ElevenLabs** from the descriptions in `tools/sounds/prompts.mjs`. The voices are invented, not copies of real people.
 - three.js (MIT). Fonts: Grenze and Barlow (SIL Open Font License).

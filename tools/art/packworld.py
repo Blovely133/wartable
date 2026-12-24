@@ -30,9 +30,10 @@ def splat(M, P, R, O):
             for u in range(max(0, a), min(n-1, c)+1):
                 q = ((u+.5-x)**2+(v+.5-y)**2)*k
                 if q < 4: M[v, u] += o*math.exp(-q*1.1)
+LEAF = .048          # one speck of shadow for so many square metres of leaves
 def light():
     import time; t0 = time.time()
-    D = pickle.load(open(W_+'nature.pkl', 'rb')); T = D['place']; H = np.load(W_+'height.npy'); S = np.zeros((N, N), np.float32); A4 = np.zeros((N//4, N//4), np.float32); hat = lambda x, z: rmap(H, np.float32(x/U+HALF).reshape(-1, 1), np.float32(z/U+HALF).reshape(-1, 1), cv2.INTER_LINEAR)[:, 0]*U; g = np.random.default_rng(1)
+    D = pickle.load(open(W_+'forest.pkl', 'rb')); T = D['place']; H = np.load(W_+'height.npy'); S = np.zeros((N, N), np.float32); A4 = np.zeros((N//4, N//4), np.float32); hat = lambda x, z: rmap(H, np.float32(x/U+HALF).reshape(-1, 1), np.float32(z/U+HALF).reshape(-1, 1), cv2.INTER_LINEAR)[:, 0]*U; g = np.random.default_rng(1)
     def cast(P, r, op, soft=.02, ao=0., aor=.9):
         """P: world points in metres"""
         t = np.maximum(P[:, 1]-hat(P[:, 0], P[:, 2]), 0)/KEY[1]
@@ -44,13 +45,13 @@ def light():
         a, b, c = V[I[:, 0]], V[I[:, 1]], V[I[:, 2]]; ar = np.linalg.norm(np.cross(b-a, c-a), axis=1)/2; n = np.maximum(1, np.round(ar/per).astype(int)); n = np.minimum(n, 400); k = np.repeat(np.arange(len(I)), n); u, v = g.random(len(k)), g.random(len(k)); f = u+v > 1; u[f], v[f] = 1-u[f], 1-v[f]; return a[k]+(b[k]-a[k])*u[:, None]+(c[k]-a[k])*v[:, None]
     PT = {}
     for i, k in enumerate(D['kinds']):
-        m = D['mesh'][k][0]; F = m['I'].reshape(-1, 3); leaf = np.isin(m['L'][F[:, 0]], (3, 4, 5, 6)); PT[i] = (pts(m['V'], F[leaf], .055) if leaf.any() else np.zeros((0, 3)), pts(m['V'], F[~leaf], .02) if (~leaf).any() else np.zeros((0, 3)))
+        m = D['mesh'][k][0]; F = m['I'].reshape(-1, 3); lay = m['L'][F[:, 0]]; leaf = np.isin(lay, (3, 4, 5, 6, 8, 9)); small = k in ('bush', 'fern', 'plant'); one = np.zeros((0, 3)); PT[i] = (pts(m['V'], F[leaf], LEAF if not small else .012) if leaf.any() else one, pts(m['V'], F[~leaf], .02) if (~leaf).any() else one)          # the closed cores of the crowns count as leaves
     for t in T:
         i = int(t[4]); s, c = math.sin(t[2]), math.cos(t[2]); base = np.array([t[0]*U, float(hat(np.array([t[0]*U]), np.array([t[1]*U]))[0])-.05, t[1]*U]); rock = D['kinds'][i].startswith('rock'); small = D['kinds'][i] in ('bush', 'fern', 'plant')
         for j, P in enumerate(PT[i]):
             if not len(P): continue
             q = P*t[3]; q = np.stack([c*q[:, 0]+s*q[:, 2], q[:, 1], -s*q[:, 0]+c*q[:, 2]], 1)+base
-            if j == 0: cast(q, .11 if not small else .06, .24 if not small else .3, .012, .010 if not small else .03, 3.)
+            if j == 0: cast(q, .11 if not small else .06, .24 if not small else .3, .012, .026 if not small else .008, 3.)
             else: cast(q, .065, .7, .006, .02 if not rock else .035, 2.5)
     M = json.load(open((_P.SITE+'/assets/map.json'))); kind = dict(tower1=0, tower2=0, tower3=0, rax=2, core=4, fountain=6)
     blds = [(BN[kind[b['kind']]+b['team']], b['x'], b['z'], face(b)) for b in M['buildings']]+[(BN[8+l[3]], l[0], l[1], l[2]) for l in lamps()]
@@ -76,11 +77,11 @@ def mips(img, srgb):
         if w <= 4 and h <= 4: return
         lin = cv2.resize(lin, (max(1, w//2), max(1, h//2)), interpolation=cv2.INTER_AREA)
 def astc(u, block, srgb, q='-medium'): cv2.imwrite((_P.TMP+'/w.png'), cv2.cvtColor(u, cv2.COLOR_RGBA2BGRA)); subprocess.run([ASTC, '-cs' if srgb else '-cl', (_P.TMP+'/w.png'), (_P.TMP+'/w.astc'), block, q, '-silent'], check=True); return open((_P.TMP+'/w.astc'), 'rb').read()[16:]
-def write(name, imgs, block, srgb=True, q=88, cover=False):
+def write(name, imgs, block, srgb=True, q=88, cover=False, leaves=None):
     """one texture, or an array when several images are given; all RGBA uint8"""
     L = [list(mips(i, srgb)) for i in imgs]
     if cover:      # keep leaves from thinning out in the distance
-        for m in L:
+        for m in [L[i] for i in leaves] if leaves else L:
             a0 = (m[0][..., 3] > 127).mean()
             for u in m[1:]:
                 a = u[..., 3].astype(np.float32); lo, hi = .5, 6.
@@ -91,14 +92,15 @@ def write(name, imgs, block, srgb=True, q=88, cover=False):
     head = json.dumps(dict(block=block, levels=lv, depth=len(imgs) if len(imgs) > 1 else 0)).encode(); head += b' '*((4-len(head) % 4) % 4); open(f'{WEB}/{name}.astc', 'wb').write(struct.pack('<I', len(head))+head+bytes(data)); s = np.vstack(imgs).copy(); s[..., 3] = np.maximum(s[..., 3], 2); al = s[..., 3].min() < 250; cv2.imwrite(f'{WEB}/{name}.webp', cv2.cvtColor(s, cv2.COLOR_RGBA2BGRA) if al else cv2.cvtColor(s[..., :3], cv2.COLOR_RGB2BGR), [cv2.IMWRITE_WEBP_QUALITY, q]); print(name, 'x', len(imgs), imgs[0].shape[:2], 'astc', len(data)//1024, 'KB webp', os.path.getsize(f'{WEB}/{name}.webp')//1024, 'KB')
 def u8(a): return np.uint8(np.clip(a*255+.5, 0, 255))
 def rgba(c, a=None): return np.dstack([u8(c), u8(a) if a is not None else np.full(c.shape[:2], 255, np.uint8)])
-def main(tex=True, bake=True):
-    B = Bin(); J = {}; D = pickle.load(open(W_+'nature.pkl', 'rb')); blds = light() if bake else None; H = np.load(W_+'height.npy'); J['height'] = [B.add(np.round(H*1500).astype(np.int16)), 151]; J['place'] = [B.add(D['place'].astype(np.float32)), len(D['place'])]; J['kinds'] = []; J['lamps'] = [[round(v, 3) for v in l] for l in lamps()]
+def main(tex=True, bake=True, woods=False):
+    """woods: only what the forest changes, that is its paint, the light on the ground and world.bin/json"""
+    B = Bin(); J = {}; D = pickle.load(open(W_+'forest.pkl', 'rb')); blds = light() if bake else None; H = np.load(W_+'height.npy'); J['height'] = [B.add(np.round(H*1500).astype(np.int16)), 151]; J['place'] = [B.add(D['place'].astype(np.float32)), len(D['place'])]; J['kinds'] = []; J['lamps'] = [[round(v, 3) for v in l] for l in lamps()]
     def mesh(V, N_, UV, extra, lods, uvs=8.):
         c = (V.max(0)+V.min(0))/2; S = float(np.abs(V-c).max())*1.0001; n = len(V); p = np.zeros((n, 4), np.int16); p[:, :3] = np.round((V-c)/S*32767); nn = np.zeros((n, 4), np.int8); nn[:, :3] = np.round(N_/np.maximum(np.linalg.norm(N_, axis=1, keepdims=True), 1e-6)*127); return dict(n=n, c=[round(float(x), 4) for x in c], s=S, p=B.add(p), nm=B.add(nn), uv=B.add(np.int16(np.clip(UV/uvs, -1, 1)*32767)), x=B.add(extra.astype(np.uint8)), lod=[[B.add(l.astype(np.uint16)), len(l)] for l in lods], us=uvs)
     for k in D['kinds']:
         lv = D['mesh'][k]; V = np.vstack([l['V'] for l in lv]); o = 0; ids = []
-        for l in lv: ids.append(l['I']+o); o += len(l['V'])
-        L = np.concatenate([l['L'] for l in lv]); ao = np.concatenate([l['ao'] for l in lv]); sw = np.concatenate([l['sw'] for l in lv]); J['kinds'].append(dict(name=k, **mesh(V, np.vstack([l['N'] for l in lv]), np.vstack([l['U'] for l in lv]), np.stack([L, ao*255, sw*255, 0*L], 1), ids)))
+        for l in lv: ids += [l['I'][:l['cut']]+o, l['I'][l['cut']:]+o] if not o else [l['I']+o]; o += len(l['V'])          # near: what is solid, what is cut out; middle: all of it
+        L = np.concatenate([l['L'] for l in lv]); w = np.concatenate([l['w'] for l in lv]); ao = np.concatenate([l['ao'] for l in lv]); sw = np.concatenate([l['sw'] for l in lv]); J['kinds'].append(dict(name=k, thin=int(lv[1]['cut'] < len(lv[1]['I'])), **mesh(V, np.vstack([l['N'] for l in lv]), np.vstack([l['U'] for l in lv]), np.stack([L, ao*255, sw*255, w*255], 1), ids)))
     J['builds'] = {}; big = [n for n in BN if not n.startswith(('fountain', 'lamp', 'rubble'))]; small = [n for n in BN if n not in big]; T = []
     for n in BN:
         if not os.path.exists(f'{OUT}/{n}.pkl'): print('missing', n); continue
@@ -108,14 +110,15 @@ def main(tex=True, bake=True):
         w = (o['bi'][vs]*0+(o['bi'][vs] == 2)*o['bw'][vs]*255).max(1); spin = ((o['bi'][vs] == 1)*o['bw'][vs]).max(1) > .5; J['builds'][n] = dict(**mesh(o['V'][vs], o['N'][vs], uv, np.stack([np.full(len(vs), lay), np.clip(o['ao'][vs], 0, 1)*255, w, spin*255], 1), [mp[l] for l in L], 1.), muzzle=o['meta'].get('muzzle', 2))
     if blds: J['at'] = [[n, round(float(x), 3), round(float(z), 3), round(float(r), 4)] for n, x, z, r in blds]; json.dump(J['at'], open(W_+'at.json', 'w'))
     else: J['at'] = json.load(open(W_+'at.json'))
-    if tex:
+    if woods: write('nature', [rgba(l[..., :3], l[..., 3]) for l in D['layers']], '6x6', cover=True, leaves=(3, 4, 5, 6))
+    elif tex:
         q = [np.zeros((1024, 1024, 4), np.uint8) for _ in range(len(big)+(len(small)+3)//4)]
         for i, n in enumerate(big):
             if os.path.exists(f'{OUT}/{n}.pkl'): q[i] = pickle.load(open(f'{OUT}/{n}.pkl', 'rb'))['tex']
         for i, n in enumerate(small):
             if os.path.exists(f'{OUT}/{n}.pkl'): t = pickle.load(open(f'{OUT}/{n}.pkl', 'rb'))['tex']; y, x = 512*(i//2 % 2), 512*(i % 2); q[len(big)+i//4][y:y+512, x:x+512] = t
         write('builds', q, '8x8')
-        write('tiles', [rgba(*(lambda a: (a[..., :3], a[..., 3]*.98+.02))(np.load(W_+n+'.npy').astype(np.float32))) for n in ('grass', 'dirt', 'paving', 'basalt', 'mud', 'litter', 'cliff')], '8x8', q=84); write('nature', [rgba(l[..., :3], l[..., 3]) for l in D['layers']], '6x6', cover=True); m = np.load(W_+'macro.npy'); write('macro', [rgba(m)], '8x8', q=90); s = cv2.cvtColor(cv2.imread(W_+'splat.png', -1), cv2.COLOR_BGRA2RGBA); write('splat', [s], '6x6', srgb=False, q=92)
-        l = np.load(W_+'light.npy'); write('light', [rgba(np.dstack([l[..., 0], l[..., 1], 0*l[..., 0]]))], '8x8', srgb=False, q=90)
+        write('tiles', [rgba(*(lambda a: (a[..., :3], a[..., 3]*.98+.02))(np.load(W_+n+'.npy').astype(np.float32))) for n in ('grass', 'dirt', 'paving', 'basalt', 'mud', 'litter', 'cliff')], '8x8', q=84); write('nature', [rgba(l[..., :3], l[..., 3]) for l in D['layers']], '6x6', cover=True, leaves=(3, 4, 5, 6)); m = np.load(W_+'macro.npy'); write('macro', [rgba(m)], '8x8', q=90); s = cv2.cvtColor(cv2.imread(W_+'splat.png', -1), cv2.COLOR_BGRA2RGBA); write('splat', [s], '6x6', srgb=False, q=92)
+    if tex and bake or woods: l = np.load(W_+'light.npy'); write('light', [rgba(np.dstack([l[..., 0], l[..., 1], 0*l[..., 0]]))], '8x8', srgb=False, q=90)
     open(f'{WEB}/world.bin', 'wb').write(B.b); json.dump(J, open(f'{WEB}/world.json', 'w'), separators=(',', ':')); print('world', len(B.b)//1024, 'KB', 'lamps', len(J['lamps']), 'at', len(J['at']))
-if __name__ == '__main__': main('-m' not in sys.argv, '-l' not in sys.argv)
+if __name__ == '__main__': main('-m' not in sys.argv, '-l' not in sys.argv, '-w' in sys.argv)
