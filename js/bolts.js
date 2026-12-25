@@ -1,7 +1,7 @@
 // Lightning. The crooked shape of a stroke is written once, as a few strips of light; from then on the graphics card alone brightens it, lets it drift and fades it out.
 // Built to be easy on the eyes: a stroke brightens once and softly, and strokes that come close together share one brightening, so that a crowd of them pulses twice a second at most.
-import { THREE, G } from './gfx.js';
-const SEG = 12, STRIPS = 160, F = 12, rnd = (a, b) => a + Math.random() * (b - a), clamp = v => v < 0 ? 0 : v > 1 ? 1 : v;
+import { THREE, G, SOFT } from './gfx.js';
+export const SEG = 12; const STRIPS = 224, F = 16, SKY = [.24, .50, 1.10], rnd = (a, b) => a + Math.random() * (b - a), clamp = v => v < 0 ? 0 : v > 1 ? 1 : v;
 /** seconds: how long a stroke takes to brighten, how long after it the next may begin, and how long any two of them must last. While one brightens others may join it: later than that the eye would see two */
 const RISE = .08, GAP = .35, PAIR = 1.05;
 /** how bright a stroke is, a seconds after it began. The strips do the same sum for themselves */
@@ -11,19 +11,19 @@ const M = new Float32Array(SEG * 6 + 3), B = new Float32Array(SEG * 6 + 3), X = 
 /** bends the stretch between joints i and j, then both halves of it, down to single steps */
 function bend(P, i, j, s) { if (j - i < 2) return; const m = i + j + (Math.random() < .5) >> 1, k = (m - i) / (j - i), p = rnd(-s, s), q = rnd(-s, s); for (let c = 0; c < 3; c++) P[m * 3 + c] = P[i * 3 + c] * (1 - k) + P[j * 3 + c] * k + X[c] * p + Y[c] * q; bend(P, i, m, s * .55); bend(P, m, j, s * .55); }
 /** a crooked line of n steps from a to b, put into P from joint o on. s: how far it strays, as a share of its length */
-function line(P, ax, ay, az, bx, by, bz, n, s, o = 0) {
+export function line(P, ax, ay, az, bx, by, bz, n, s, o = 0) {
   const dx = bx - ax, dy = by - ay, dz = bz - az, L = Math.hypot(dx, dy, dz) || 1, h = Math.hypot(dx, dz); if (h > L * .02) { X[0] = dz / h; X[2] = -dx / h; } else { X[0] = 1; X[2] = 0; } X[1] = 0; Y[0] = dy * X[2] / L; Y[1] = (dz * X[0] - dx * X[2]) / L; Y[2] = -dy * X[0] / L;
   const i = o * 3, j = i + n * 3; P[i] = ax; P[i + 1] = ay; P[i + 2] = az; P[j] = bx; P[j + 1] = by; P[j + 2] = bz; bend(P, o, o + n, s * L); return L;
 }
 const VS = /* glsl */`
-attribute vec4 aP, aD, aK; uniform vec4 clip; uniform float now, near; varying vec2 vS; varying float vG;
-void main(){ // aP: where, and when it lights up. aD: which way it runs, as long as it may drift, and half its width. aK: how long it fades, how bright, which side and how soft, and when the whole strip is over
-  if (now > aK.w) { gl_Position = vec4(2., 2., 2., 1.); return; } float a = now - aP.w, soft = abs(aK.z) - 1.; vec3 p = aP.xyz; p += length(aD.xyz) * (.3 + 2. * clamp(a, 0., .7)) * sin(p.yzx * 1.9 + now * vec3(2.3, 1.7, 2.9));
-  vec4 w = modelMatrix * vec4(p, 1.); vec3 f = cameraPosition - w.xyz, r; float d = length(f), s = length(modelMatrix[0].xyz), want = min(aD.w * s * (near > .5 ? 1. : 1.7), d * mix(.02, .4, soft)), wide = max(want, d * .0012); r = cross(normalize(mat3(modelMatrix) * aD.xyz), f / d); r /= max(length(r), .25); // a line thinner than a pixel would shimmer: draw it wider and dimmer. And none is a pillar before your eyes
-  vG = aK.y * smoothstep(0., ${RISE.toFixed(3)}, a) * pow(1. - clamp((a - ${RISE.toFixed(3)}) / aK.x, 0., 1.), 1.5) * want / wide; if (near > .5) vG *= mix(smoothstep(.2, .9, d), smoothstep(.9, 2.8, d), soft) * exp(-d * .010); if (clip.w > 0.) vG *= 1. - smoothstep(clip.w, clip.w + .1, distance(w.xz, clip.xz));
+attribute vec4 aP, aD, aK, aC; uniform vec4 clip; uniform float now, near; varying vec2 vS; varying float vG; varying vec4 vC;
+void main(){ // aP: where, and when it lights up. aD: which way it runs, as long as it may drift, and half its width. aK: how long it fades, how bright, which side and how soft, and when the whole strip is over. aC: its colour, and how long it stays before it fades (-1 less: with a dark core). A fading time below 0: it lights up quickly
+  if (now > aK.w) { gl_Position = vec4(2., 2., 2., 1.); return; } float a = now - aP.w, rise = aK.x < 0. ? .025 : ${RISE.toFixed(3)}, soft = abs(aK.z) - 1., dark = step(aC.w, -.5), hold = mix(aC.w, -1. - aC.w, dark), head = exp(-pow((a - .045) / .035, 2.)) * (1. - soft * .6); vC = vec4(aC.rgb, dark); vec3 p = aP.xyz; p += length(aD.xyz) * (.3 + 2. * clamp(a, 0., .7)) * sin(p.yzx * 1.9 + now * vec3(2.3, 1.7, 2.9));
+  vec4 w = modelMatrix * vec4(p, 1.); vec3 f = cameraPosition - w.xyz, r; float d = length(f), s = length(modelMatrix[0].xyz), want = min(aD.w * (1. + .9 * head) * s * (near > .5 ? 1. : 1.7), d * mix(.02, .4, soft)), wide = max(want, d * .0012); r = cross(normalize(mat3(modelMatrix) * aD.xyz), f / d); r /= max(length(r), .25); // a line thinner than a pixel would shimmer: draw it wider and dimmer. And none is a pillar before your eyes
+  vG = aK.y * smoothstep(0., rise, a) * pow(1. - clamp((a - rise - hold) / abs(aK.x), 0., 1.), 1.5) * (1. + .5 * head) * want / wide; if (near > .5) vG *= mix(smoothstep(.2, .9, d), smoothstep(.9, 2.8, d), soft) * exp(-d * .010); if (clip.w > 0.) vG *= 1. - smoothstep(clip.w, clip.w + .1, distance(w.xz, clip.xz));
   vS = vec2(sign(aK.z), soft); gl_Position = projectionMatrix * viewMatrix * vec4(w.xyz + r * sign(aK.z) * wide, 1.); gl_Position.z -= .0012 * gl_Position.w;
 }`, FS = /* glsl */`
-varying vec2 vS; varying float vG; void main(){ float q = 1. - abs(vS.x); vec3 c = mix(mix(vec3(.24,.50,1.10), vec3(.90,.96,1.10), smoothstep(.40, .95, q)) * smoothstep(0., .75, q), vec3(.30,.55,1.05) * pow(q, 2.2), vS.y); gl_FragColor = vec4(pow(c * vG, vec3(2.2)), 1.);
+varying vec2 vS; varying float vG; varying vec4 vC; void main(){ float q = 1. - abs(vS.x), core = smoothstep(.40, .95, q); vec3 hot = mix(vC.rgb, vec3(.96,1.,1.04) * max(max(vC.r, vC.g), max(vC.b, 1.)), .88), c = mix(mix(vC.rgb, hot, core * (1. - vC.w)) * smoothstep(0., .75, q) * (1. - vC.w * core), vC.rgb * pow(q, 2.2), vS.y); gl_FragColor = vec4(pow(c * vG, vec3(2.2)), min(1., vG) * vC.w * (1. - vS.y) * smoothstep(.30, .75, q) * .9);
 #include <colorspace_fragment>
 }`;
 /** how long the light takes from one to the next in a chain */
@@ -31,26 +31,26 @@ export const HOP_T = .03;
 export class Bolts {
   constructor(board) {
     this.board = board; const n = STRIPS * (SEG + 1) * 2, b = this.buf = new THREE.InterleavedBuffer(new Float32Array(n * F).fill(-9), F).setUsage(THREE.DynamicDrawUsage), g = new THREE.BufferGeometry(), I = new Uint16Array(STRIPS * SEG * 6); for (let i = 0; i < STRIPS * SEG; i++) { const v = (i + (i / SEG | 0)) * 2; I.set([v, v + 1, v + 2, v + 2, v + 1, v + 3], i * 6); }
-    ['aP', 'aD', 'aK'].forEach((k, i) => g.setAttribute(k, new THREE.InterleavedBufferAttribute(b, 4, i * 4))); g.setIndex(new THREE.BufferAttribute(I, 1)); this.m = new THREE.Mesh(g, new THREE.ShaderMaterial({ name: 'bolts', uniforms: { clip: G.clip, now: { value: 0 }, near: { value: 0 } }, vertexShader: VS, fragmentShader: FS, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide })); this.m.frustumCulled = false; this.m.visible = false; this.m.renderOrder = 7; board.add(this.m);
+    ['aP', 'aD', 'aK', 'aC'].forEach((k, i) => g.setAttribute(k, new THREE.InterleavedBufferAttribute(b, 4, i * 4))); g.setIndex(new THREE.BufferAttribute(I, 1)); this.m = new THREE.Mesh(g, new THREE.ShaderMaterial({ name: 'bolts', uniforms: { clip: G.clip, now: { value: 0 }, near: { value: 0 } }, vertexShader: VS, fragmentShader: FS, transparent: true, depthWrite: false, ...SOFT, side: THREE.DoubleSide })); this.m.frustumCulled = false; this.m.visible = false; this.m.renderOrder = 7; board.add(this.m);
     this.next = 0; this.todo = []; this.skies = []; this.pools = Array.from({ length: 16 }, () => ({ x: 0, y: 0, z: 0, t: -9, life: 1, r: 1, s: 1, g: 0 })); this.np = 0; this.now = 0; this.clear();
   }
   /** forgets everything. It is still drawn for a second, empty, so that the first stroke of a match finds its shader ready and does not halt the picture */
-  clear() { this.until = this.now + 1; this.beat = this.last = -9; this.crowd = 0; this.todo.length = this.skies.length = 0; for (const p of this.pools) p.t = -9; const A = this.buf.array; for (let i = F - 1; i < A.length; i += F) A[i] = -9; this.buf.addUpdateRange(0, A.length); this.buf.needsUpdate = true; }
+  clear() { this.until = this.now + 1; this.beat = this.last = -9; this.crowd = 0; this.todo.length = this.skies.length = 0; for (const p of this.pools) p.t = -9; const A = this.buf.array; for (let i = 11; i < A.length; i += F) A[i] = -9; this.buf.addUpdateRange(0, A.length); this.buf.needsUpdate = true; }
   /** When a stroke that is asked for now may light up: together with the last ones, each a little (step) after the other, or a beat later. More of them at once make each one's glow a little weaker: see dim */
   when(step = 0) { const n = this.now; if (n > this.beat + RISE) { const t = Math.max(n, this.beat + GAP, this.last + PAIR); this.last = this.beat; this.beat = t; this.crowd = 0; } else this.crowd++; return Math.max(n, this.beat + Math.min(RISE, step * this.crowd)); }
   get dim() { return 1 / Math.sqrt(1 + this.crowd * .6); }
   /** does f when the clock gets to t */
   at(t, f) { this.todo.push({ t, f }); }
-  /** Hands twelve steps of P to the graphics card, taking every by-th joint from joint o on. It lights up from its first joint to its last in run seconds. Width w and brightness g go from their first value to their second */
-  strip(P, o, by, t, run, life, w0, w1, g0, g1, soft, drift) {
-    const A = this.buf.array, end = t + run + RISE + life; let k = this.next++ % STRIPS * (SEG + 1) * 2 * F; this.buf.addUpdateRange(k, (SEG + 1) * 2 * F); this.buf.needsUpdate = true; if (end > this.until) this.until = end;
+  /** Hands twelve steps of P to the graphics card, taking every by-th joint from joint o on. It lights up from its first joint to its last in run seconds. Width w and brightness g go from their first value to their second. run below 0: from the last joint to the first. c: colour, hold: how long all of it stays lit after the light has reached its end (0: every place fades by itself), dark: light with a dark core, quick: every place lights up at once instead of softly, only for thin threads */
+  strip(P, o, by, t, run, life, w0, w1, g0, g1, soft, drift, c = SKY, hold = 0, dark = false, quick = false) {
+    const A = this.buf.array, long = Math.abs(run), end = t + long + RISE + hold + life; let k = this.next++ % STRIPS * (SEG + 1) * 2 * F; this.buf.addUpdateRange(k, (SEG + 1) * 2 * F); this.buf.needsUpdate = true; if (end > this.until) this.until = end;
     for (let i = 0; i <= SEG; i++) {
-      const c = (o + i * by) * 3, p = i ? c - by * 3 : c, q = i < SEG ? c + by * 3 : c, u = i / SEG, dx = P[q] - P[p], dy = P[q + 1] - P[p + 1], dz = P[q + 2] - P[p + 2], l = drift / (Math.hypot(dx, dy, dz) || 1);
-      for (let m = -1; m < 2; m += 2) { A[k++] = P[c]; A[k++] = P[c + 1]; A[k++] = P[c + 2]; A[k++] = t + run * u; A[k++] = dx * l; A[k++] = dy * l; A[k++] = dz * l; A[k++] = w0 + (w1 - w0) * u; A[k++] = life; A[k++] = g0 + (g1 - g0) * u; A[k++] = m * (1 + soft); A[k++] = end; }
+      const n = (o + i * by) * 3, p = i ? n - by * 3 : n, q = i < SEG ? n + by * 3 : n, u = i / SEG, on = long * (run < 0 ? 1 - u : u), stay = hold ? hold + long - on : 0, dx = P[q] - P[p], dy = P[q + 1] - P[p + 1], dz = P[q + 2] - P[p + 2], l = drift / (Math.hypot(dx, dy, dz) || 1);
+      for (let m = -1; m < 2; m += 2) { A[k++] = P[n]; A[k++] = P[n + 1]; A[k++] = P[n + 2]; A[k++] = t + on; A[k++] = dx * l; A[k++] = dy * l; A[k++] = dz * l; A[k++] = w0 + (w1 - w0) * u; A[k++] = quick ? -life : life; A[k++] = g0 + (g1 - g0) * u; A[k++] = m * (1 + soft); A[k++] = end; A[k++] = c[0]; A[k++] = c[1]; A[k++] = c[2]; A[k++] = dark ? -1 - stay : stay; }
     }
   }
   /** a side arm that leaves P at joint j, l long, leaning along (dx, dy, dz) */
-  fork(P, j, dx, dy, dz, l, t, life, w, g) { const s = l / (Math.hypot(dx, dy, dz) || 1); j *= 3; line(B, P[j], P[j + 1], P[j + 2], P[j] + dx * s, P[j + 1] + dy * s, P[j + 2] + dz * s, SEG, .13); this.strip(B, 0, 1, t, .03, life, w, w * .2, g, g * .15, 0, .07); }
+  fork(P, j, dx, dy, dz, l, t, life, w, g, c, hold, quick) { const s = l / (Math.hypot(dx, dy, dz) || 1); j *= 3; line(B, P[j], P[j + 1], P[j + 2], P[j] + dx * s, P[j + 1] + dy * s, P[j + 2] + dz * s, SEG, .13); this.strip(B, 0, 1, t, .03, life, w, w * .2, g, g * .15, 0, .07, c, hold, false, quick); }
   /** out of the sky onto (x, y, z), h high: a stem with a thinner strand beside it, a few forks, and a soft glow round it. b: the lowest part of it, as a share of h, that gets half of all the bends */
   sky(x, y, z, t, h, b = .34, g = 1, life = .42) {
     const tx = x + rnd(-.13, .13) * h, tz = z + rnd(-.13, .13) * h, run = .03; for (const P of [B, M]) { const mx = x + (tx - x) * b + rnd(-.1, .1) * b * h, mz = z + (tz - z) * b + rnd(-.1, .1) * b * h; line(P, tx, y + h, tz, mx, y + b * h, mz, SEG, .07); line(P, mx, y + b * h, mz, x, y, z, SEG, .10, SEG); if (P === M) break; this.strip(B, 0, 1, t, run, life * .8, .03, .03, 0, g * .6, 0, .1); this.strip(B, SEG, 1, t + run, run, life * .8, .03, .03, g * .6, g * .6, 0, .1); }

@@ -1,0 +1,13 @@
+"""hands the finished gloves to the figure's sculptor:   python deliver.py [l] [r]"""
+import sys, pickle, numpy as np, os, turned; from place import BONES; from shapes import normals
+for s in sys.argv[1:] or ('l', 'r'):
+    r = pickle.load(open(f'glove_{s}.pkl', 'rb')); keep = {k: r[k] for k in ('V', 'F', 'N', 'C', 'base', 'mr', 'gl', 'col', 'rou', 'met', 'glow', 'W', 'joints', 'bend', 'tris', 'piece', 'names')}; V, F, W, J = r['V'], r['F'], r['W'], r['joints']
+    s_ = 1 if s == 'l' else -1; keep['bend'] = np.array(r['bend'], float); keep['bend'][0] = [.8286, .1208*s_, -.5441*s_, 39., 45.]
+    q = np.round(np.concatenate([V*1e6, np.asarray(r['piece'])[:, None]*1.], 1)).astype(np.int64); _, first, inv = np.unique(q, axis=0, return_index=True, return_inverse=True); inv = inv.ravel(); f = inv[F]; ok = (f[:, 0] != f[:, 1]) & (f[:, 1] != f[:, 2]) & (f[:, 0] != f[:, 2])          # points that lie in the same place become one
+    keep['F'], keep['C'] = f[ok], r['C'][ok]; n_ = inv[r['near']]; keep['near'] = n_[(n_[:, 0] != n_[:, 1]) & (n_[:, 1] != n_[:, 2]) & (n_[:, 0] != n_[:, 2])]
+    for k in ('V', 'N', 'col', 'rou', 'met', 'glow', 'W', 'piece'): keep[k] = np.asarray(r[k])[first]
+    Z = keep['N']; keep['N'] = np.asarray(r['M'])[first]          # what the game lights by itself is the big form; every small form is in the picture, as light and shade
+    r = dict(r, **keep); V, F, W, J = r['V'], r['F'], r['W'], r['joints']; q = keep['near']; a = V[q]; fn = np.cross(a[:, 1]-a[:, 0], a[:, 2]-a[:, 0]); e = np.sort(np.concatenate([q[:, [0, 1]], q[:, [1, 2]], q[:, [2, 0]]]), 1); print('few triangles', len(q), 'on', len(np.unique(q)), 'points, open edges', int((np.unique(e, axis=0, return_counts=True)[1] != 2).sum()), 'volume %.4f m3' % (np.einsum('ij,ij->', a[:, 0], fn)/6), 'light the right way %.3f' % ((fn*keep['N'][q].sum(1)).sum(1) > 0).mean())
+    # what he relies on: closed, outside counter-clockwise, wrist in the origin, every point on one bone
+    e = np.sort(np.concatenate([F[:, [0, 1]], F[:, [1, 2]], F[:, [2, 0]]]), 1); _, c = np.unique(e, axis=0, return_counts=True); vol = np.einsum('ij,ij->', V[F[:, 0]], np.cross(V[F[:, 1]], V[F[:, 2]]))/6; print(s, len(F), 'triangles', 'open edges', int((c != 2).sum()), 'volume %.4f m3' % vol, 'reach', V.min(0).round(3), V.max(0).round(3), 'weights one bone each:', bool((W.max(1) == 1).all() and (W.sum(1) == 1).all()), 'normals agree %.3f' % ((normals(V, F)*Z).sum(1) > .5).mean(), 'light on', round(float((r['gl'] > .5).mean()), 4), 'of the picture')
+    keep = turned.add(keep, s == 'l'); out = BONES+f'glove_{s}.pkl'; pickle.dump(keep, open(out+'.new', 'wb')); os.replace(out+'.new', out); print(out, round(os.path.getsize(out)/1e6), 'MB')

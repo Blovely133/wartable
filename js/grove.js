@@ -9,7 +9,7 @@ export function vineShape(sides = 6, steps = 24, thorns = 12) {
   const g = new THREE.InstancedBufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setIndex(I); return g;
 }
 /** what is solid stands in the same light and the same haze as the field round it. c: its own colour as it should look on the screen */
-const STAND = /* glsl */`
+export const STAND = /* glsl */`
 uniform sampler2D lightMap; const vec3 KEY = vec3(-.601, .621, .501);
 vec4 stand(vec3 c, vec3 N, vec3 w, float shine){
   float d = distance(w, cameraPosition), up = N.y * .5 + .5, li = near > .5 ? .55 + .45 * texture2D(lightMap, w.xz / 105. + .5).r : 1.; vec3 o = c * (mix(vec3(.42,.38,.44), vec3(.60,.64,.72), up) + vec3(.62,.54,.42) * max(dot(N, KEY), 0.)) * li + c * shine;

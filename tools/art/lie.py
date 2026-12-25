@@ -48,6 +48,7 @@ def rest(o, clip, ph, talk=None):
     for sd, (u, l, h) in zip('LR', ARM): told['arm'+sd] = s.settle(u, [u, l], l, .02, 45); told['fore'+sd] = s.settle(l, [h], h, .01, 60)
     for w in s.weapons:
         j = s.par[w]; m = s.pts([w]); c = s.V[m]-s.J[w]; far = c[np.linalg.norm(c, axis=1).argmax()]          # the end that sticks out furthest decides which way the wrist turns
+        if np.linalg.norm(far) < .03: continue          # only the hidden stand-in of somebody who throws with empty hands
         told[s.names[w]] = s.settle(j if j < 22 else s.par[j], [w], (w, far), .01, 75)
     s.turn = {k: v for k, v in s.turn.items() if np.linalg.norm(v) > .002}
     if talk: talk(s, before, told)

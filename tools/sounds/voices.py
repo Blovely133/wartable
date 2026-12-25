@@ -23,10 +23,12 @@ CAST = {
     'marina': (3, 0, 'start cast kill ult taunt death win'),                                        # every word clear, 190 Hz, silent pauses (-44 dB). Take 1 breaks off its last word, take 2 says "they're". The first order (voice_marina_first*) sang and echoed
     'gigi': (2, 0, 'start cast kill ult taunt death win'),                                          # silent pauses (-56 dB, the others -30 and -24) and the most even: 216 Hz, lines within 3.8 LU, the others 10.4 and 7.3
     'rowan': (1, 0, 'start cast kill ult taunt death win'),                                         # 60 Hz, silent pauses (-69 dB) and every line whole. Take 2 breaks off its last word, take 3 rings on for 317 ms
+    'bones': (2, 0, 'start cast kill ult taunt death win fire water earth air all'),                # every word clear, 107 Hz, dry (a line dies away in 94 ms) and more a gentleman telling a story than a ghost. Take 1 hurries and its lines are nearly 10 LU apart, take 3 rings on for 227 ms and has noise in its pauses (-17 dB)
     'herald': (2, 0, 'begin first slain fallen double triple tower_theirs tower_ours boss victory defeat'),  # the most even: lines within 1.5 LU. Take 1 breaks off its last word, take 3 echoes (520 ms)
 }
 DROP = {('cindra', 2): [14.6]}                                                                      # seconds: a loud gasp that is no part of "I only burn lower."
-PAUSE = {'tamaya': .3}                                                                              # the longest pause left inside a line: her "Three, two, oops!" took nearly four seconds
+PAUSE = {'tamaya': .3, 'bones': .5}                                                                 # the longest pause left inside a line: her "Three, two, oops!" took nearly four seconds, and he lets a whole one go by before he is rude
+ROUND = {'bones': (600, 8)}                                                                         # a creaking voice is a row of sharp pulses that the limiter would press on one by one. All-pass filters (Hz, how many) move the frequencies a little apart in time: the same sound, rounder pulses
 SR, HOP, LUFS, PEAK = 44100, 110, -17., -1.5; H = HOP / SR; amp = lambda d: 10 ** (d / 20)
 
 def script(): return json.loads(subprocess.run(['node', '--input-type=module', '-e', f"import {{ VOICES }} from 'file:///{HERE}/prompts.mjs'; console.log(JSON.stringify(Object.fromEntries(VOICES.map(v => [v.name, v.lines]))))"], capture_output=True, check=True).stdout.decode('utf8'))
@@ -98,6 +100,10 @@ def clip(x, a, b, before, after):
 def lower(y, semitones):
     """Slower and deeper together, like a tape: the one way down that adds nothing of its own."""
     r = Fraction(2 ** (semitones / 12)).limit_denominator(60); return resample_poly(y, r.numerator, r.denominator)
+def rounder(y, hz, n):
+    c = np.tan(np.pi * hz / SR); c = (c - 1) / (c + 1)
+    for _ in range(n): y = lfilter([c, 1], [1, c], y)
+    return y
 def finish(y, f):
     """Level, limit, encode, then measure what comes back out of the file, because mp3 moves the peaks a little."""
     top, aim, gain = PEAK - .4, LUFS, LUFS - loudness(y)
@@ -112,7 +118,7 @@ def make(names):
     def speak(who):
         take, down, keys = CAST[who]; x = read(f'{RAW}/voice_{who}_{take}.mp3'); at = split(x, lines[who], DROP.get((who, take), ()))[0]; x = sosfilt(hp, x); keys = keys.split(); assert len(keys) == len(at) == len(set(keys)), who; voice[who] = {}
         for k, (key, (a, b)) in enumerate(zip(keys, at)):
-            y = clip(x, a, b, at[k - 1][1] if k else 0, at[k + 1][0] - .004 if k < len(at) - 1 else len(x) / SR); y = shorten(y, PAUSE[who]) if who in PAUSE else y; y = lower(y, down) if down else y; l, p, r = finish(even(y), f'{OUT}/{who}_{key}.mp3'); voice[who][key] = dict(s=round(len(y) / SR, 2), t=lines[who][k]); print(f'{who + "_" + key:20} {a:6.2f}-{b:5.2f} s of take {take}, {len(y) / SR:4.2f} s {l:6.1f} LUFS {p:5.1f} dB peak (limiter {-r:4.1f})  {lines[who][k]}', flush=True)
+            y = clip(x, a, b, at[k - 1][1] if k else 0, at[k + 1][0] - .004 if k < len(at) - 1 else len(x) / SR); y = shorten(y, PAUSE[who]) if who in PAUSE else y; y = lower(y, down) if down else y; y = rounder(y, *ROUND[who]) if who in ROUND else y; l, p, r = finish(even(y), f'{OUT}/{who}_{key}.mp3'); voice[who][key] = dict(s=round(len(y) / SR, 2), t=lines[who][k]); print(f'{who + "_" + key:20} {a:6.2f}-{b:5.2f} s of take {take}, {len(y) / SR:4.2f} s {l:6.1f} LUFS {p:5.1f} dB peak (limiter {-r:4.1f})  {lines[who][k]}', flush=True)
     with ThreadPoolExecutor(4) as ex: list(ex.map(speak, names or CAST))
     voice = {w: voice[w] for w in CAST if w in voice}
     for f in set(os.listdir(OUT)) - {f'{w}_{k}.mp3' for w in voice for k in voice[w]}: os.remove(f'{OUT}/{f}'); print('removed', f)
@@ -154,7 +160,7 @@ def audition(names):
     lines, hear = script(), ears()
     for who in names or CAST:
         for t in (1, 2, 3):
-            x = read(f'{RAW}/voice_{who}_{t}.mp3'); e = level(x); at, P, sp = split(x, lines[who], DROP.get((who, t), ())); f = pitch(x, e, sp, *((45, 400) if who in ('garrun', 'maelis', 'sable', 'zeus', 'rowan') else (100, 900))); talk = sum(p[1] - p[0] for p in P if not p[2]) * H
+            x = read(f'{RAW}/voice_{who}_{t}.mp3'); e = level(x); at, P, sp = split(x, lines[who], DROP.get((who, t), ())); f = pitch(x, e, sp, *((45, 400) if who in ('garrun', 'maelis', 'sable', 'zeus', 'rowan', 'bones') else (100, 900))); talk = sum(p[1] - p[0] for p in P if not p[2]) * H
             gaps = [e[int((at[k][1] + .06) / H):int((at[k + 1][0] - .03) / H)] for k in range(len(at) - 1)]; noise = max(max(g) for g in gaps if len(g)) - sp; ring = np.median([(b - (np.flatnonzero(e[int(a / H):int(b / H)] > sp - 20)[-1] * H + int(a / H) * H)) * 1000 for a, b in at[:-1]]); stop = 10 * np.log10(np.mean(x[int(at[-1][1] * SR) - 441:int(at[-1][1] * SR)] ** 2) + 1e-10) - sp; loud = [loudness(x[int(a * SR):int(b * SR)]) for a, b in at]
             print(f'{who} {t}{" <" if CAST[who][0] == t else "  "} {f[0]:4.0f} Hz ({f[1]:.0f} to {f[2]:.0f}, {f[3] * 100:.0f}% voiced)  {sum(map(syllables, lines[who])) / talk:.1f} syl/s  pauses {noise:4.0f} dB  rings {ring:4.0f} ms  stops at {stop:4.0f} dB  lines within {max(loud) - min(loud):4.1f} LU', flush=True); sure = []
             for l, (a, b) in zip(lines[who], at):

@@ -18,8 +18,9 @@ def own(o):
     S[0] = [(1+wide)/2, 1, (1+deep)/2]; grip = max(.78, (h[0]*h[1]*h[1])**(1/3))
     for i, n in enumerate(names):
         if n in ('weapon', 'weapon2'): S[i] = [grip]*3
+        if n.startswith('f_'): S[i] = list(S[9 if n[2] == 'l' else 13])          # fingers with bones of their own stay in step with the hand they grow from
     # the body stands so far behind the eyes that its front begins where hers does when you look down
-    k = 1+(EYE/eye-1)*.65; own = np.isin(np.arange(len(names)), [i for i, n in enumerate(names) if i >= 22 and not n.startswith(('hair', 'nape', 'scalp', 'beard', 'braid', 'weapon'))]); hide = W(4, 5, 7, 8, 9, 11, 12, 13)+W(*[i for i in range(22, len(names)) if not own[i]]) > .3; P = V.copy()
+    k = 1+(EYE/eye-1)*.65; own = np.isin(np.arange(len(names)), [i for i, n in enumerate(names) if i >= 22 and not n.startswith(('hair', 'nape', 'scalp', 'beard', 'braid', 'weapon', 'f_'))]); hide = W(4, 5, 7, 8, 9, 11, 12, 13)+W(*[i for i in range(22, len(names)) if not own[i]]) > .3; P = V.copy()
     q = np.zeros_like(V); tot = np.zeros(len(V))
     for b in (0, 1, 2, 3, 6, 10):          # as the game will draw it: every bone scales what hangs on it about its own joint, and the joints that follow move along
         at = J[b].copy(); c = b

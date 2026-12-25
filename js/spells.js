@@ -18,7 +18,7 @@ function clouds(n = 128) {
   for (const v of R) { lo = Math.min(lo, v); hi = Math.max(hi, v); } for (let i = 0; i < A.length; i++) A[i] = (R[i] - lo) / (hi - lo) * 255;
   const t = new THREE.DataTexture(A, n, n, THREE.RedFormat); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true; t.needsUpdate = true; return t;
 }
-const HEAD = /* glsl */`
+export const HEAD = /* glsl */`
 uniform vec4 clip; uniform float time, near; uniform sampler2D map;
 /** thins out between a and b metres from your eyes, in the haze far away, and at the rim of the war table */
 float fair(vec3 w, float a, float b){ float d = distance(w, cameraPosition), k = near > .5 ? smoothstep(a, b, d) * exp(-d * .007) : 1.; return clip.w > 0. ? k * (1. - smoothstep(clip.w - .03, clip.w, distance(w.xz, clip.xz))) : k; }
@@ -270,7 +270,7 @@ export class Spells {
   frame(dt, sim, fp, inside) {
     this.near.value = +fp; const b = this.board, al = b.alpha; for (const p of [this.streams, this.waves, this.fires]) p.n = 0; for (const c of this.crowds) c.n = 0; this.inside = inside; for (const l of this.logs) l.visible = false;
     const on = this.on; this.on = []; const go = on.filter(e => { const r = e.f(e.t); e.t += dt; return r; }); this.on = go.concat(this.on);          // one of them may have started another
-    for (const q of sim.projs) if (q.vis === 27 || q.vis === 28) {
+    for (const q of sim.projs) if ((q.vis === 27 || q.vis === 28) && !b.looks.shots[q.vis]) {
       const x = q.px + (q.x - q.px) * al, z = q.py + (q.y - q.py) * al; q.age = (q.age || 0) + dt; if (q.vis === 27) { this.crest(x, b.hAt(x, z), z, q.dx, q.dy, q.r * 1.05, sm(q.age, 0, .18) * sm(q.left, 0, 2.5)); if (Math.random() < .8) { const k = rnd(-1, 1); b.spark(x - q.dy * k * q.r, b.hAt(x, z) + rnd(.3, 1.5), z + q.dx * k * q.r, q.dx * 5, rnd(1.5, 4), q.dy * 5, rnd(.35, .7), rnd(.18, .4), [1.6, .62, .16], 1); } }
       else { this.hand(q.src, v1); v2.set(x, b.hAt(x, z) + 1.5, z); this.stream(v1, v2, 1, .06, .16, 1); b.glow(x, v2.y, z, .75, [.3, .85, 1.15, .6]); if (Math.random() < .7) b.spark(x, v2.y, z, rnd(-1, 1), rnd(0, 1.5), rnd(-1, 1), .4, .3, [.45, 1, 1.25], 8); }
     }
