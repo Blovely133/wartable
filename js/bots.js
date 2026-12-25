@@ -80,11 +80,8 @@ function stalk(sim, u, foes, pals, hpf) {
   const r = t.radius + 1.3, back = { x: t.x - Math.sin(t.face) * r, y: t.y - Math.cos(t.face) * r }; if (d < u.rng + t.radius && Ab.behind(u, t)) { hit(u, t); return true; } if (d < 5 && cast(sim, u, 0, t, t)) return true;
   if (d < 2.2 && dist(u, back) < 1) hit(u, t); else go(sim, u, back.x + t.vx * .25, back.y + t.vy * .25); return true;
 }
-/** Where the smoke belongs: on two who still have something to cast, or over the one at the end of your knives, so that you vanish in it as well */
-function choke(sim, u, t, foes) {
-  if (!Ab.ready(u, 2)) return null; let best = null, n = 1; for (const e of foes) { if (dist(e, u) > 9) continue; let k = 0; for (const h of foes) if (dist(h, e) < 3.2 && loaded(h)) k++; if (k > n) { n = k; best = e; } } if (best) return best;
-  const d = dist(u, t); return d < 4 && (loaded(t) && t.hpf > .3 || u.hpf < .5) ? { x: (u.x + t.x) / 2, y: (u.y + t.y) / 2 } : null;
-}
+/** Is this the moment for the smoke? With two inside who still have something to cast, or with the one at the end of your knives, so that you vanish in it as well */
+const choke = (sim, u, t, foes) => { const r = Ab.info(u, 2).r - .8; return foes.filter(e => dist(e, u) < r && loaded(e)).length > 1 || dist(u, t) < 4 && (loaded(t) && t.hpf > .3 || u.hpf < .5); };
 /** Old Fenmaw has lifted his fists: whoever minds the ring walks out of it and stays out until they have come down. The easy ones seldom do */
 function duck(sim, u) {
   const b = sim.boss, d = b && b.slam > 0 ? dist(u, b) : 99, r = SLAM.r + .5; if (d > r + 3 || d > r && sim.inRange(u, b)) return false;
@@ -123,7 +120,7 @@ function escape(sim, u, e) {
     case 1: return cast(sim, u, 1, h);
     case 2: return cast(sim, u, 2, h) || d < 7 && cast(sim, u, 1, lead(sim, u, e, 99, .55));
     case 3: return cast(sim, u, 2, u, u) || cast(sim, u, 0, u) || cast(sim, u, 1, lead(sim, u, e, 21));
-    case 4: return !Ab.unseen(u) && cast(sim, u, 2, homeward(u, 1.5));
+    case 4: return !Ab.unseen(u) && cast(sim, u, 2, u);
     case 5: return cast(sim, u, 1, h) || cast(sim, u, 0, e, e);
     case 6: return d < 8 && cast(sim, u, 1, lead(sim, u, e, 99, .5));
     case 7: return leap(sim, u, h) || d < 12 && cast(sim, u, 1, e, e);
@@ -147,7 +144,7 @@ function combat(sim, u, t, foes, pals) {
     case 1: return d < 17 && (cluster >= 2 || t.stun > .4 || t.root > .4 || t.hpf < .5) && cast(sim, u, 3, { x: t.x + t.vx * .5, y: t.y + t.vy * .5 }) || d < u.rng + 1 && cast(sim, u, 2, u) || cast(sim, u, 0, lead(sim, u, t, 38)) || d < 4 && t.rng < 4 && cast(sim, u, 1, { x: 2 * u.x - t.x, y: 2 * u.y - t.y });
     case 2: return (cluster >= 2 || t.hpf < .65 || t.stun > .5) && cast(sim, u, 3, lead(sim, u, t, 999, t.stun < .8 ? 1 : 0)) || d < 13 && cast(sim, u, 1, lead(sim, u, t, 999, .55)) || d < 15 && cast(sim, u, 0, lead(sim, u, t, 24));
     case 3: { let w = null; for (const a of pals) if (a.hpf < .68 && (!w || a.hpf < w.hpf)) w = a; return (close >= 2 || foes.length >= 2 && w) && cast(sim, u, 3, u) || w && cast(sim, u, 2, w, w) || w && cast(sim, u, 0, w) || d < 13 && cast(sim, u, 1, lead(sim, u, t, 21)); }
-    case 4: { if (d < 5 && Ab.ready(u, 3)) { const ex = (Ab.val(u, 3) + Ab.val(u, 3, 'v2') * (t.maxhp - t.hp)) * (1 - t.mres); if (ex > t.hp && cast(sim, u, 3, t, t)) return true; } const q = choke(sim, u, t, foes); if (q && cast(sim, u, 2, q) || d > 2.8 && d < 9.5 && cast(sim, u, 0, t, t)) return true;
+    case 4: { if (d < 5 && Ab.ready(u, 3)) { const ex = (Ab.val(u, 3) + Ab.val(u, 3, 'v2') * (t.maxhp - t.hp)) * (1 - t.mres); if (ex > t.hp && cast(sim, u, 3, t, t)) return true; } if (choke(sim, u, t, foes) && cast(sim, u, 2, u) || d > 2.8 && d < 9.5 && cast(sim, u, 0, t, t)) return true;
       if (t.target !== u && d < 4 && u.cd > .3 && !Ab.behind(u, t)) { const r = t.radius + 1.3; go(sim, u, t.x - Math.sin(t.face) * r, t.y - Math.cos(t.face) * r); return true; } return false; }          // while the blade comes back, round to their back
     case 5: return d < 13 && (cluster >= 2 || t.hpf < .6) && cast(sim, u, 3, lead(sim, u, t, 20)) || close >= 1 && d < 6 && cast(sim, u, 2, u) || d < 10.5 && cast(sim, u, 0, t, t) || d > 6 && d < 14 && Ab.ready(u, 2) && u.hpf > .5 && u.mp > Ab.val(u, 2, 'mana') + 60 && cast(sim, u, 1, { x: t.x + (u.x - t.x) / d * 3, y: t.y + (u.y - t.y) / d * 3 });
     case 6: { if (Ab.ready(u, 3)) { const k = Ab.val(u, 3) * (1 + u.spell) * (1 - t.mres); if ((k > t.hp * .95 || t.stun > .6 && t.hpf < .8) && d < 12 && cast(sim, u, 3, t, t)) return true; } return d < 12.5 && cast(sim, u, 1, lead(sim, u, t, 999, .5)) || d < 13.5 && cast(sim, u, 0, lead(sim, u, t, 23)); }
@@ -166,7 +163,7 @@ function lane(sim, u, l, mode, foes, pals, mpf) {
     if (e.isBuilding) { if (sim.creepsNear(e.x, e.y, u.team, e.rng) && e.target !== u) s = push ? 500 : 900; else if (e === goal && dare) s = 600; } else { pack++; mx += e.x; my += e.y; const m = 1 - .06 * e.armor / (1 + .06 * e.armor); if (e.hp < u.dmg * m * 1.12) s = e.hp * .2; else if (push || e.hp < u.dmg * m * 3.5 || u.level > 7 || sim.time > 100 && sim.rnd() < .45) s = 300 + e.hp; }
     if (s < bs) { bs = s; best = e; }
   }
-  if (pack >= 3 && mpf > (push ? .4 : .65)) { const m = { x: mx / pack, y: my / pack }, d = dist(u, m); if (u.hero === 0 && d < 9 && cast(sim, u, 0, m) || u.hero === 1 && cast(sim, u, 0, m) || u.hero === 2 && d < 13 && cast(sim, u, 0, m) || u.hero === 4 && !foes.length && u.ranks[2] > 2 && d < 8.5 && cast(sim, u, 2, m) || u.hero === 5 && d < 5 && cast(sim, u, 2, u) || u.hero === 6 && d < 12 && cast(sim, u, 0, m) || u.hero === 8 && d < 11 && cast(sim, u, 0, m) || u.hero === 9 && d < 4.5 && u.hpf > .5 && cast(sim, u, 1, u) || u.hero === 10 && d < 10 && cast(sim, u, 1, u) || u.hero === 11 && d < 12 && cast(sim, u, 2, u)) return; }
+  if (pack >= 3 && mpf > (push ? .4 : .65)) { const m = { x: mx / pack, y: my / pack }, d = dist(u, m); if (u.hero === 0 && d < 9 && cast(sim, u, 0, m) || u.hero === 1 && cast(sim, u, 0, m) || u.hero === 2 && d < 13 && cast(sim, u, 0, m) || u.hero === 4 && !foes.length && u.ranks[2] > 2 && d < 3 && cast(sim, u, 2, u) || u.hero === 5 && d < 5 && cast(sim, u, 2, u) || u.hero === 6 && d < 12 && cast(sim, u, 0, m) || u.hero === 8 && d < 11 && cast(sim, u, 0, m) || u.hero === 9 && d < 4.5 && u.hpf > .5 && cast(sim, u, 1, u) || u.hero === 10 && d < 10 && cast(sim, u, 1, u) || u.hero === 11 && d < 12 && cast(sim, u, 2, u)) return; }
   if (u.hero === 7 && pack >= 2 && mpf > (push ? .35 : .5) && Ab.ready(u, 0) && spark(sim, u)) return;
   if (u.hero === 3 && mpf > .5) for (const a of pals) if (a.hpf < .6 && a !== u && cast(sim, u, 0, a)) return;
   if (u.hero === 8 && mpf > .5) for (const a of pals) if (a.hpf < .6 && dist(a, u) < 10 && cast(sim, u, 1, a)) return; if (u.hero === 9 && mpf > .5 && pals.some(a => a.hpf < .6 && dist(a, u) < 9) && cast(sim, u, 2, u)) return;

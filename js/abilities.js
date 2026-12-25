@@ -104,7 +104,7 @@ export function arrive(sim, u, w) {
 }
 
 export function fire(sim, u, s, ax, ay, t) {
-  if (s < 0 || !able(u, s)) return; const a = info(u, s); if (a.aim === AIM.ENEMY && !(t && t.alive)) return;          // they fell while you wound up: it costs you nothing
+  if (s < 0 || !able(u, s)) return; const a = info(u, s); if (a.aim === AIM.ENEMY && (!(t && t.alive) || dist(u, t) > a.range + t.radius + 4)) return;          // they fell, or came home, while you wound up: it costs you nothing
   const v = val(u, s), key = HEROES[u.hero].key + s, amp = 1 + u.spell; u.mp -= val(u, s, 'mana'); u.cds[s] = val(u, s, 'cd') * (1 - u.cdr);
   let L = Math.hypot(ax - u.x, ay - u.y), dx = (ax - u.x) / L, dy = (ay - u.y) / L; if (L < .05) { const q = PI / 2 - u.face; dx = Math.cos(q); dy = Math.sin(q); } uncover(u); const hop = Math.min(a.range, Math.max(3, L));
   if (u.hero === 6 && u.ranks[2] > 0) { u.fever = Math.min(3, u.fever + 1); u.feverT = 9; sim.fx('fever', u.x, u.y, u.fever); }
@@ -126,7 +126,7 @@ export function fire(sim, u, s, ax, ay, t) {
     case 'maelis2': { const w = t && t.alive ? t : u; w.shield = v * (1 + u.spell * .5); w.shieldT = 5; w.haste = w.hasteT > 5 ? Math.max(w.haste, .18) : .18; w.hasteT = Math.max(w.hasteT, 5); sim.fx('bubble', w.x, w.y, 1.8); break; }
     case 'maelis3': zone(sim, u, 'monsoon', u.x, u.y, a.r, 0, .5, 6, v, 0, u); break;
     case 'sable0': if (t && t.alive) { const p = back(sim, t, t.radius + 1.2); blink(sim, u, p.x, p.y); u.face = u.pface = PI / 2 - Math.atan2(t.y - u.y, t.x - u.x); sim.ev('faced', u.id, t.id, u.x, u.y, t.x, t.y); sim.damage(u, t, u.dmg * stab(sim, u, t), 0, true); sim.damage(u, t, v * amp, 1); sim.slowUnit(t, .35, 1.2); sim.fx('slash', t.x, t.y, 1.6); u.target = t.alive ? t : null; u.cd = Math.min(u.cd, u.fp ? 0 : .2); u.order = O.ATTACK; } break;
-    case 'sable2': zone(sim, u, 'smoke', ax, ay, a.r, .35, .1, .35 + val(u, s, 'v2'), v, val(u, s, 'v3')); break;
+    case 'sable2': zone(sim, u, 'smoke', u.x, u.y, a.r, .2, .1, .2 + val(u, s, 'v2'), v, val(u, s, 'v3')); break;
     case 'sable3': if (t && t.alive) { const d = (v + val(u, s, 'v2') * (t.maxhp - t.hp)) * amp; sim.fx('finalcut', t.x, t.y, 2.2); sim.damage(u, t, d, 1); if (!t.alive && t.kind === K.HERO) u.cds[3] = 1; else if (t.alive) u.target = t; } break;
     case 'solenne0': if (t && t.alive) { const h = sim.hAt(u.x, u.y) + 1.7; sim.projs.push({ x: u.x, y: u.y, px: u.x, py: u.y, h, ph: h, tgt: t, src: u, team: u.team, speed: 24, dmg: v, v2: val(u, s, 'v2'), eff: 'thorn', vis: 24, attack: false, dead: false }); } break;
     case 'solenne1': blink(sim, u, u.x + dx * hop, u.y + dy * hop); break;
@@ -182,7 +182,7 @@ export function zoneHit(sim, z) {
     // the thorns are up: whoever stands inside now is caught
     case 'bramble': z.held = new Set(sim.near(z.x, z.y, z.r).filter(e => e.team !== u.team && !e.isBuilding && e.kind !== K.BOSS && dist(e, z) <= z.r).map(e => e.id)); area(sim, u, z.x, z.y, z.r - .3, z.v); sim.fx('bramble', z.x, z.y, z.r, z.held.size); break;
     // it bursts once, and then it hangs there. A slowness that is stronger than its own runs out by itself
-    case 'smoke': if (!z.burst) { z.burst = true; area(sim, u, z.x, z.y, z.r, z.v); sim.fx('smoke', z.x, z.y, z.r); } for (const e of sim.near(z.x, z.y, z.r)) { if (e.isBuilding || dist(e, z) > z.r) continue; if (e === u) e.haze = .15; else if (e.team !== u.team) { if (e.kind === K.HERO) e.hush = .15; if (e.slowT <= 0 || e.slowP <= z.v2) sim.slowUnit(e, z.v2, .2); } } break;
+    case 'smoke': if (!z.burst) { z.burst = true; const c = sim.near(z.x, z.y, z.r).filter(e => e.kind === K.HERO && e.team !== u.team && dist(e, z) <= z.r && sim.seen(e, u.team)).map(e => e.id); area(sim, u, z.x, z.y, z.r, z.v); sim.fx('smoke', z.x, z.y, z.r); sim.ev('smoked', u.id, ...c); } for (const e of sim.near(z.x, z.y, z.r)) { if (e.isBuilding || dist(e, z) > z.r) continue; if (e === u) e.haze = .15; else if (e.team !== u.team) { if (e.kind === K.HERO) e.hush = .15; if (e.slowT <= 0 || e.slowP <= z.v2) sim.slowUnit(e, z.v2, .2); } } break;
     case 'burn': area(sim, u, z.x, z.y, z.r, z.v); break;
     // the bolt comes down on its mark wherever that has got to, and the spot stays lit even if there is nobody left to hit
     case 'thunderbolt': { const t = z.follow; sim.fx('thunderbolt', z.x, z.y, z.r); sim.reveal(u.team, z.x, z.y, 6, 3); if (t.alive) { sim.stunUnit(t, z.v2); sim.damage(u, t, z.v * (1 + u.spell), 1); } break; }

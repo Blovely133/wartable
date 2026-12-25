@@ -12,6 +12,10 @@ export const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
 const look = h => h < 8 ? 1 + h : 30 + h;
 /** how far a hand-aimed throw flies before it drops out of the air: as far as the hero reaches, which is measured to the body of whoever is struck */
 export const carry = u => u.rng + .8;
+/** The circle on the ground round a hero: whoever's body touches it can be hit, by a blade as by a throw, and nobody else */
+export const edge = u => u.rng + .5;
+/** How much further a throw flies that set off x, y away from the hero's middle, along dx, dy (length 1), until it is r away from it. It counts from where the hero stands, or somebody with a long arm would reach further */
+export const flight = (x, y, dx, dy, r) => { const b = x * dx + y * dy; return Math.sqrt(Math.max(0, r * r - x * x - y * y + b * b)) - b; };
 const PASS = { k: 0, h: 0, gap: 0 };
 /** Where a straight line comes closest to somebody who stands there. w: from their feet to the start of the line, d: the way it goes (length 1), H: how tall they are.
     k: how far along the line that is, h: how high up on them, gap: how far apart the two are. The ring asks this and so does the throw, so what is marked is what gets hit. */
@@ -100,7 +104,7 @@ export class Sim {
   /** in the water, spread round the altar on the two sides that lead out. on: towards the Heart, side: along the shore */
   spawnPos(team, i) { const s = team === 0 ? 1 : -1, [a, on] = [[-2.3, 3.3], [-4.9, 3.6], [2.3, 3.3], [4.9, 3.6], [0, 4.4]][i], side = a * s, q = Math.SQRT1_2 * s; return { x: HOME[team].x + (on + side) * q, y: HOME[team].y + (side - on) * q }; }
   creep(kind, team, lane, dx, dy) {
-    const L = this.laneLen[lane].at(-1), start = 9, p = this.laneAt(lane, team === 0 ? start : L - start - 4), u = this.make(kind, team, p.x + dx, p.y + dy), m = this.time / 60; u.lane = lane; u.prog = start;
+    const start = 14.5, p = this.lanePos(lane, team, start), u = this.make(kind, team, p.x + dx, p.y + dy), m = this.time / 60; u.lane = lane; u.prog = start;
     if (kind === K.MELEE) Object.assign(u, { maxhp: 450 + 14 * m, dmg: 20 + 1.1 * m, rng: 2.1, bat: 1, armor: 2, goldB: 60 + 1.5 * m, xpB: 112 + 7 * m, model: 7 + team * 2, name: team ? 'Husk' : 'Footman' });
     else if (kind === K.RANGED) Object.assign(u, { maxhp: 290 + 11 * m, dmg: 24 + 1.4 * m, rng: 8.3, bat: 1.05, ps: 16, goldB: 74 + 1.5 * m, xpB: 134 + 8 * m, model: 8 + team * 2, name: team ? 'Wisp Priest' : 'Acolyte' });
     else Object.assign(u, { maxhp: 780 + 12 * m, dmg: 42 + 1.5 * m, rng: 11.5, bat: 2.4, ps: 15, mres: .8, goldB: 115, xpB: 195, model: 11 + team, name: 'Catapult' });
@@ -408,19 +412,19 @@ export class Sim {
   }
   /** From the real hand (or the point level with the hero on the line somebody looks down) towards the real aim. With a target it bends the last little way, without one it flies dead straight. Either way it knows where it is going and how far it still carries */
   hurl(u, t, d, crit) {
-    const o = u.fpO, P = u.fpP, far = Math.hypot(o[0] - u.x, o[1] - u.y), k = far > 2.4 ? 2.4 / far : 1, x = u.x + (o[0] - u.x) * k, y = u.y + (o[1] - u.y) * k, g = this.hAt(u.x, u.y), h = clamp(o[2], g + .3, g + 5), q = { x, y, px: x, py: y, h, ph: h, tgt: t, src: u, team: u.team, speed: u.ps, dmg: d, crit, attack: true, own: true, vis: look(u.hero), free: !t, from: { x: u.x, y: u.y, radius: u.radius }, left: carry(u), dead: false };
-    let dx = (t ? t.x : P[0]) - x, dy = (t ? t.y : P[1]) - y, L = Math.hypot(dx, dy); if (L < .05) { L = .05; dx = Math.sin(u.face) * L; dy = Math.cos(u.face) * L; } q.dx = dx / L; q.dy = dy / L; q.dh = clamp(((t ? this.hAt(t.x, t.y) + 1.2 : P[2]) - h) / L, -20, 20); this.projs.push(q); this.ev('shot', x, y, u.kind, u.hero, u.player);
+    const o = u.fpO, P = u.fpP, far = Math.hypot(o[0] - u.x, o[1] - u.y), k = far > 2.4 ? 2.4 / far : 1, x = u.x + (o[0] - u.x) * k, y = u.y + (o[1] - u.y) * k, g = this.hAt(u.x, u.y), h = clamp(o[2], g + .3, g + 5), q = { x, y, px: x, py: y, h, ph: h, tgt: t, src: u, team: u.team, speed: u.ps, dmg: d, crit, attack: true, own: true, vis: look(u.hero), free: !t, from: { x: u.x, y: u.y, radius: u.radius }, edge: edge(u), tx: t ? t.x : 0, ty: t ? t.y : 0, left: 0, dead: false };
+    let dx = (t ? t.x : P[0]) - x, dy = (t ? t.y : P[1]) - y, L = Math.hypot(dx, dy); if (L < .05) { L = .05; dx = Math.sin(u.face) * L; dy = Math.cos(u.face) * L; } q.dx = dx / L; q.dy = dy / L; q.dh = clamp(((t ? this.hAt(t.x, t.y) + 1.2 : P[2]) - h) / L, -20, 20); q.left = flight(x - u.x, y - u.y, q.dx, q.dy, carry(u)) * Math.min(1.3, Math.hypot(1, q.dh)); this.projs.push(q); this.ev('shot', x, y, u.kind, u.hero, u.player);
   }
   /** is a throw under the ground f paces further on? */
   low(p, f) { return p.h + p.dh * f <= this.hAt(p.x + p.dx * f, p.y + p.dy * f); }
   /** is this further away than the tower can answer? Then a throw does nothing to it either. u: who throws, and from where */
   beyond(u, t) { return t.kind === K.TOWER && dist(u, t) > t.rng + u.radius; }
-  /** one step of a straight throw: the first body, wall, tree or patch of ground it meets */
+  /** One step of a straight throw: the first body, wall, tree or patch of ground it meets. Bodies outside the circle it passes by. The last step reaches out a little further, for big ones only just touch the circle and their middle is further off (L) */
   fly(p) {
-    const l = Math.sqrt(1 + p.dh * p.dh), s = Math.min(p.left, p.speed * DT) / l; let best = null, bf = Infinity, gf = Infinity;          // l: how much longer the way through the air is than the way over the ground
-    for (const e of this.near(p.x + p.dx * s / 2, p.y + p.dy * s / 2, s / 2 + 3.4)) { if (e.team === p.team || !e.alive || e.kind === K.FOUNTAIN) continue; const R = girth(e), c = pass(p.x - e.x, p.h - this.hAt(e.x, e.y), p.y - e.y, p.dx / l, p.dh / l, p.dy / l, tall(e) / U), f = Math.max(0, (c.k - R * .7) / l); if (c.gap <= R && f <= s && f < bf) { bf = f; best = e; } }
-    for (let i = 1; i < 5; i++) if (this.low(p, s * i / 4)) { let a = s * (i - 1) / 4; gf = s * i / 4; for (let j = 0; j < 5; j++) { const m = (a + gf) / 2; if (this.low(p, m)) gf = m; else a = m; } break; }
-    gf = Math.min(gf, this.trunkOn(p.x, p.y, p.dx, p.dy, s)); const f = Math.min(s, bf, gf); p.x += p.dx * f; p.y += p.dy * f; p.h += p.dh * f; p.left -= s * l;
+    const l = Math.sqrt(1 + p.dh * p.dh), s = Math.min(p.left, p.speed * DT) / l, L = p.left <= p.speed * DT ? s + 2 : s; let best = null, bf = Infinity, gf = Infinity;          // l: how much longer the way through the air is than the way over the ground
+    for (const e of this.near(p.x + p.dx * L / 2, p.y + p.dy * L / 2, L / 2 + 3.4)) { if (e.team === p.team || !e.alive || e.kind === K.FOUNTAIN || dist(p.from, e) - e.radius > p.edge) continue; const R = girth(e), c = pass(p.x - e.x, p.h - this.hAt(e.x, e.y), p.y - e.y, p.dx / l, p.dh / l, p.dy / l, tall(e) / U), f = Math.max(0, (c.k - R * .7) / l); if (c.gap <= R && f <= L && f < bf) { bf = f; best = e; } }
+    for (let i = 1; i < 5; i++) if (this.low(p, L * i / 4)) { let a = L * (i - 1) / 4; gf = L * i / 4; for (let j = 0; j < 5; j++) { const m = (a + gf) / 2; if (this.low(p, m)) gf = m; else a = m; } break; }
+    gf = Math.min(gf, this.trunkOn(p.x, p.y, p.dx, p.dy, L)); const f = best && bf <= gf ? bf : Math.min(s, gf); p.x += p.dx * f; p.y += p.dy * f; p.h += p.dh * f; p.left -= s * l;
     if (best && bf <= gf) { p.dead = true; if (best.invuln || this.beyond(p.from, best)) this.ev('clink', p.x, p.y, p.h, !best.invuln); else this.strike(p.src, best, p.dmg, p.crit); } else if (gf <= s) { p.dead = true; this.ev('stick', p.x, p.y, p.h, p.src.hero, p.dx, p.dy, p.dh); } else if (p.left <= 1e-6) p.dead = true;
   }
   strike(u, t, d, crit = false) { if (!t.alive) return; if (crit && t.isBuilding) { d /= CRIT; crit = false; } /* a wall has no weak spot */ this.damage(u.echo || u, t, d, 0, true); if (u.ls > 0 && !t.isBuilding) this.heal(u, d * u.ls); this.ev('hit', t.x, t.y, u.kind === K.HERO, crit, u.player, u.kind, u.hero, t.kind, t.player); }
@@ -504,7 +508,7 @@ export class Sim {
     for (const p of this.projs) {
       p.px = p.x; p.py = p.y; p.ph = p.h; if (p.free) { this.fly(p); continue; }
       if (p.tgt) { const t = p.tgt, ty = this.hAt(t.x, t.y) + (t.isBuilding ? 2.4 : 1.2), dx = t.x - p.x, dy = t.y - p.y, L = Math.hypot(dx, dy), s = p.speed * DT;
-        if (p.own) { if (!t.alive || L > p.left + t.radius) { p.tgt = null; p.free = true; this.fly(p); continue; } p.dx = dx / L; p.dy = dy / L; p.dh = (ty - p.h) / L; p.left -= s; }          // whoever it was meant for has fallen, or is suddenly far away: it flies on the way it was going
+        if (p.own) { if (!t.alive || Math.hypot(t.x - p.tx, t.y - p.ty) > 1.5) { p.tgt = null; p.free = true; this.fly(p); continue; } p.tx = t.x; p.ty = t.y; p.dx = dx / L; p.dy = dy / L; p.dh = (ty - p.h) / L; p.left = Math.max(0, p.left - s); }          // Whoever it was meant for has fallen, or is suddenly somewhere else: it flies on the way it was going. Nobody walks away from it
         if (L <= s + t.radius * .5) { p.dead = true; if (p.attack) this.strike(p.src, t, p.dmg, p.crit); else if (t.alive) Ab.projHit(this, p, t); } else { p.h += (ty - p.h) * s / L; p.x += dx / L * s; p.y += dy / L * s; } if (!t.alive) p.dead = true; continue; }
       p.x += p.dx * p.speed * DT; p.y += p.dy * p.speed * DT; p.left -= p.speed * DT; if (p.grow) p.r += p.grow * p.speed * DT; p.h = this.hAt(p.x, p.y) + 1.1; if (p.left <= 0) p.dead = true;
       for (const e of this.near(p.x, p.y, p.r)) { if (e.team === p.team && (!p.both || e === p.src) || e.isBuilding || p.hit.has(e.id) || p.dead && !p.pierce) continue; p.hit.add(e.id); Ab.projHit(this, p, e); if (!p.pierce) { p.dead = true; break; } }

@@ -3,16 +3,17 @@ import { THREE, FINISH } from './gfx.js';
 import { U } from './data.js';
 export { U };
 const col = (r, g, b) => ({ value: new THREE.Vector3(r, g, b) });
+// Sunlight is stronger and warmer than the light of the sky and of the ground, so shade is really dark. The haze is darker than the sky: far away things sink into it instead of turning white
 export const W = {
-  keyDir: { value: new THREE.Vector3(-.60, .62, .50).normalize() }, keyCol: col(1.62, 1.30, .92), skyCol: col(.52, .60, .84), gndCol: col(.32, .27, .27), time: { value: 0 }, eye: { value: new THREE.Vector3() },
-  fogSun: col(.36, .45, .40), fogDusk: col(.27, .20, .36), fogAmt: { value: .021 }, shMap: { value: null }, shMat: { value: new THREE.Matrix4() }, shOn: { value: 0 }, lightMap: { value: null }, wind: { value: new THREE.Vector3(.8, 0, .35) }, /** 1 while you move, 0 while you stand: evens out the light on the ground, see TERRAIN */ calm: { value: 0 } };
+  keyDir: { value: new THREE.Vector3(-.60, .62, .50).normalize() }, keyCol: col(1.82,1.55,1.18), skyCol: col(.4,.48,.61), gndCol: col(.255,.23,.22), time: { value: 0 }, eye: { value: new THREE.Vector3() },
+  fogSun: col(.3,.37,.325), fogDusk: col(.22,.19,.265), fogAmt: { value: .021 }, shMap: { value: null }, shMat: { value: new THREE.Matrix4() }, shOn: { value: 0 }, lightMap: { value: null }, wind: { value: new THREE.Vector3(.8, 0, .35) }, /** 1 while you move, 0 while you stand: evens out the light on the ground, see TERRAIN */ calm: { value: 0 } };
 export const AIR = /* glsl */`
 uniform vec3 keyDir, keyCol, skyCol, gndCol, eye, fogSun, fogDusk, wind; uniform float time, fogAmt, shOn; uniform mat4 shMat; uniform sampler2D lightMap;
 const float U = .7;
 vec2 mapUv(vec3 w){ return w.xz / (150. * U) + .5; }
 /** 0 on the Sunreach side of the river, 1 on the Duskmere side */
 float sideOf(vec3 w){ return smoothstep(-7., 7., (w.x - w.z) * .7071); }
-vec3 air(vec3 c, vec3 w){ vec3 d = w - eye; float L = length(d), f = 1. - exp(-pow(L * fogAmt, 1.35)); float low = exp(-max(w.y + .6, 0.) * .22); f = clamp(f * (.55 + .45 * low), 0., .94); vec3 a = mix(fogSun, fogDusk, sideOf(eye + d * .8)); float s = pow(max(dot(d / max(L, .01), keyDir), 0.), 6.); a += vec3(.55,.36,.18) * s * .55; return mix(c, a, f); }
+vec3 air(vec3 c, vec3 w){ vec3 d = w - eye; float L = length(d), f = 1. - exp(-pow(L * fogAmt, 1.35)); float low = exp(-max(w.y + .6, 0.) * .22); f = clamp(f * (.55 + .45 * low), 0., .94); vec3 a = mix(fogSun, fogDusk, sideOf(eye + d * .8)); float s = pow(max(dot(d / max(L, .01), keyDir), 0.), 6.); a += vec3(.47,.37,.25) * s * .42; return mix(c, a, f); }
 ${FINISH}`;
 export const SHADE = /* glsl */`
 uniform sampler2DShadow shMap;
