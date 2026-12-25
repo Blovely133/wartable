@@ -211,4 +211,4 @@ def tidy(rec):
     for l in range(3):
         f = tri(rec['lods'][l]); a = rec['V'][f]; g = unit(np.cross(a[:, 1]-a[:, 0], a[:, 2]-a[:, 0])); bad = np.nonzero(np.einsum('nd,nkd->nk', g, rec['N'][f]).min(1) < 0)[0]; old = f[bad].ravel(); n = len(rec['V']); f[bad] = n+np.arange(len(old)).reshape(-1, 3); rec.update({k: np.concatenate([rec[k], rec[k][old]]) for k in ('V', 'U', 'bi', 'bw', 'ao')}); rec['N'] = np.concatenate([rec['N'], np.repeat(g[bad], 3, 0)]).astype(rec['N'].dtype); rec['lods'][l] = f.astype(np.uint32).ravel(); say('level', l, len(f), 'triangles,', len(bad), 'of them with normals of their own;', len(rec['V']), 'points')
     pickle.dump(rec, open(f'{paths.OUT}/{rec["name"]}.pkl', 'wb')); return rec
-tidy(far(F.finish(light=paint, meta=dict(eye=1.72, weapon='maul', slide=.18, grip=gp.tolist(), tip=(gp+[0, 0, 1.10]).tolist(), grip2=gl.tolist())), 1880))
+tidy(far(F.finish(light=paint, meta=dict(eye=1.72, own=dict(s={9: [.5]*3, 13: [.5]*3, 34: [.64]*3}), weapon='maul', slide=.18, grip=gp.tolist(), tip=(gp+[0, 0, 1.10]).tolist(), grip2=gl.tolist())), 1880))

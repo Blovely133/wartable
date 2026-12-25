@@ -4,11 +4,15 @@ A five-a-side hero battle you fight from inside your hero, in a VR headset's bro
 
 **Play it:** open the site in the Quest browser and press **Enter VR**.
 
-Three lanes, two towers each, creeps every 26 seconds, gold for last hits, a shop with 12 items, a river boss, and twelve heroes. You start in the fountain at home, with half a minute to shop before the first creeps march. You come back to life in it, and its water heals you. Recall takes you home from anywhere, and out of the fountain it takes you to your front tower once a minute. Stay out of the enemy's fountain: it kills in a moment. Break the enemy Heart to win. The other nine heroes are bots with three skill levels, the easiest unless you choose otherwise.
+Three lanes, two towers each, creeps every 26 seconds, a shop with 12 items, a river boss, and twelve heroes. You start in the fountain at home, with half a minute to shop before the first creeps march. You come back to life in it, and its water heals you. Recall takes you home from anywhere, and out of the fountain it takes you to your front tower once a minute. Stay out of the enemy's fountain: it kills in a moment. Break the enemy Heart to win. The other nine heroes are bots with three skill levels, the easiest unless you choose otherwise.
 
-The basics are the ones Dota players know. When you are dead you can pay to be back at once, once in five minutes. Old Fenmaw, the boss at the river, leaves a second life to one of the heroes who slay him. Gold lies at the river when the first creeps march and again later, and pays the whole side. First blood brings 100 gold more. Creeps turn on whoever strikes a hero beside them. A throw from further away than a tower reaches does nothing to it, and alone you barely scratch the ones behind the first.
+The basics are the ones Dota players know. When you are dead the shop opens before you, and you can pay to be back at once, once in five minutes. Old Fenmaw, the boss at the river, leaves a second life to one of the heroes who slay him. Gold lies at the river when the first creeps march and again later, and pays the whole side. Creeps turn on whoever strikes a hero beside them. A throw from further away than a tower reaches does nothing to it, and alone you barely scratch the ones behind the first.
 
-**Levels and stats** work as in Dota too. There are thirty levels. Powers grow at 1 to 9, 11 to 14, 16 and 18, the last one opens at 6. Strength brings health, agility armour and faster attacks, intelligence mana, and each hero's main attribute also damage. At 10, 15, 20 and 25 you choose one of two talents. Your stats and your talents are on a sheet of their own. When you point at an enemy out of reach, a ring on the ground shows how far your attack goes.
+**Gold and experience** go by Dota's rules, with one of our own. Whoever stands within 25 paces of an enemy who falls shares the experience evenly, and everybody learns a little by themselves. The gold for a creep or a beast belongs to whoever strikes last. Our own rule: the others nearby share a third of it on top, so staying close pays and striking last pays three times as much. The last blow on a hero brings 100 gold and 10 for each of their levels, more if it ends a run of three kills or more, and 135 on top for the first one of a match; everybody near gets a part of what the fallen one owns. A tower pays your whole side, the deeper in the more, and barracks pay the most and make your soldiers on that road stronger. Dying costs a fortieth of all you own, and you are away for 7 seconds at first and for a minute from level 25 on. So a won fight is worth something: go and take a tower while they are away. Your friends will.
+
+**Levels and stats** work as in Dota too. There are thirty levels. Powers grow at every level up to 14 and once more at 18, the last one opens at 6. Strength brings health, agility armour and faster attacks, intelligence mana, and each hero's main attribute also damage. At 10, 15, 20 and 25 you choose one of two talents. Your stats and your talents are on a sheet of their own. When you point at an enemy out of reach, a ring on the ground shows how far your attack goes.
+
+**Damage** grows as in Dota too. Powers get their strength from their ranks, and little that you can buy adds to it: 8% spell power from an Ember Focus, 12% from an Archmage Crown, and a second one of the same kind adds none. Blows grow with every level, with agility and with what you carry. So whoever lives by powers is strongest in the first half of a match, and blades and bows take over later. Creeps that throw do half damage to heroes, catapults do all of theirs and hardly mind powers.
 
 ## Controls
 
@@ -23,7 +27,7 @@ The basics are the ones Dota players know. When you are dead you can pay to be b
 | Your stats and talents | point at your picture on your belt | C | tap your picture |
 | Blink, dash, roll or leap | hold left trigger, let go | hold Space or right click | hold its button |
 | Cancel an aim | left squeeze | right click | |
-| Shop, recall (when you are dead: back at once) | point at your belt | B, H | top left |
+| Shop, recall (when you are dead: back at once) | point at your belt; when you are dead the shop comes to you, and a pull of the trigger brings it back | B, H | top left |
 | War table | click left stick | M or Tab | War table button |
 | See yourself | click right stick | V or mouse wheel | |
 
@@ -67,7 +71,8 @@ tests/home.mjs tests/basics.mjs          the fountain and the way out, and the o
 tests/grove.mjs tests/boss.mjs           Rowan's four powers, and Old Fenmaw's roar and ring, also with no graphics
 tests/cloak.mjs                          Sable: who sees them, blows from behind and the smoke, also with no graphics
 tests/sound.mjs                          every sound the game asks for is there and has a level
-tests/paint.mjs                          every figure wears its own paint and keeps its head far away
+tests/gold.mjs tests/damage.mjs          who is paid for what, what dying costs, and how damage grows
+tests/paint.mjs tests/fallen.mjs         every figure wears its own paint and keeps its head far away, and the fallen lie on the ground
 tests/woods.mjs                          the trees you see stand where the rules know them, and you can walk under them
 tests/net.mjs                            the game starts although the Wi-Fi drops out for a moment
 tests/headset.mjs tests/flat.mjs         plays through an emulated Quest 3, then mouse, keys and touch

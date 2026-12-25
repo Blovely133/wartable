@@ -1,11 +1,11 @@
 // The whole match as plain data: no rendering, fixed 20 ticks a second, all input arrives as commands.
-import { K, HEROES, ITEMS, MAX_LEVEL, TICK as DT, rankCap, xpNeed, xpAll, POINTS, EVEN, LATE, PER, BASE, SHARE, TEAM_NAME, U, tall, girth, SLAM, ROAR, SWING, HEFT } from './data.js';
+import { K, HEROES, ITEMS, MAX_LEVEL, TICK as DT, rankCap, xpNeed, xpAll, POINTS, EVEN, LATE, PER, BASE, SHARE, GOLD, RUN, WALLS, AWAY, SOFT, WALL, TEAM_NAME, U, tall, girth, SLAM, ROAR, SWING, HEFT } from './data.js';
 import * as Ab from './abilities.js';
 import * as Bots from './bots.js';
 export const O = { IDLE: 0, MOVE: 1, ATTACK: 2, AMOVE: 3, CAST: 4, CHANNEL: 5 };
 /** each side's fountain, and how far its water reaches. Everybody starts in it, comes back in it, and heals as long as they stand in it */
 export const HOME = [{ x: -55, y: 55 }, { x: 55, y: -55 }], SPRING = 7.3, START = 30;
-const CELL = 4, GN = 30, FN = 64, PI = Math.PI;
+const CELL = 4, GN = 30, FN = 64, PI = Math.PI, CRIT = 1.8;          // CRIT: how much harder a critical blow is
 export const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
 export const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
 /** what a hero's own shot looks like: a number for the drawing. 10 to 28 are creeps, towers and abilities */
@@ -25,7 +25,7 @@ const angDiff = (a, b) => { let d = (b - a) % (2 * PI); if (d > PI) d -= 2 * PI;
 export class Unit {
   constructor() {
     Object.assign(this, { id: 0, kind: 0, team: 0, model: 0, name: '', x: 0, y: 0, px: 0, py: 0, vx: 0, vy: 0, face: 0, pface: 0, radius: .6, hp: 1, maxhp: 1, mp: 0, maxmp: 0, hpr: 0, mpr: 0, armor: 0, mres: 0, dmg: 0, rng: 2, bat: 1, ps: 0, ms: 0, vision: 12,
-      alive: true, goldB: 0, xpB: 0, lane: -1, prog: 0, tier: 0, invuln: false, order: 0, ox: 0, oy: 0, target: null, cslot: -1, cx: 0, cy: 0, ct: null, path: null, pathI: 0, repath: 0, think: 0, cd: 0, wind: -1, act: -1, actLen: .6, castt: -1, phase: 0, pphase: 0, amp: 0, flash: 0,
+      alive: true, goldB: 0, lastB: 0, xpB: 0, lane: -1, prog: 0, tier: 0, invuln: false, order: 0, ox: 0, oy: 0, target: null, cslot: -1, cx: 0, cy: 0, ct: null, path: null, pathI: 0, repath: 0, think: 0, cd: 0, wind: -1, act: -1, actLen: .6, castt: -1, phase: 0, pphase: 0, amp: 0, flash: 0,
       stun: 0, root: 0, slowT: 0, slowP: 0, shield: 0, shieldT: 0, invis: 0, quiet: 0, haze: 0, hush: 0, bare: false, nextBonus: 0, hasteT: 0, haste: 0, asT: 0, asB: 0, rageT: 0, regenT: 0, blessT: 0, dashT: 0, dvx: 0, dvy: 0, dashHit: null, dashDmg: 0, dashStun: 0, dashFx: 'slamhit', leap: null, beam: null, fate: null, graceT: 0, graceV: 0, echo: null, pet: null, side: 0, life: 0, chanTo: null, leapAt: -9, knockT: 0, dots: null, fever: 0, feverT: 0,
       hx: 0, hy: 0, camp: -1, lastHurt: -99, lastHurtHero: -99, lastAttacker: null, deadT: 0, hero: -1, player: false, level: 1, xp: 0, points: 1, gold: 0, worth: 0, kills: 0, deaths: 0, assists: 0, cs: 0, streak: 0, respawn: 0, str: 0, agi: 0, int: 0, aspd: 0, ls: 0, crit: 0, spell: 0, cdr: 0, chan: 0,
       bot: false, backAt: 0, blane: 1, foe: null, madT: 0, madAt: 0, retreat: false, twiceT: 0, rise: null, bthink: 0, an: 0, cn: 0, cs2: 0, sn: 0, slam: 0, slamT: 0, roar: 0, peace: 0, duck: 0, gvx: 0, gvy: 0, fp: false, fpT: null, fpAt: -9, fpP: null, fpO: null, fpW: .32, fpR: 1, free: false, bath: false });
@@ -86,9 +86,8 @@ export class Sim {
   }
   building(b) {
     const kd = { tower1: K.TOWER, tower2: K.TOWER, tower3: K.TOWER, rax: K.RAX, core: K.CORE, fountain: K.FOUNTAIN }[b.kind], u = this.make(kd, b.team, b.x, b.z);
-    u.lane = b.lane; u.armor = 10; u.mres = .6; u.vision = 14; const S = { tower1: [1650, 105, 1], tower2: [2050, 135, 2], tower3: [2200, 155, 3], rax: [1700, 0, 3], core: [3800, 0, 4], fountain: [9999, 700, 0] }[b.kind];
-    [u.maxhp, u.dmg, u.tier] = S; u.hp = u.maxhp; if (kd === K.CORE) this.core[u.team] = u; if (kd === K.FOUNTAIN) u.invuln = true;
-    u.radius = { [K.TOWER]: 1.8, [K.RAX]: 2.7, [K.CORE]: 4.1, [K.FOUNTAIN]: .1 }[kd]; const F = { [K.TOWER]: 1.75, [K.RAX]: 2.85, [K.CORE]: 4.25, [K.FOUNTAIN]: 2.9 }[kd]; for (let z = u.y + 54 | 0; z < u.y + 66; z++) for (let x = u.x + 54 | 0; x < u.x + 66; x++) if (x >= 0 && z >= 0 && x < 120 && z < 120 && Math.hypot(x - 59.5 - u.x, z - 59.5 - u.y) < F) this.blocked[z * 120 + x] = 1; u.rng = kd === K.TOWER ? 12 : 10.5; u.bat = kd === K.FOUNTAIN ? .35 : .95; u.ps = 30; u.model = { [K.TOWER]: 13, [K.RAX]: 15, [K.CORE]: 17, [K.FOUNTAIN]: 19 }[kd] + u.team;
+    u.lane = b.lane; u.mres = .6; u.vision = 14; [u.maxhp, u.dmg, u.tier, u.armor, u.goldB, u.lastB] = WALLS[b.kind]; u.hp = u.maxhp; if (kd === K.CORE) this.core[u.team] = u; if (kd === K.FOUNTAIN) u.invuln = true;
+    u.radius = { [K.TOWER]: 1.8, [K.RAX]: 2.7, [K.CORE]: 4.1, [K.FOUNTAIN]: .1 }[kd]; const F = { [K.TOWER]: 1.75, [K.RAX]: 2.85, [K.CORE]: 4.25, [K.FOUNTAIN]: 2.9 }[kd]; for (let z = u.y + 54 | 0; z < u.y + 66; z++) for (let x = u.x + 54 | 0; x < u.x + 66; x++) if (x >= 0 && z >= 0 && x < 120 && z < 120 && Math.hypot(x - 59.5 - u.x, z - 59.5 - u.y) < F) this.blocked[z * 120 + x] = 1; u.rng = kd === K.TOWER ? 12 : 10.5; u.bat = kd === K.FOUNTAIN ? .35 : .82; u.ps = 30; u.model = { [K.TOWER]: 13, [K.RAX]: 15, [K.CORE]: 17, [K.FOUNTAIN]: 19 }[kd] + u.team;
     u.name = { [K.TOWER]: 'Tower', [K.RAX]: 'Barracks', [K.CORE]: 'Heart of ' + TEAM_NAME[u.team], [K.FOUNTAIN]: 'Fountain' }[kd]; u.face = u.pface = 0; this.builds.push(u);
   }
   /** how high a leap has carried someone, from 0 up to 1 and back to 0. a: how far we are from the tick before to the latest one */
@@ -101,8 +100,8 @@ export class Sim {
     const L = this.laneLen[lane].at(-1), start = 9, p = this.laneAt(lane, team === 0 ? start : L - start - 4), u = this.make(kind, team, p.x + dx, p.y + dy), m = this.time / 60; u.lane = lane; u.prog = start;
     if (kind === K.MELEE) Object.assign(u, { maxhp: 450 + 14 * m, dmg: 20 + 1.1 * m, rng: 2.1, bat: 1, armor: 2, goldB: 60 + 1.5 * m, xpB: 112 + 7 * m, model: 7 + team * 2, name: team ? 'Husk' : 'Footman' });
     else if (kind === K.RANGED) Object.assign(u, { maxhp: 290 + 11 * m, dmg: 24 + 1.4 * m, rng: 8.3, bat: 1.05, ps: 16, goldB: 74 + 1.5 * m, xpB: 134 + 8 * m, model: 8 + team * 2, name: team ? 'Wisp Priest' : 'Acolyte' });
-    else Object.assign(u, { maxhp: 780 + 12 * m, dmg: 42 + 1.5 * m, rng: 11.5, bat: 2.4, ps: 15, armor: 4, mres: .5, goldB: 115, xpB: 195, model: 11 + team, name: 'Catapult' });
-    if (this.raxDown[1 - team][lane]) { u.maxhp *= 1.6; u.dmg *= 1.7; u.armor += 3; u.goldB *= .6; u.tier = 1; }
+    else Object.assign(u, { maxhp: 780 + 12 * m, dmg: 42 + 1.5 * m, rng: 11.5, bat: 2.4, ps: 15, mres: .8, goldB: 115, xpB: 195, model: 11 + team, name: 'Catapult' });
+    if (this.raxDown[1 - team][lane]) { u.maxhp *= 1.6; u.dmg *= 1.7; u.armor += 3; u.goldB *= .6; u.xpB *= .5; u.tier = 1; }
     u.hp = u.maxhp; u.ms = 4.7; u.radius = kind === K.SIEGE ? 1 : .62; u.vision = 11;
   }
   /** A likeness of a hero that fights at her side for a while: share of her damage, a third of her health. What it does counts as hers, and nobody is paid for it */
@@ -190,22 +189,27 @@ export class Sim {
   // ---------------------------------------------------------------- stats
   recalc(u) {
     const d = HEROES[u.hero], l = u.level - 1, hf = u.maxhp > 1 ? u.hp / u.maxhp : 1, mf = u.maxmp > 1 ? u.mp / u.maxmp : 1, [str, agi, int] = d.at.map((v, i) => v + d.up[i] * l + 2 * EVEN.filter(e => e <= u.level).length);
-    const q = { str, agi, int, hp: 0, mp: 0, hpr: 0, mpr: 0, dmg: 0, arm: 0, as: 0, ls: 0, amp: 0, cdr: 0, ms: 0, rng: 0 }; let miss = 1, soft = 1 - BASE.mr, boots = false;          // miss: how often a blow is no critical one, soft: what gets through of a power
-    const add = s => { for (const k in s) if (k === 'crit') miss *= 1 - s[k]; else if (k === 'mr') soft *= 1 - s[k]; else q[k] += s[k]; }; for (const i of u.items) { if (!i && boots) continue; boots ||= !i; add(ITEMS[i].s); } for (const t of Ab.talents(u)) if (t.s === undefined) add(t);          // a second pair of boots does nothing
+    const q = { str, agi, int, hp: 0, mp: 0, hpr: 0, mpr: 0, dmg: 0, arm: 0, as: 0, ls: 0, amp: 0, cdr: 0, ms: 0, rng: 0 }; let miss = 1, soft = 1 - BASE.mr; const once = new Set();          // miss: how often a blow is no critical one, soft: what gets through of a power
+    const add = s => { for (const k in s) if (k === 'crit') miss *= 1 - s[k]; else if (k === 'mr') soft *= 1 - s[k]; else q[k] += s[k]; }; for (const i of u.items) { const { amp = 0, cdr = 0, ...s } = ITEMS[i].s; if (once.has(i)) { if (i) add(s); continue; } once.add(i); add({ ...s, amp, cdr }); } for (const t of Ab.talents(u)) if (t.s === undefined) add(t);          // a second pair of boots does nothing, and of a second focus or crown everything counts but spell power and faster cooldowns
     Object.assign(u, { str: q.str, agi: q.agi, int: q.int, maxhp: BASE.hp + PER.hp * q.str + q.hp, maxmp: BASE.mp + PER.mp * q.int + q.mp, hpr: BASE.hpr + PER.hpr * q.str + q.hpr, mpr: BASE.mpr + PER.mpr * q.int + q.mpr, armor: d.arm + PER.arm * q.agi + q.arm, aspd: PER.as * q.agi + q.as, dmg: d.dmg + (d.main === 'all' ? (q.str + q.agi + q.int) * PER.all : q[d.main]) + q.dmg, mres: 1 - soft * (1 - PER.mr * q.int), rng: d.rng + q.rng, ms: d.ms + q.ms, bat: BASE.bat, ps: d.ps, ls: q.ls, crit: 1 - miss, spell: q.amp, cdr: Math.min(.35, q.cdr) });
     u.hp = hf * u.maxhp; u.mp = mf * u.maxmp; Ab.powers(u);
   }
   buy(u, i) { if (u.gold < ITEMS[i].cost || u.items.length >= 6 || i === 0 && u.items.includes(0)) return false; u.gold -= ITEMS[i].cost; u.items.push(i); this.recalc(u); return true; }
   /** what it costs the dead to be back at once: 200 and a thirteenth of all they own */
-  backCost(u) { return Math.round(200 + (u.gold + u.items.reduce((a, i) => a + ITEMS[i].cost, 0)) / 13); }
+  backCost(u) { return Math.round(200 + this.owns(u) / 13); }
   /** may they? 0 is yes, more is the seconds until they may again, -1 is too little gold */
   backNo(u) { const s = Math.ceil(u.backAt - this.time); return s > 0 ? s : u.gold < this.backCost(u) ? -1 : 0; }
   /** Once in five minutes. A press in the very moment you fall was meant for something else */
   buyback(u) { if (u.deadT < 1 || u.rise) return; const c = this.backCost(u), no = this.backNo(u); if (no) { this.ev('back_no', u.id, no, c); return; } u.gold -= c; u.respawn = 0; u.backAt = this.time + 300; this.ev('back', u.id, c); }
   sell(u, s) { if (s >= u.items.length) return; u.gold += ITEMS[u.items[s]].cost * .6; u.items.splice(s, 1); this.recalc(u); }
   rankUp(u, s) { if (u.points <= 0 || u.ranks[s] >= rankCap(s, u.level)) return false; u.points--; u.ranks[s]++; return true; }
-  giveGold(u, g, at) { u.gold += g; u.worth += g; if (u.player && at) this.ev('gold', at.x, at.y, g | 0); }
-  giveXp(u, x) { if (u.level >= MAX_LEVEL) return; u.xp += x; while (u.xp >= xpNeed(u.level)) { u.xp -= xpNeed(u.level); this.rise(u); } if (u.level >= MAX_LEVEL) u.xp = 0; }
+  /** near: you only stood close by, somebody else struck last */
+  giveGold(u, g, at, near = false) { u.gold += g; u.worth += g; if (u.player && at && g >= 1) this.ev('gold', at.x, at.y, g | 0, near); }
+  /** the heroes of a side who are close enough to learn something from a death at t, and to be paid for it. Whoever struck last always is */
+  around(t, side, last) { return this.heroes.filter(h => h.alive && h.team === side && (h === last || dist(h, t) < SHARE.r)); }
+  /** all somebody owns: their gold, and what their items cost */
+  owns(u) { return u.items.reduce((a, i) => a + ITEMS[i].cost, u.gold); }
+  giveXp(u, x, at) { if (u.level >= MAX_LEVEL) return; if (u.player && at && x >= 1) this.ev('xp', at.x, at.y, x | 0); u.xp += x; while (u.xp >= xpNeed(u.level)) { u.xp -= xpNeed(u.level); this.rise(u); } if (u.level >= MAX_LEVEL) u.xp = 0; }
   /** One level more. Whatever it adds to health and mana is there at once */
   rise(u) {
     const h = u.maxhp - u.hp, m = u.maxmp - u.mp; u.level++; if (POINTS.includes(u.level)) u.points++; if (u.level >= LATE) u.tal[u.level - LATE] = 2; this.recalc(u); if (u.alive) { u.hp = u.maxhp - h; u.mp = u.maxmp - m; } this.ev('level', u.x, u.y, u.id, u.player);
@@ -220,7 +224,7 @@ export class Sim {
     if (typ === 0) amt *= 1 - .06 * t.armor / (1 + .06 * Math.abs(t.armor)); else if (typ === 1) amt *= 1 - t.mres;
     if (src) {
       if (src.blessT > 0) amt *= 1.15; if (src.team === 1 && (src.kind === K.HERO || src.pet)) amt *= [.8, 1, 1.1][this.diff];
-      if (t.isBuilding) { if (src.kind === K.SIEGE) amt *= 2.4; else if (src.kind === K.HERO && !isAttack) amt *= .4; if (t.tier > 1 && !this.creepsNear(t.x, t.y, src.team, 15)) { amt *= .3; if (src.player && isAttack) this.ev('scratch'); } } else if (t.kind === K.HERO && src.isCreep) amt *= .75;
+      if (t.isBuilding) { if (src.pet) amt *= .7; else if (src.isCreep) amt *= WALL[src.kind] ?? .7; else if (src.kind === K.HERO && !isAttack) amt *= .4; if (t.tier > 1 && !this.creepsNear(t.x, t.y, src.team, 15)) { amt *= .3; if (src.player && isAttack) this.ev('scratch'); } } else if (t.kind === K.HERO && src.isCreep) amt *= SOFT[src.kind];
     }
     if (t.shield > 0) { const a = Math.min(t.shield, amt); t.shield -= a; amt -= a; }
     if (t.graceT > 0) amt = Math.min(amt, Math.max(0, t.hp - 1));          // it is not their ending yet
@@ -252,18 +256,21 @@ export class Sim {
     if (twice) {          // it counts for nothing and nobody is paid
       Object.assign(t, { twiceT: 0, respawn: 5, rise: this.openNear(t.x, t.y), invis: 0, shield: 0, stun: 0, root: 0, rageT: 0, blessT: 0, fever: 0, feverT: 0 }); t.hurtBy.clear(); this.reveal(t.team, t.x, t.y, 12, 5); this.ev('twice', t.x, t.y, t.id);
     } else if (t.kind === K.HERO) {
-      t.deaths++; this.score[foe]++; t.respawn = Math.min(48, 5 + 1.7 * t.level); let killer = src && src.kind === K.HERO ? src : null; const help = [];
-      for (const h of this.heroes) if (h.team === foe && this.time - (t.hurtBy.get(h.id) ?? -99) < 12) { if (!killer) killer = h; else if (h !== killer) help.push(h); }
-      const g = 180 + 10 * t.level + 60 * Math.min(t.streak, 6); const one = !!killer && !this.blood; if (one) this.blood = true; if (killer) { killer.kills++; killer.streak++; this.giveGold(killer, g + (one ? 100 : 0), t); } for (const h of help) { h.assists++; this.giveGold(h, g * .45, t); }
-      const sh = this.heroes.filter(h => h.alive && h.team === foe && dist(h, t) < SHARE.r); for (const h of sh) this.giveXp(h, (SHARE.base + SHARE.part * xpAll(t)) / sh.length);
-      t.streak = 0; t.hurtBy.clear(); Object.assign(t, { invis: 0, quiet: 0, haze: 0, hush: 0, bare: false, shield: 0, stun: 0, root: 0, rageT: 0, blessT: 0, fever: 0, feverT: 0 }); this.ev('hero_death', t.x, t.y, t.id, killer ? killer.id : -1, foe, src ? src.id : -1, one);
+      t.deaths++; this.score[foe]++; t.respawn = AWAY(t.level); const hurt = h => this.time - (t.hurtBy.get(h.id) ?? -99); let killer = src && src.kind === K.HERO ? src : null; const help = [], own = this.owns(t), [run, taught] = RUN(t.streak);
+      const all = this.heroes.filter(h => h.team === foe && hurt(h) < 12); if (!killer) for (const h of all) if (!killer || hurt(h) < hurt(killer)) killer = h;          // a tower ended it: whoever hurt them last has slain them
+      help.push(...all.filter(h => h !== killer));
+      const one = !!killer && !this.blood, sh = this.around(t, foe, killer), by = [...help, ...sh.filter(h => h !== killer && !help.includes(h))], n = by.length + (killer ? 1 : 0), part = GOLD.each + (GOLD.split + GOLD.worth * own) / n; if (one) this.blood = true;
+      if (killer) { killer.kills++; killer.streak++; this.giveGold(killer, GOLD.fall + GOLD.level * t.level + run + (one ? GOLD.first : 0) + part, t); } for (const h of help) h.assists++; for (const h of by) this.giveGold(h, part, t, true);
+      t.lost = Math.min(t.gold, own * GOLD.lose); t.gold -= t.lost; t.worth -= t.lost; for (const h of sh) this.giveXp(h, (SHARE.base + SHARE.part * xpAll(t) + taught * t.level) / sh.length, t);
+      t.streak = 0; t.hurtBy.clear(); Object.assign(t, { invis: 0, quiet: 0, haze: 0, hush: 0, bare: false, shield: 0, stun: 0, root: 0, rageT: 0, blessT: 0, fever: 0, feverT: 0 }); this.ev('hero_death', t.x, t.y, t.id, killer ? killer.id : -1, foe, src ? src.id : -1, one, t.lost | 0);
     } else if (t.isBuilding) {
-      this.ev('fall', t.x, t.y, t.kind, t.team, t.lane); if (t.kind === K.RAX) this.raxDown[t.team][t.lane] = true; if (t.kind === K.CORE) { this.winner = foe; this.ev('win', foe); }
-      for (const h of this.heroes) if (h.team === foe) this.giveGold(h, h === src ? 260 : 130, t); this.unblock(t); this.refreshInvuln();
+      this.ev('fall', t.x, t.y, t.kind, t.team, t.lane, t.goldB); if (t.kind === K.RAX) this.raxDown[t.team][t.lane] = true; if (t.kind === K.CORE) { this.winner = foe; this.ev('win', foe); }
+      for (const h of this.heroes) if (h.team === foe) this.giveGold(h, t.goldB + (h === src ? t.lastB : 0), t); this.unblock(t); this.refreshInvuln();
     } else {
-      const deny = !!src && src.team === t.team; if (src && src.kind === K.HERO && !deny) { src.cs++; this.giveGold(src, t.goldB, t); } if (deny && src.kind === K.HERO) this.ev('deny', t.x, t.y);
-      const sh = this.heroes.filter(h => h.alive && h.team === foe && dist(h, t) < SHARE.r); for (const h of sh) this.giveXp(h, t.xpB * (deny ? .5 : 1) / sh.length);
-      if (t.kind === K.BOSS) { this.boss = null; this.bossT = 210; const w = this.heir(src, t, foe); if (w) w.twiceT = 300; for (const h of this.heroes) if (h.team === foe) { this.giveGold(h, 170, t); h.blessT = 120; this.giveXp(h, 600); } this.ev('boss', t.x, t.y, foe, w ? w.id : -1); }
+      const deny = !!src && src.team === t.team, own = !deny && src && src.kind === K.HERO ? src : null, sh = this.around(t, foe, own); if (own) { own.cs++; this.giveGold(own, t.goldB, t); } if (deny && src.kind === K.HERO) this.ev('deny', t.x, t.y);
+      if (!deny && !t.pet && t.kind !== K.BOSS) { const by = sh.filter(h => h !== own); for (const h of by) this.giveGold(h, t.goldB * GOLD.near / by.length, t, true); }
+      for (const h of sh) this.giveXp(h, t.xpB * (deny ? .5 : 1) / sh.length, t);
+      if (t.kind === K.BOSS) { this.boss = null; this.bossT = 210; const w = this.heir(src, t, foe); if (w) w.twiceT = 300; for (const h of this.heroes) if (h.team === foe) { this.giveGold(h, 170, t); h.blessT = 120; this.giveXp(h, 600, t); } this.ev('boss', t.x, t.y, foe, w ? w.id : -1); }
       else if (t.camp >= 0) { const c = this.camps[t.camp]; if (--c.live <= 0) c.t = 55; }
       this.ev('die', t.x, t.y, t.kind, t.team);
     }
@@ -286,10 +293,10 @@ export class Sim {
     this.projectiles(); this.zoneTick(); this.hunt(); this.units = this.units.filter(u => u.alive || u.kind === K.HERO || u.isBuilding);
     for (const c of this.corpses) c.deadT += DT; this.corpses = this.corpses.filter(c => c.deadT <= (c.isBuilding ? 2.2 : .9));
   }
-  deadHero(u) { u.deadT += DT; u.respawn -= DT; if (u.bot && this.tick % 20 === 0) Bots.shop(this, u); if (u.respawn <= 0 && this.winner < 0) { const p = u.rise || this.spawnPos(u.team, u.slot), up = !!u.rise; u.rise = null; Object.assign(u, { alive: true, x: p.x, y: p.y, px: p.x, py: p.y, hp: u.maxhp, mp: u.maxmp, retreat: false, path: null, act: -1, slowT: 0 }); this.ev('respawn', u.x, u.y, u.id, up); } }
+  deadHero(u) { u.deadT += DT; if (this.winner < 0) u.respawn -= DT; if (u.bot && this.tick % 20 === 0) Bots.shop(this, u); if (u.respawn <= 0 && this.winner < 0) { const p = u.rise || this.spawnPos(u.team, u.slot), up = !!u.rise; u.rise = null; Object.assign(u, { alive: true, x: p.x, y: p.y, px: p.x, py: p.y, hp: u.maxhp, mp: u.maxmp, retreat: false, path: null, act: -1, slowT: 0 }); this.ev('respawn', u.x, u.y, u.id, up); } }
   spawns() {
     this.waveT -= DT; if (this.waveT <= 0) { this.waveT += 26; this.wave++; for (let t = 0; t < 2; t++) for (let l = 0; l < 3; l++) { for (let i = 0; i < 3; i++) this.creep(K.MELEE, t, l, this.rr(-1.4, 1.4), this.rr(-1.4, 1.4)); this.creep(K.RANGED, t, l, this.rr(-1, 1), this.rr(-1, 1)); if (this.wave % 4 === 0) this.creep(K.SIEGE, t, l, 0, 0); } this.ev('wave', this.wave); }
-    if (this.tick % 20) return; for (const h of this.heroes) h.gold += h.team === 0 ? 1.6 : [1.1, 1.6, 2.3][this.diff];
+    if (this.tick % 20) return; if (this.time > START) for (const h of this.heroes) this.giveXp(h, SHARE.drip); for (const h of this.heroes) h.gold += h.team === 0 ? GOLD.drip : GOLD.drip + [-.5, 0, .7][this.diff];
     this.camps.forEach((c, i) => { if (c.live > 0) return; c.t--; if (c.t > 0) return; if (c.big) { this.neutral(K.BRUTE, c.x, c.y, i); this.neutral(K.BOAR, c.x + 1.9, c.y + 1.1, i); c.live = 2; } else { for (let k = 0; k < 3; k++) this.neutral(K.BOAR, c.x + Math.cos(k * 2.1) * 1.4, c.y + Math.sin(k * 2.1) * 1.4, i); c.live = 3; } });
     if (!this.boss) { this.bossT--; if (this.bossT <= 0) { this.boss = this.neutral(K.BOSS, this.map.boss[0], this.map.boss[1], -2); this.ev('boss_up'); } }
     this.runeT--; if (this.runeT <= 0) { const n = this.runeN++, w = this.rnd() * 2 | 0; this.runeT = n ? 90 : 60; this.runes.forEach((r, i) => { r.kind = !n || n > 1 && i !== w ? 3 : this.rnd() * 3 | 0; }); this.ev('runes', n); }
@@ -388,7 +395,7 @@ export class Sim {
     u.wind -= DT; let t = u.target; if (!t || !t.alive) { if (u.fp && (!u.ps || u.fpP)) { u.free = true; t = u.target = null; } else { u.wind = -1; return; } } if (!u.fp) this.turn(u, Math.atan2(t.y - u.y, t.x - u.x)); if (u.wind >= 0) return; u.wind = -1;
     if (u.fp && !u.ps) { if (!t || !this.canHit(u, t) || !this.inRange(u, t, 1.5)) t = this.meant(u) || Ab.brush(this, u); u.target = t; u.free = !t; if (!t) return; }          // a blade strikes whoever is there when it comes down
     let d = u.dmg * this.rr(.93, 1.07), crit = false;
-    if (u.kind === K.HERO) { if (u.rageT > 0) d *= 2; Ab.uncover(u); if (u.hero === 4) d *= Ab.stab(this, u, t); d += u.nextBonus; u.nextBonus = 0; if (u.crit > 0 && this.rnd() < u.crit) { d *= 1.8; crit = true; } }
+    if (u.kind === K.HERO) { if (u.rageT > 0) d *= 2; Ab.uncover(u); if (u.hero === 4) d *= Ab.stab(this, u, t); d += u.nextBonus; u.nextBonus = 0; if (u.crit > 0 && this.rnd() < u.crit) { d *= CRIT; crit = true; } }
     if (u.ps > 0 && u.fp && u.fpO) { this.hurl(u, t, d, crit); return; }
     if (u.ps > 0) {
       const a = u.fp ? Math.atan2(t.y - u.y, t.x - u.x) : PI / 2 - u.face, x = u.x + Math.cos(a) * .9, y = u.y + Math.sin(a) * .9, h = this.hAt(u.x, u.y) + (u.isBuilding ? this.towerH : 1.7);
@@ -412,7 +419,7 @@ export class Sim {
     gf = Math.min(gf, this.trunkOn(p.x, p.y, p.dx, p.dy, s)); const f = Math.min(s, bf, gf); p.x += p.dx * f; p.y += p.dy * f; p.h += p.dh * f; p.left -= s * l;
     if (best && bf <= gf) { p.dead = true; if (best.invuln || this.beyond(p.from, best)) this.ev('clink', p.x, p.y, p.h, !best.invuln); else this.strike(p.src, best, p.dmg, p.crit); } else if (gf <= s) { p.dead = true; this.ev('stick', p.x, p.y, p.h, p.src.hero, p.dx, p.dy, p.dh); } else if (p.left <= 1e-6) p.dead = true;
   }
-  strike(u, t, d, crit = false) { if (!t.alive) return; this.damage(u.echo || u, t, d, 0, true); if (u.ls > 0 && !t.isBuilding) this.heal(u, d * u.ls); this.ev('hit', t.x, t.y, u.kind === K.HERO, crit, u.player, u.kind, u.hero, t.kind, t.player); }
+  strike(u, t, d, crit = false) { if (!t.alive) return; if (crit && t.isBuilding) { d /= CRIT; crit = false; } /* a wall has no weak spot */ this.damage(u.echo || u, t, d, 0, true); if (u.ls > 0 && !t.isBuilding) this.heal(u, d * u.ls); this.ev('hit', t.x, t.y, u.kind === K.HERO, crit, u.player, u.kind, u.hero, t.kind, t.player); }
   /** who the person inside this hero means right now, if they can be struck from here */
   meant(u) { const t = u.fpT; return t && this.tick - u.fpAt <= 1 && this.canHit(u, t) && (t.team !== u.team || t.hpf <= .5 && !t.pet) && this.inRange(u, t, .5) ? t : null; }
   /** Attacks for a hero someone is standing inside: whenever the trigger asks, whether anybody is there or not. Throwers let fly at the one they point at, or straight down the line of the hand. A blade swings at whoever stands before it, or through the air, and a swing at nobody never costs a real one. */

@@ -8,6 +8,17 @@ const R = HEROES.map(h => h.ps > 0);
 const PUNCH = { 3: [.2, .2, .2, .2], 4: [1, 0, .7, 1.1], 5: [.7, 0, .7, .7], 7: [.7, .7, 0, .7], 8: [.7, 1.5, .4, 1.3], 9: [.7, 3, 0, .7], 10: [.8, 0, .3, 0], 11: [1, 0, 45, .5] };
 export function shop(sim, u) { const b = HEROES[u.hero].build; while (u.items.length < 6 && sim.buy(u, b[Math.min(u.items.length, b.length - 1)])); }
 export function front(sim, team, lane) { let f = 0; for (const u of sim.units) if (u.team === team && u.lane === lane && u.alive && u.isCreep) f = Math.max(f, u.prog); for (const b of sim.builds) if (b.team === team && b.lane === lane && b.alive && b.kind === K.TOWER) f = Math.max(f, sim.laneProg(lane, team, b.x, b.y) - 1); return Math.max(f, 16); }
+/** how much a building of theirs is worth to whoever has just won a fight */
+const PRIZE = { [K.TOWER]: 1, [K.RAX]: 1.5, [K.CORE]: 9 };
+/** A won fight: at least two more of ours stand than of theirs. Together they take the nearest thing they can have before the others are back: the next building, or Old Fenmaw. null: nobody has won anything, or there is nothing they would manage in time */
+function spoils(sim, t, theirs) {
+  const up = sim.heroes.filter(h => h.alive && h.team === t && !h.retreat && h.hpf > .35), edge = up.length - theirs; if (edge < 2) return null; const gone = sim.heroes.filter(h => !h.alive && h.team !== t).map(h => h.respawn).sort((a, b) => a - b), hold = gone[Math.min(gone.length, edge - 1) - 1] || 0;
+  const way = p => up.reduce((a, h) => a + dist(h, p), 0) / up.length, blows = e => up.reduce((a, h) => a + h.dmg / h.attackTime(), 0) * .85 / (1 + .06 * e.armor), was = sim.plan[t].goal; let best = null, bs = 0;
+  for (const b of sim.builds) if (b.alive && !b.invuln && PRIZE[b.kind] && b.team !== t) { const need = Math.max(0, way(b) - 8) / 5.7 + b.hp / blows(b) / (b.tier > 1 && !sim.creepsNear(b.x, b.y, t, 22) ? .4 : 1), s = PRIZE[b.kind] * (b.tier > 1 ? 1.2 : 1) * (b === was ? 1.4 : 1) / (need + 5); if (need < hold + dist(b, HOME[1 - t]) / 6 && s > bs) { bs = s; best = b; } }
+  if (sim.boss && sim.time > 330 && up.length > 2) { const b = sim.boss, need = Math.max(0, way(b) - 4) / 5.7 + b.hp / blows(b), s = 1.6 * (b === was ? 1.4 : 1) / (need + 5); if (need < hold + 8 && s > bs) best = b; } return best;
+}
+/** the road that leads to a building of theirs: its own, or behind the barracks the one where we have come furthest */
+function roadTo(sim, t, b) { if (b.lane >= 0) return b.lane; let best = 1, bs = -1; for (let l = 0; l < 3; l++) { const s = front(sim, t, l) / sim.laneLen[l].at(-1) + (sim.raxDown[1 - t][l] ? .3 : 0); if (s > bs) { bs = s; best = l; } } return best; }
 export function strategy(sim) {
   for (let t = 0; t < 2; t++) {
     let mine = 0, theirs = 0; for (const h of sim.heroes) if (h.alive) h.team === t ? mine++ : theirs++; let best = 1, bs = -1, danger = -1, dv = 0;
@@ -15,10 +26,11 @@ export function strategy(sim) {
       const L = sim.laneLen[l].at(-1), f = front(sim, t, l) / L, e = front(sim, 1 - t, l) / L; let foes = 0; for (const h of sim.heroes) if (h.alive && h.team !== t && sim.seen(h, t) && sim.laneProg(l, 1 - t, h.x, h.y) > L * .55 && dist(h, sim.laneAt(l, sim.laneProg(l, 0, h.x, h.y))) < 14) foes++;
       const s = f + (sim.raxDown[1 - t][l] ? -.1 : .12) + (l === 1 ? .05 : 0); if (s > bs) { bs = s; best = l; } if (e > .62 && e + foes * .1 > dv) { dv = e + foes * .1; danger = l; }
     }
-    const p = sim.plan[t], was = p.mode + p.lane;
-    if (sim.time < 210) p.mode = 'lane'; else if (danger >= 0 && dv > .8) { p.mode = 'defend'; p.lane = danger; } else if (sim.boss && sim.time > 330 && mine >= 4 && theirs <= 3) p.mode = 'boss';
+    const p = sim.plan[t], siege = sim.builds.some(b => b.alive && b.team === t && b.tier > 2 && sim.time - b.lastHurt < 5), won = sim.time > 120 ? spoils(sim, t, theirs) : null, prize = siege && won && won.kind !== K.CORE ? null : won; p.goal = prize || (!siege && mine > theirs && p.goal && p.goal.alive && !p.goal.invuln && p.goal.hpf < .7 ? p.goal : null);
+    if (p.goal) { p.mode = p.goal === sim.boss ? 'boss' : 'push'; if (p.mode === 'push') p.lane = roadTo(sim, t, p.goal); } else if (sim.time < 210) p.mode = 'lane'; else if (danger >= 0 && dv > .8) { p.mode = 'defend'; p.lane = danger; } else if (sim.boss && sim.time > 330 && mine >= 4 && theirs <= 3) p.mode = 'boss';
     else if (mine > theirs || sim.time > 420 && mine >= theirs || sim.time > 900) { if (p.mode !== 'push' || bs > front(sim, t, p.lane) / sim.laneLen[p.lane].at(-1) + .25) p.lane = best; p.mode = 'push'; } else p.mode = 'lane';
-    if (t === sim.me && was !== p.mode + p.lane && p.mode !== 'lane') { const n = ['top', 'mid', 'bottom'][p.lane]; sim.ev('plan', { push: 'Your team is pushing ' + n, defend: 'Defend ' + n + '!', boss: 'Your team is hunting Old Fenmaw' }[p.mode]); }
+    const now = p.mode === 'lane' ? '' : p.mode + p.lane + (p.goal ? p.goal.id : ''), held = now === p.now, at = p.at ?? -99; p.now = now; if (!now) p.told = '';
+    if (t === sim.me && now !== p.told && now && (held && sim.time - at > 8 || p.mode === 'defend' || p.goal && p.goal.kind === K.CORE)) { const n = ['top', 'mid', 'bottom'][p.lane], g = p.goal; p.told = now; const words = { push: g ? 'Fight won! Take the ' + (g.kind === K.CORE ? 'Heart' : g.kind === K.RAX ? n + ' barracks' : g.tier > 2 ? 'tower at their Heart' : n + ' tower') : 'Your team is pushing ' + n, defend: 'Defend ' + n + '!', boss: 'Your team is hunting Old Fenmaw' }[p.mode]; if (words !== p.words || sim.time - at > 20) { p.words = words; p.at = sim.time; sim.ev('plan', words); } }
   }
 }
 function go(sim, u, x, y) { if (u.order === O.MOVE && Math.hypot(u.ox - x, u.oy - y) < 1.2) return; if (u.order !== O.MOVE && Math.hypot(u.x - x, u.y - y) < .8) return; sim.setMove(u, x, y); }
@@ -148,17 +160,17 @@ function combat(sim, u, t, foes, pals) {
   return false;
 }
 function lane(sim, u, l, mode, foes, pals, mpf) {
-  const L = sim.laneLen[l].at(-1), f = front(sim, u.team, l), push = mode !== 'lane'; let best = null, bs = 1e9, pack = 0, mx = 0, my = 0;
+  const L = sim.laneLen[l].at(-1), f = front(sim, u.team, l), push = mode !== 'lane', g = push && sim.plan[u.team].goal, goal = g && g.isBuilding && g.alive && !g.invuln ? g : null, dare = !!goal && u.hpf > .45 && pals.length > 2 && (goal.tier < 2 || sim.creepsNear(goal.x, goal.y, u.team, 15)); let best = null, bs = 1e9, pack = 0, mx = 0, my = 0;          // dare: at least three of us go for their building at once, so nobody waits for creeps to go first
   for (const e of sim.near(u.x, u.y, u.rng + (push ? 7 : 5))) {
     if (e.team === u.team || e.team === 2 || e.kind === K.HERO || e.kind === K.FOUNTAIN || !sim.canHit(u, e)) continue; let s = 1e9;
-    if (e.isBuilding) { if (sim.creepsNear(e.x, e.y, u.team, e.rng) && e.target !== u) s = push ? 500 : 900; } else { pack++; mx += e.x; my += e.y; const m = 1 - .06 * e.armor / (1 + .06 * e.armor); if (e.hp < u.dmg * m * 1.12) s = e.hp * .2; else if (push || e.hp < u.dmg * m * 3.5 || u.level > 7 || sim.time > 100 && sim.rnd() < .45) s = 300 + e.hp; }
+    if (e.isBuilding) { if (sim.creepsNear(e.x, e.y, u.team, e.rng) && e.target !== u) s = push ? 500 : 900; else if (e === goal && dare) s = 600; } else { pack++; mx += e.x; my += e.y; const m = 1 - .06 * e.armor / (1 + .06 * e.armor); if (e.hp < u.dmg * m * 1.12) s = e.hp * .2; else if (push || e.hp < u.dmg * m * 3.5 || u.level > 7 || sim.time > 100 && sim.rnd() < .45) s = 300 + e.hp; }
     if (s < bs) { bs = s; best = e; }
   }
   if (pack >= 3 && mpf > (push ? .4 : .65)) { const m = { x: mx / pack, y: my / pack }, d = dist(u, m); if (u.hero === 0 && d < 9 && cast(sim, u, 0, m) || u.hero === 1 && cast(sim, u, 0, m) || u.hero === 2 && d < 13 && cast(sim, u, 0, m) || u.hero === 4 && !foes.length && u.ranks[2] > 2 && d < 8.5 && cast(sim, u, 2, m) || u.hero === 5 && d < 5 && cast(sim, u, 2, u) || u.hero === 6 && d < 12 && cast(sim, u, 0, m) || u.hero === 8 && d < 11 && cast(sim, u, 0, m) || u.hero === 9 && d < 4.5 && u.hpf > .5 && cast(sim, u, 1, u) || u.hero === 10 && d < 10 && cast(sim, u, 1, u) || u.hero === 11 && d < 12 && cast(sim, u, 2, u)) return; }
   if (u.hero === 7 && pack >= 2 && mpf > (push ? .35 : .5) && Ab.ready(u, 0) && spark(sim, u)) return;
   if (u.hero === 3 && mpf > .5) for (const a of pals) if (a.hpf < .6 && a !== u && cast(sim, u, 0, a)) return;
   if (u.hero === 8 && mpf > .5) for (const a of pals) if (a.hpf < .6 && dist(a, u) < 10 && cast(sim, u, 1, a)) return; if (u.hero === 9 && mpf > .5 && pals.some(a => a.hpf < .6 && dist(a, u) < 9) && cast(sim, u, 2, u)) return;
-  let stand = f - (u.rng < 4 ? 2 : 6); for (const b of sim.builds) if (b.alive && b.team !== u.team && b.kind === K.TOWER) { const bp = sim.laneProg(l, u.team, b.x, b.y); if (dist(b, sim.lanePos(l, u.team, bp)) < 10 && stand > bp - b.rng - 1.5 && !sim.creepsNear(b.x, b.y, u.team, b.rng - 2)) stand = Math.min(stand, bp - b.rng - 2.5); }
+  let stand = f - (u.rng < 4 ? 2 : 6); if (goal) { const gp = Math.min(L, sim.laneProg(l, u.team, goal.x, goal.y)); stand = dare ? Math.max(stand, gp - Math.min(6, u.rng * .7)) : Math.max(stand, gp - goal.rng - 3); } for (const b of sim.builds) if (b.alive && b.team !== u.team && b.kind === K.TOWER && !(b === goal && dare)) { const bp = sim.laneProg(l, u.team, b.x, b.y); if (dist(b, sim.lanePos(l, u.team, bp)) < 10 && stand > bp - b.rng - 1.5 && !sim.creepsNear(b.x, b.y, u.team, b.rng - 2)) stand = Math.min(stand, bp - b.rng - 2.5); }
   if (u.hero === 11 && best && best.isBuilding && mpf > .4 && cast(sim, u, 2, u)) return; if (best && bs < 1e8) { hit(u, best); return; } const sp = sim.lanePos(l, u.team, clamp(stand, 10, L)), q = { x: sp.x + Math.cos(u.slot * 1.3) * 1.6, y: sp.y + Math.sin(u.slot * 1.3) * 1.6 };
   if (stand > L - 12 && push) for (const b of sim.builds) if (b.alive && b.team !== u.team && !b.invuln && b.kind !== K.FOUNTAIN && dist(b, u) < 24) { hit(u, b); return; }
   if (mode === 'lane' && !best && u.level >= 4 && [1, 4, 0].includes(u.hero) && u.hpf > .65) for (const c of sim.camps) if (c.live > 0 && dist(u, c) < 15) for (const e of sim.near(c.x, c.y, 6)) if (e.team === 2) { hit(u, e); return; }
