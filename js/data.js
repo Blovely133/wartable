@@ -127,8 +127,8 @@ export const ITEM_ICON0 = 28, TICK = .05;
 /** how much experience it takes to get from each level to the next one, 1 to 30 */
 const XP = [250, 400, 550, 800, 850, 925, 1050, 1150, 1225, 1300, 1375, 1450, 1525, 1600, 1675, 1750, 1825, 1900, 2000, 2200, 2400, 2600, 2800, 3000, 4000, 5000, 6000, 7000, 8000], SUM = XP.reduce((a, x) => [...a, a.at(-1) + x], [0]);
 export const MAX_LEVEL = XP.length + 1, xpNeed = level => XP[level - 1] ?? Infinity, xpAll = u => SUM[u.level - 1] + u.xp;
-/** What a level brings, besides the attributes: a point for a power at each of POINTS, one of two talents at each of TALENTS, two points more in every attribute at each of EVEN. From level 27 on the talents that were left out come by themselves, one a level */
-export const POINTS = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 18], TALENTS = [10, 15, 20, 25], EVEN = [15, 16, 17, 19, 20, 21, 22], LATE = 27;
+/** What a level brings, besides the attributes: a point for a power at each of POINTS, and two points more in every attribute at each of EVEN. TALENTS: the levels at which one chooses one of two talents (HEROES, tal), and from level LATE on the ones that were left out come by themselves, one a level. The first version goes without them, to keep it simple: [10, 15, 20, 25] brings them back, in the rules, on every page and in the tests */
+export const POINTS = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 18], TALENTS = [], EVEN = [15, 16, 17, 19, 20, 21, 22], LATE = 27;
 /** how high a power can be raised at a level: the first three at 1, 3, 5 and 7, the last one at 6, 12 and 18 */
 export const rankCap = (slot, level) => slot === 3 ? Math.min(3, level / 6 | 0) : Math.min(4, (level + 1) >> 1);
 /** what one point of an attribute is worth: strength is health, agility armour and attack speed, intelligence mana and some protection from powers. all: what each point of any of them adds to the damage of a hero without a main one */
