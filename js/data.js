@@ -48,7 +48,7 @@ export const HEROES = [
     ab: [
       { name: 'Shadowstep', aim: ENEMY, range: 9.5, r: 0, mana: [70, 75, 80, 85], cd: [12, 10.5, 9, 7.5], v: [70, 125, 180, 235], desc: 'Appear behind an enemy and strike.' },
       { name: 'Nightcloak', aim: PASSIVE, range: 0, r: 0, mana: [0, 0, 0, 0], cd: [0, 0, 0, 0], v: [.2, .3, .4, .5], v2: [5, 4, 3, 2], v3: [.005, .008, .011, .014], desc: 'Always on. Do nothing for a moment and nobody sees you. Blows from behind hit harder.' },
-      { name: 'Smoke Bomb', aim: POINT, range: 9, r: 3.6, mana: [75, 85, 95, 105], cd: [16, 15, 14, 13], v: [60, 110, 160, 210], v2: [3, 3.5, 4, 4.5], v3: [.15, .2, .25, .3], desc: 'Knives, then smoke. Enemies in it cannot use powers. You vanish in it.' },
+      { name: 'Smoke Bomb', aim: SELF, range: 0, r: 5, mana: [75, 85, 95, 105], cd: [16, 15, 14, 13], v: [60, 110, 160, 210], v2: [4.5, 5, 5.5, 6], v3: [.15, .2, .25, .3], desc: 'Knives, then smoke all round you. Enemies in it cannot use powers. You vanish in it.' },
       { name: 'Final Cut', aim: ENEMY, range: 4.5, r: 0, mana: [110, 150, 190], cd: [70, 55, 40], v: [180, 280, 380], v2: [.25, .33, .41], desc: "Damage grows with the target's missing health. Resets if it kills." }] },
   { key: 'solenne', name: 'Solenne', title: 'the Midnight Aria', role: 'Assassin · Caster', blurb: 'Blink in, scream, blink out. One perfect note clears a lane.', lane: 'mid', color: [1.6, .35, .85],
     main: 'int', at: [20, 18, 22], up: [2.5, 2, 2.8], dmg: 27, arm: 0, rng: 9.2, ms: 5.9, ps: 24, build: [0, 3, 7, 2, 10, 11, 7], skills: [2, 1, 2, 0, 2, 3, 2, 0, 0, 0, 1, 3, 1, 1, 3],

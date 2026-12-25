@@ -10,7 +10,7 @@ The basics are the ones Dota players know. When you are dead the shop opens befo
 
 **Gold and experience** go by Dota's rules, with one of our own. Whoever stands within 25 paces of an enemy who falls shares the experience evenly, and everybody learns a little by themselves. The gold for a creep or a beast belongs to whoever strikes last. Our own rule: the others nearby share a third of it on top, so staying close pays and striking last pays three times as much. The last blow on a hero brings 100 gold and 10 for each of their levels, more if it ends a run of three kills or more, and 135 on top for the first one of a match; everybody near gets a part of what the fallen one owns. A tower pays your whole side, the deeper in the more, and barracks pay the most and make your soldiers on that road stronger. Dying costs a fortieth of all you own, and you are away for 7 seconds at first and for a minute from level 25 on. So a won fight is worth something: go and take a tower while they are away. Your friends will.
 
-**Levels and stats** work as in Dota too. There are thirty levels. Powers grow at every level up to 14 and once more at 18, the last one opens at 6. Strength brings health, agility armour and faster attacks, intelligence mana, and each hero's main attribute also damage. Your stats are a plain list on a page of their own: point at a line, and beside it stands what the number does for you, where it comes from and what the next level adds. When you point at an enemy out of reach, a ring on the ground shows how far your attack goes.
+**Levels and stats** work as in Dota too. There are thirty levels. Powers grow at every level up to 14 and once more at 18, the last one opens at 6. Strength brings health, agility armour and faster attacks, intelligence mana, and each hero's main attribute also damage. Your stats are a plain list on a page of their own: point at a line, and beside it stands what the number does for you, where it comes from and what the next level adds. The thin circle on the ground round you is as far as you reach: whoever's body touches it can be hit. The pointer says the same by its shape: four wedges close in on somebody you would hit now, an open ring means too far, and it closes as you come nearer. With a hammer or a blade the trigger strikes whoever stands before you, wherever your hand is: what lands on them is the part that strikes. Hold it, and the hammer goes up slowly for the next blow and falls when it is time. The circle can be switched off in the settings.
 
 **Damage** grows as in Dota too. Powers get their strength from their ranks, and little that you can buy adds to it: 8% spell power from an Ember Focus, 12% from an Archmage Crown, and a second one of the same kind adds none. Blows grow with every level, with agility and with what you carry. So whoever lives by powers is strongest in the first half of a match, and blades and bows take over later. Creeps that throw do half damage to heroes, catapults do all of theirs and hardly mind powers.
 
@@ -30,7 +30,7 @@ The basics are the ones Dota players know. When you are dead the shop opens befo
 | War table | click left stick | M or Tab | War table button |
 | See yourself | click right stick | V or mouse wheel | |
 
-Your **bar** hangs low before you in a headset and stays in view wherever you look: the map, health, mana, powers, what you carry, gold, and buttons for the shop, the way home, your stats and the menu. Look at it, or glance down and point at it, and all of it grows. Your pointer shows wherever your right hand comes near, takes the nearest button, and over the bar you read what the power or the thing under it does. A button that lights up gets the trigger, everything else is an attack. An enemy your hand is on comes before every button, however long you wait for the last hit, and as long as you are hitting somebody the bar stays small.
+Your **bar** hangs low before you in a headset and stays in view wherever you look: the map, health, mana, powers, what you carry, gold, and buttons for the shop, the way home, your stats and the menu. Look at it, or glance down and point at it, and all of it grows. Your pointer shows wherever your right hand comes near, takes the nearest button, and over the bar you read what the power or the thing under it does. A button that lights up gets the trigger, everything else is an attack. An enemy your hand is on comes before every button, however long you wait for the last hit, and as long as you are hitting somebody the bar stays small. While you fight its dark board turns to glass, so it hides neither your enemy nor your own hands.
 
 The **war table** shows the whole battle from above, in miniature: the very woods, river and towers you walk among. You can give orders there too.
 
@@ -42,11 +42,11 @@ Garrun the Stone Warden, Wrenna the Longshot, Cindra the Ashcaller, Maelis the T
 
 **Rowan goes anywhere.** Rootwalk opens a map in front of you: shoot the place on it where you want to come out, or point at it on the war table. It takes three seconds of standing still. Wake the Grove calls up to five trees that fight beside you for forty seconds.
 
-**When Sable hunts you.** Sable fades from sight after a few quiet seconds and stays unseen until their next blow or power. Their blows hit harder from behind, and in their smoke you cannot use powers, though you can still walk and fight. What helps: a tower or the fountain sees them and shows them to everybody on its side. Within five paces, nine on Novice, the air shimmers where they are, and now and then you hear their cloak. So stay near a tower, turn round to them, and walk out of the smoke.
+**When Sable hunts you.** Sable fades from sight after a few quiet seconds and stays unseen until their next blow or power. Their blows hit harder from behind. Their smoke goes off round their own feet and reaches five paces: in it you are slower and cannot use powers, though you can still walk and fight. What helps: a tower or the fountain sees them and shows them to everybody on its side. Within five paces, nine on Novice, the air shimmers where they are, and now and then you hear their cloak. So stay near a tower, turn round to them, and walk out of the smoke.
 
 ## Comfort
 
-Turning is smooth, or in steps if you set it so, and as long as you live nothing darkens, tints or narrows what you see. Smoke lies on the ground and ends at your knees. The view goes black for a moment when you die, come back or recall, and when you change to the war table or look at yourself from outside. An enemy can shove you or reel you in, and you see that happen. Your own creeps walk around you. A blink closes in colour and opens where the arc landed.
+Turning is smooth, or in steps if you set it so, and as long as you live nothing darkens, tints or narrows what you see. Smoke lies on the ground and ends at your knees. The view goes black for a moment when you die, come back or recall, and when you change to the war table or look at yourself from outside. An enemy can shove you or reel you in, and you see that happen. Your own creeps walk around you. A blink closes in colour and opens where the arc landed. Shadowstep sets Sable down behind somebody, and in that same moment you look at them: one step, nothing spins.
 
 Nothing strobes. Lightning brightens the view at most twice a second however many bolts fall, and big spells dim as they fill your view. A test measures every ability of every hero against the web's flashing limit (three a second). That is a measurement and not a medical promise, so take care if flashing light affects you.
 
@@ -59,12 +59,16 @@ js/sim.js abilities.js bots.js data.js   the match: pure data, 20 steps a second
 js/gfx.js                                light, shaders, and fetching every file, again and again if it must
 js/field.js actors.js world.js           the life-size battlefield and its characters
 js/fps.js reticle.js thrown.js           eyes, hands, where you point, the blink arc, weapons in flight
+js/blows.js                              how maul and daggers land: with their striking part, on the body that is drawn there
 js/board.js js/diorama.js                the war table and its small world, plus sparks, marks and bars for both views
 js/bolts.js js/spells.js                 lightning, then fire, water and pages: everything Claudia, Marina and Gigi cast, and Sable's smoke
 js/grove.js                              the shapes of Rowan's thorns, leaves and stag
 js/vfx.js hud.js sfx.js main.js          effects, panels, sound, and what ties it together
 js/settings.js                           how the stick turns you and what each button does, kept between visits
-tests/match.mjs                          whole bot matches with no graphics: node tests/match.mjs 20
+js/sheet.js                              every number on the page with your stats, and what it is made of
+tests/match.mjs                          whole bot matches with no graphics: node tests/match.mjs 20, and what a side is worth by itself: node tests/match.mjs 480 5000 6 same
+tests/reach.mjs                          the circle on the ground is the true border: inside it every blow lands, outside none
+tests/blows.mjs                          the hammer and the blades you see land with the part that strikes, on the body that is drawn there
 tests/throw.mjs tests/zeus.mjs           hand-aimed throws, and Zeus's powers, also with no graphics
 tests/trio.mjs                           the twelve powers of Claudia, Marina and Gigi, also with no graphics
 tests/levels.mjs                         levels, attributes, talents and reach, also with no graphics
@@ -76,6 +80,7 @@ tests/sound.mjs                          every sound the game asks for is there 
 tests/gold.mjs tests/damage.mjs          who is paid for what, what dying costs, and how damage grows
 tests/paint.mjs tests/fallen.mjs         every figure wears its own paint and keeps its head far away, and the fallen lie on the ground
 tests/woods.mjs                          the trees you see stand where the rules know them, and you can walk under them
+tests/keys.mjs tests/walk.mjs            what each button does, and that nothing holds you up when you walk backwards
 tests/net.mjs                            the game starts although the Wi-Fi drops out for a moment
 tests/headset.mjs tests/flat.mjs         plays through an emulated Quest 3, then mouse, keys and touch
 tests/heroes.mjs tests/light.mjs         every hero through every power, and how much each one flashes

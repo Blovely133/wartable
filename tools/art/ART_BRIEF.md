@@ -6,6 +6,9 @@ hair, outfits, trees, rocks) and said he does not like them. **Everything visibl
 Your work replaces that. The bar is a hand-sculpted, hand-painted hero from a top-tier MOBA, seen from one metre away.
 
 ## Look
+- **Changed on 24 December 2026. The players want less of a cartoon and more of the worn, earthy look of Dota 2. Where a line below says something else, this one counts.** Weathered real materials, each with its own wear: chalky stone, tarnished bronze, split bark, matted fur, faded cloth. Colours of earth, quiet: strong colour on less than a tenth of a figure, a twentieth of a building; full strength only for magic and eyes.
+  Three brightness steps far apart (one large part really dark, one really light), dark at the foot, light at the head. No outline, no light line round every plate, nothing evenly clean, nothing mirrored to the last scratch. Faces earnest, eyes small and deep; round doll eyes and smiles are out. Shapes and ideas stay as they are.
+  Paint as you always did: the last step of colour is laid over the packed picture by `tools/art/tone.py`, where a new figure gets a rule of its own, or none if it stands well beside Solenne, the Mossback and the boar.
 - Stylised, painterly, sculpted. Big readable shapes first, then secondary forms, then sparse small detail. Leave calm areas (about 70/30).
 - Strong silhouettes that read at 40 m and still reward a look at 50 cm. Exaggerate: hands 1.15 to 1.25x, forearms, calves, feet, shoulders,
   collars, hair masses. Head slightly large (about 7 heads tall for slim heroes, 6.5 for heavy ones). Never mannequin-like, never generic.

@@ -4,7 +4,7 @@ export const G = { clip: { value: new THREE.Vector4(0, .8, 0, .85) }, boardInv: 
 const COMMON = /* glsl */`
 uniform vec4 clip; uniform mat4 boardInv; uniform sampler2D fogMap; uniform vec3 keyDir; uniform float time; uniform vec4 heroSpot; uniform float flatView; uniform vec3 camRight; uniform vec3 camUp;
 float tableFade(vec3 w, float soft){ return clip.w <= 0. ? 1. : 1. - smoothstep(clip.w - soft, clip.w, distance(w.xz, clip.xz)); }
-vec3 litBy(vec3 n){ float k = dot(n, keyDir) * .5 + .5; return mix(vec3(.30,.27,.38), vec3(.56,.64,.80), n.y * .5 + .5) + vec3(1.36,1.20,.94) * k * k; }
+vec3 litBy(vec3 n){ float k = dot(n, keyDir) * .5 + .5; return mix(vec3(.23,.225,.25), vec3(.44,.49,.56), n.y * .5 + .5) + vec3(1.12,1.02,.86) * k * k; }
 float glowOf(vec3 c){ return smoothstep(.95, 1.5, max(c.r, max(c.g, c.b))); }
 const vec3 DIM = vec3(.42,.46,.62);
 `;
@@ -13,12 +13,12 @@ attribute vec3 aColor; attribute vec2 aInfo; attribute vec2 aPivot; uniform floa
 uniform float rich; vec3 pieceColor(){ return pow(aColor * aColor * CR, vec3(rich)); }
 `;
 const END = '\n#include <colorspace_fragment>\n';
-/** how bright light is squeezed into what a screen can show, on the field and on the table */
-export const FINISH = /* glsl */`vec3 finish(vec3 c){ c = max(c, 0.); c = c * (1. + c * .10) / (1. + c * .42) * 1.12; vec3 k = min(c, 1.); c = mix(c, k * k * (3. - 2. * k) + (c - k), .34); float l = dot(c, vec3(.3,.59,.11)); return max(mix(vec3(l), c, 1.10), 0.); }
+/** how bright light is squeezed into what a screen can show, on the field and on the table. Contrast works on brightness alone, so it does not make colours louder; what is almost grey gets a little more colour, what is loud already gets none, and only what shines (magic, eyes, lamps) is given all of it */
+export const FINISH = /* glsl */`vec3 finish(vec3 c){ c = max(c, 0.); c = c * (1. + c * .10) / (1. + c * .42) * 1.12; float l = dot(c, vec3(.3,.59,.11)), k = min(l, 1.), m = max(c.r, max(c.g, c.b)), q = 1. - min(c.r, min(c.g, c.b)) / (m + .001); return max(mix(vec3(l), c, mix(mix(1.38, 1., q * q), 1.32, smoothstep(1.05, 1.45, m))) * mix(1., k * (3. - 2. * k), .36), 0.); }
 `;
-/** the colours of leaves (l: which leaf, s: whose side, t: one of four tones) and of moss */
-export const PALETTE = /* glsl */`vec3 pal(float l, float s, float t){ return abs(l - 5.) < .5 || l > 8.5 ? (s < .5 ? (t < .5 ? vec3(.088,.232,.084) : t < 1.5 ? vec3(.080,.222,.122) : t < 2.5 ? vec3(.135,.262,.072) : vec3(.104,.270,.096)) : (t < .5 ? vec3(.120,.160,.310) : t < 1.5 ? vec3(.150,.140,.300) : t < 2.5 ? vec3(.098,.176,.285) : vec3(.140,.180,.340))) : s < .5 ? (t < .5 ? vec3(.46,.72,.17) : t < 1.5 ? vec3(.33,.62,.19) : t < 2.5 ? vec3(.66,.74,.17) : vec3(.24,.52,.22)) : (t < .5 ? vec3(.40,.060,.115) : t < 1.5 ? vec3(.21,.085,.255) : t < 2.5 ? vec3(.47,.125,.075) : vec3(.135,.105,.255)); }
-vec3 moss(float s, float v){ return (s < .5 ? vec3(.100,.150,.032) : s > 1.5 ? vec3(.055,.095,.055) : vec3(.065,.080,.150)) * (.25 + 1.7 * v); }
+/** the colours of leaves (l: which leaf, s: whose side, t: one of four tones) and of moss. Olive and brown by day, grey violet and dark red at dusk: a wood that shouts takes the eye off the people in front of it */
+export const PALETTE = /* glsl */`vec3 pal(float l, float s, float t){ return abs(l - 5.) < .5 || l > 8.5 ? (s < .5 ? (t < .5 ? vec3(.074,.158,.07) : t < 1.5 ? vec3(.07,.152,.086) : t < 2.5 ? vec3(.104,.172,.066) : vec3(.084,.172,.078)) : (t < .5 ? vec3(.106,.122,.166) : t < 1.5 ? vec3(.122,.116,.16) : t < 2.5 ? vec3(.094,.124,.158) : vec3(.122,.132,.18))) : s < .5 ? (t < .5 ? vec3(.196,.292,.086) : t < 1.5 ? vec3(.13,.244,.092) : t < 2.5 ? vec3(.335,.305,.092) : vec3(.102,.21,.1)) : (t < .5 ? vec3(.31,.068,.06) : t < 1.5 ? vec3(.15,.108,.158) : t < 2.5 ? vec3(.215,.126,.092) : vec3(.122,.112,.165)); }
+vec3 moss(float s, float v){ return (s < .5 ? vec3(.085,.119,.034) : s > 1.5 ? vec3(.053,.078,.052) : vec3(.066,.075,.1)) * (.25 + 1.7 * v); }
 `;
 export function tableMat(name, vs, fs, uniforms = {}, opt = {}) { return new THREE.ShaderMaterial({ name, uniforms: { ...G, ...uniforms }, vertexShader: COMMON + (opt.piece === false ? '' : PIECE) + vs, fragmentShader: COMMON + fs.replace(/}\s*$/, END + '}'), ...opt.params }); }
 const T = { transparent: true, depthWrite: false };
@@ -71,6 +71,7 @@ export const decalMat = () => tableMat('decal', `attribute vec4 iAct; attribute 
   else if (vQ.x < 4.5) { float w = vQ.y; a = (1. - smoothstep(w - .28, w, d)) * smoothstep(w - .55, w - .05, d) * (1. - w) * 2.2; }
   else if (vQ.x < 5.5) a = (1. - smoothstep(px * .4, px * 1.4, abs(d - .97))) * step(.45, fract(an * 6.366 + time * .4)) + (d < .97 ? .035 : 0.);
   else if (vQ.x > 6.5 && vQ.x < 7.5) a = smoothstep(.97 - .7 / vQ.z, .97, d) * (1. - smoothstep(.97, .97 + px, d));
+  else if (vQ.x > 9.5) { vec2 q = vec2(abs(p.x) + abs(p.y), abs(abs(p.x) - abs(p.y))) * .7071; float f = px * .6; a = max(1. - smoothstep(px * .2, px * .75, abs(d - .78)), smoothstep(f, -f, max(max(q.x - .97, .83 - q.x), (q.y - .75 * (q.x - .82)) * .8))) + (d < .78 ? .05 : 0.); }
   else if (vQ.x > 8.5) { float q = abs(mod(an - vQ.y + 3.14159, 6.28318) - 3.14159); a = (1. - smoothstep(1.17, 1.22, q)) * (smoothstep(.2, .95, d) * .34 + (1. - smoothstep(px * .6, px * 2., abs(d - .95))) * .7) + (1. - smoothstep(px * .5, px * 1.5, abs(q - 1.222) * d)) * step(.3, d) * .6; }
   else a = (1. - smoothstep(.8, 1., d)) * (.20 + .35 * smoothstep(.45, .6, sin(an * 3. + d * 9. - time * 5.) * .5 + .5)) + 1. - smoothstep(px * .6, px * 2., abs(d - .95));
   if (d > 1. && (vQ.x < 2.6 || vQ.x > 3.6)) a = 0.; gl_FragColor = vec4(vC.rgb, clamp(a * vC.a, 0., 1.)); }`, {}, { piece: false, params: { ...T, side: THREE.DoubleSide } });
@@ -96,7 +97,7 @@ async function once(url, bump) {
   const h = new Uint8Array(b, 0, Math.min(2, b.byteLength)); if (!z || h[0] !== 31 || h[1] !== 139) return b; if (typeof DecompressionStream === 'undefined') throw Object.assign(Error('this browser is too old, please update it'), { final: true }); return new Response(new Blob([b]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer();
 }
 export async function load(renderer, onProgress, more) {
-  const A = new URL('../assets/', import.meta.url).href, astc = astcWorks(renderer); let got = 0; const total = astc ? 41.7e6 : 32.4e6, bump = n => { got += n; onProgress(Math.min(1, got / total)); };
+  const A = new URL('../assets/', import.meta.url).href, astc = astcWorks(renderer); let got = 0; const total = astc ? 42.5e6 : 32.3e6, bump = n => { got += n; onProgress(Math.min(1, got / total)); };
   const get = async (f, type) => { const b = await grab(A + f, bump); return type === 'json' ? JSON.parse(new TextDecoder().decode(b)) : b; };
   const img = async (f, opt = {}) => { const i = await createImageBitmap(new Blob([await get(f)]), { premultiplyAlpha: 'none', colorSpaceConversion: 'none' }), t = new THREE.Texture(i); t.flipY = false; t.colorSpace = opt.linear ? THREE.NoColorSpace : THREE.SRGBColorSpace; if (opt.repeat) t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = opt.aniso || 1; t.generateMipmaps = opt.mips !== false; if (opt.mips === false) t.minFilter = THREE.LinearFilter; t.needsUpdate = true; return t; };
   const face = (n, f) => new FontFace(n, `url(${A}${f}.woff2)`).load().then(x => document.fonts.add(x)).catch(() => 0);

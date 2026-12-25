@@ -13,11 +13,11 @@ export const STILL = { rt: 'On a panel it always presses what you point at. At t
 /** the ways to turn: [step, name]. The speeds for turning smoothly: [turn, name] */
 export const TURNS = [[0, 'Smooth'], [30, 'Steps of 30°'], [45, 'Steps of 45°']], SPEEDS = [[60, 'Slow'], [100, 'Calm'], [150, 'Usual'], [200, 'Quick'], [250, 'Fast'], [300, 'Very fast']];
 /** turn: degrees a second with the stick all the way over. step: 0 turns smoothly, anything else is the degrees each flick of the stick turns you */
-export const USUAL = { turn: 150, step: 0, keys: { rt: 'attack', rg: 'p2', lt: 'dash', lg: 'cancel', ra: 'p0', rb: 'p1', la: 'p3', lb: 'shop', rs: 'self', ls: 'table' } };
-export const SET = { turn: USUAL.turn, step: USUAL.step, keys: { ...USUAL.keys } };
-try { const o = JSON.parse(localStorage.getItem(KEEP)) || {}; if (!o.v && o.keys && o.keys.la === 'p2' && o.keys.lb === 'p3') Object.assign(o.keys, { la: 'p3', lb: Object.entries({ ...USUAL.keys, ...o.keys }).some(([k, job]) => k !== 'la' && job === 'p2') ? 'shop' : 'p2' }); /* kept before the last power moved from Y to X. Whoever had given the right squeeze something else gets the third power on Y */ SET.turn = within(o.turn, 30, 360, SET.turn); SET.step = within(o.step, 0, 90, SET.step); for (const k in SET.keys) if (o.keys && own(ACTIONS, o.keys[k])) SET.keys[k] = o.keys[k]; } catch { }          // a private window keeps nothing: then it is the usual
+export const USUAL = { turn: 150, step: 0, /* whether the circle lies on the ground round you, as far as you reach */ circle: true, keys: { rt: 'attack', rg: 'p2', lt: 'dash', lg: 'cancel', ra: 'p0', rb: 'p1', la: 'p3', lb: 'shop', rs: 'self', ls: 'table' } };
+export const SET = { turn: USUAL.turn, step: USUAL.step, circle: USUAL.circle, keys: { ...USUAL.keys } };
+try { const o = JSON.parse(localStorage.getItem(KEEP)) || {}; if (!o.v && o.keys && o.keys.la === 'p2' && o.keys.lb === 'p3') Object.assign(o.keys, { la: 'p3', lb: Object.entries({ ...USUAL.keys, ...o.keys }).some(([k, job]) => k !== 'la' && job === 'p2') ? 'shop' : 'p2' }); /* kept before the last power moved from Y to X. Whoever had given the right squeeze something else gets the third power on Y */ SET.turn = within(o.turn, 30, 360, SET.turn); SET.step = within(o.step, 0, 90, SET.step); SET.circle = o.circle !== false; for (const k in SET.keys) if (o.keys && own(ACTIONS, o.keys[k])) SET.keys[k] = o.keys[k]; } catch { }          // a private window keeps nothing: then it is the usual
 export function save() { try { localStorage.setItem(KEEP, JSON.stringify({ v: 2, ...SET })); } catch { } }
-export function usual() { SET.turn = USUAL.turn; SET.step = USUAL.step; Object.assign(SET.keys, USUAL.keys); save(); }
+export function usual() { SET.turn = USUAL.turn; SET.step = USUAL.step; SET.circle = USUAL.circle; Object.assign(SET.keys, USUAL.keys); save(); }
 /** the handiest button that does a job, or undefined */
 export const buttonOf = job => Object.keys(BUTTONS).find(k => SET.keys[k] === job);
 /** which of a hero's four powers a button's job is about, or -1. dash: the slot of the power that moves this hero, or -1 */

@@ -26,7 +26,7 @@ void main(){
   vec2 m = vB / 150. + .5; vec4 w = texture2D(splat, m); vec3 mc = texture2D(macro, m).rgb; bool dusk = vB.x > vB.y; q = vB * .7; gx = dFdx(q); gy = dFdy(q);
   vec4 a = vec4(.2,.2,.2,.3), b = a, c = a, d = a; if (w.r > .03) a = T(dusk ? 5. : 0., .44); if (w.g > .03) b = T(1., .36); if (w.b > .03) c = T(dusk ? 3. : 2., .40); if (w.a > .03) d = T(4., .42);
   vec4 h = vec4(a.a, b.a, c.a, d.a), k = w * (h * .85 + .12); float mx = max(max(k.x, k.y), max(k.z, k.w)); k = max(k - mx * .55, 0.); k /= dot(k, vec4(1.)) + 1e-4; vec3 tl = a.rgb * k.x + b.rgb * k.y + c.rgb * k.z + d.rgb * k.w; float ht = dot(h, k);
-  vec3 N = normalize(vN), col = mc * mix(vec3(1.), tl * 4.67, .86); float up = normalize(vec3(N.x, N.y * .62, N.z)).y, cl = smoothstep(.84, .66, up); if (cl > .01) { q = (abs(N.x) > abs(N.z) ? vB.yx : vB) * .7; gx = dFdx(q); gy = dFdy(q); col = mix(col, (dusk ? vec3(.105,.095,.15) : vec3(.20,.17,.115)) * T(6., .30).rgb * 4.6, cl); }
+  vec3 N = normalize(vN), col = (dusk ? mc : mix(vec3(lum(mc)), mc, .9) * 1.05) * mix(vec3(1.), tl * 4.67, .64); float up = normalize(vec3(N.x, N.y * .62, N.z)).y, cl = smoothstep(.84, .66, up); if (cl > .01) { q = (abs(N.x) > abs(N.z) ? vB.yx : vB) * .7; gx = dFdx(q); gy = dFdy(q); col = mix(col, (dusk ? vec3(.106,.1,.122) : vec3(.178,.16,.124)) * T(6., .30).rgb * 4.6, cl); }
   float li = texture2D(shade, m).b; vec3 o = vec3(vB.x, 0., vB.y); col *= litBy(N) * (.28 + .86 * li) * (.80 + .45 * ht) * (dusk ? 1.12 : 1.12 - .20 * w.b) * ${FOGGY};
   gl_FragColor = vec4(mix(finish(col), vec3(.30,.78,.74), smoothstep(-.022, 0., rim) * .75), 1.);
 }`];
@@ -39,7 +39,7 @@ void main(){
   if (heroSpot.w > 0. && tall > .5) p *= smoothstep(1.2, 4.6, distance(o.xz, heroSpot.xz)) * .55 + .45;          /* nothing stands in front of your own hero */
   p *= tableFade((modelMatrix * vec4(o, 1.)).xyz, .07); vec3 n = normalize(mat3(modelMatrix) * turnY(nrm, iA.w));
   vT = litBy(n) * (.26 + .86 * open) * (.92 + .16 * fract(o.x * 3.7 + o.z * 1.9)) * ${FOGGY}; vU = uv * uT; vL = aX.x; vD = iB.z; vM = wood ? mk : mk > .2 && mk < .3 ? -1. : 0.;
-  /* seen from far away a fir has no boughs, so its dark inside becomes a cone */ vP = aX.x < 2.5 ? (aX.x > 1.5 && iB.z > .5 ? vec3(.58,.62,.92) : vec3(1.)) : wood ? (iB.z < .5 ? vec3(1.12,1.0,.80) : iB.z > 1.5 ? vec3(.66,.74,.72) : vec3(.64,.56,.86)) : mk > .2 && mk < .3 ? (iB.z < .5 ? vec3(.30,.42,.16) : vec3(.20,.27,.25)) : pal(aX.x, iB.z, iB.y); gl_Position = projectionMatrix * viewMatrix * modelMatrix * vec4(o + p, 1.);
+  /* seen from far away a fir has no boughs, so its dark inside becomes a cone */ vP = aX.x < 2.5 ? (aX.x > 1.5 && iB.z > .5 ? vec3(.62,.68,.8) : iB.z > .5 ? vec3(.96,.97,.84) : vec3(1.,1.,1.)) : wood ? (iB.z < .5 ? vec3(.95,.92,.85) : iB.z > 1.5 ? vec3(.66,.7,.66) : vec3(.66,.64,.74)) : mk > .2 && mk < .3 ? (iB.z < .5 ? vec3(.215,.285,.135) : vec3(.18,.21,.21)) : pal(aX.x, iB.z, iB.y); gl_Position = projectionMatrix * viewMatrix * modelMatrix * vec4(o + p, 1.);
 }`, PALETTE + FINISH + `
 uniform sampler2DArray nature; varying vec3 vT; varying vec3 vP; varying vec2 vU; flat varying float vL; varying float vM; flat varying float vD;
 void main(){
@@ -49,7 +49,7 @@ void main(){
 #endif
   vec3 c, glow = vec3(0.); if (wood) c = mix(t.rgb * vP, moss(vD, v), smoothstep(.35, .75, vM + (t.a - .5) * .55) * .9);
   else if (abs(vL - 6.) < .5) { c = t.rgb; if (vD > .5) { if (vU.x > .5 && vU.y > .5) c = c.g * vec3(.30,.20,.62); else if (c.g > c.r * 1.5) glow = c * .8; } }
-  else c = vP * (vec3(.06,.10,.17) * (1. - smoothstep(0., .52, v)) + .62 * smoothstep(0., .52, v) + .62 * smoothstep(.46, .95, v)) + vec3(.055,.045,0.) * smoothstep(.55, .95, v);
+  else c = vP * (vec3(.06,.10,.17) * .75 * (1. - smoothstep(.08, .58, v)) + .62 * smoothstep(.08, .58, v) + .36 * smoothstep(.50, .95, v)) + vec3(.055,.045,0.) * .5 * smoothstep(.55, .95, v);
   gl_FragColor = vec4(finish(c * vT + glow), al);
 }`];
 
@@ -61,14 +61,14 @@ void main(){
   vT = litBy(n) * (.34 + .74 * aX.y / 255.) * 1.05 * ${FOGGY}; vU = uv * uT; vL = aX.x; vI = iB; gl_Position = projectionMatrix * viewMatrix * modelMatrix * vec4(o + p, 1.);
 }`, FINISH + `
 uniform sampler2DArray builds; varying vec3 vT; varying vec2 vU; flat varying float vL; flat varying vec4 vI; void main(){
-  vec4 t = texture(builds, vec3(vU, vL)); vec3 c = t.rgb, o = mix(c * vT, c * 2.1 * vI.w, max(0., t.a * 2. - 1.)); o = mix(o, o * vec3(.5,.45,.45), (1. - vI.z) * .55); gl_FragColor = vec4(finish(mix(o, vec3(1.5,1.35,1.2), smoothstep(.35, 1., -vI.y) * .22)), 1.);
+  vec4 t = texture(builds, vec3(vU, vL)); vec3 c = t.rgb, o = mix(c * vT, (c * 1.2 - dot(c, vec3(.3,.59,.11)) * .2) * 2.4 * vI.w, max(0., t.a * 2. - 1.)); o = mix(o, o * vec3(.5,.45,.45), (1. - vI.z) * .55); gl_FragColor = vec4(finish(mix(o, vec3(1.5,1.35,1.2), smoothstep(.35, 1., -vI.y) * .22)), 1.);
 }`];
 
 /** The river. dep: how far below the water the ground lies, on the very same triangles, and how far it is from the middle of the river to its shore. First you see the pebbles, then the deep */
 const RIVER = [`attribute vec2 dep; varying vec3 vW; varying vec2 vB; varying vec2 vD; void main(){ vec4 w = modelMatrix * vec4(position, 1.); vW = w.xyz; vB = position.xz; vD = dep; gl_Position = projectionMatrix * viewMatrix * w; }`, FINISH + `
 uniform sampler2D detail; varying vec3 vW; varying vec2 vB; varying vec2 vD; void main(){
   if (vD.x < 0. || clip.w > 0. && distance(vW.xz, clip.xz) > clip.w) discard; vec3 o = vec3(vB.x, 0., vB.y); float t = (vB.x + vB.y) * .7071, s = (vB.x - vB.y) * .7071; s -= 1.3 * sin(t * .13) + .7 * sin(t * .31); vec2 q = vec2(t, s); float a = texture2D(detail, q * vec2(.045,.11) + vec2(-time * .022, 0.)).r, b = texture2D(detail, q * vec2(.08,.16) + vec2(-time * .035, time * .006)).r, c = texture2D(detail, q * vec2(.21,.32) + vec2(-time * .05, time * .01)).r, n = a + b - 1.;
-  float foam = smoothstep(.10, .015, vD.x + n * .10) * smoothstep(.36, .62, c) + smoothstep(.17, .24, n) * .8, deep = smoothstep(.04, .42, vD.x); vec3 k = mix(mix(vec3(.12,.42,.40), vec3(.035,.19,.24), deep), vec3(.10,.44,.46), clamp(n * 2. + .3, 0., 1.) * .5) * mix(vec3(1.), vec3(.86,.80,1.16), smoothstep(-5., 5., s));
+  float foam = smoothstep(.10, .015, vD.x + n * .10) * smoothstep(.36, .62, c) + smoothstep(.17, .24, n) * .8, deep = smoothstep(.04, .42, vD.x); vec3 k = mix(mix(vec3(.11,.23,.21), vec3(.034,.1,.114), deep), vec3(.095,.24,.235), clamp(n * 2. + .3, 0., 1.) * .5) * mix(vec3(1.), vec3(.92,.89,1.), smoothstep(-5., 5., s));
   gl_FragColor = vec4(finish(mix(k, vec3(.72,.94,.90), clamp(foam, 0., 1.) * .6) * 1.12 * ${FOGGY}), smoothstep(0., .6, vD.y - abs(s)) * clamp(mix(.34, .84, deep) + foam * .3, 0., .92));
 }`];
 /** the water that heals, lit from within, with rings running out from the middle */
@@ -77,7 +77,7 @@ uniform sampler2D detail; varying vec2 vQ; varying vec3 vW; void main(){
   if (clip.w > 0. && distance(vW.xz, clip.xz) > clip.w) discard; float du = step(0., vQ.x); vec2 q = vQ - vec2(-1., 1.) * (1. - 2. * du) * ${Math.abs(HOME[0].x).toFixed(1)}; float r = length(q), a = texture2D(detail, q * .12 + time * vec2(.017, -.013)).r, b = texture2D(detail, q * .15 - time * vec2(.015, .019)).r, vein = pow(clamp(1. - abs(a - b) * 4.5, 0., 1.), 4.), ring = .5 + .5 * sin(r * 5. - time * 1.5);
   vec3 lit = mix(vec3(.16,.95,.80), vec3(.66,.24,1.05), du), o = mix(vec3(.05,.33,.34), vec3(.12,.05,.24), du) + lit * (.10 + .30 * vein + .34 * exp(-r * .5) + .08 * ring * exp(-r * .4)) + .5 * smoothstep(${(SPRING - .35).toFixed(2)}, ${SPRING.toFixed(2)}, r) * lit; gl_FragColor = vec4(finish(o), .50 + .35 * vein + .3 * exp(-r * .5));
 }`];
-const KERB = [`varying vec3 vC; varying vec3 vW; void main(){ vec4 w = modelMatrix * vec4(position, 1.); vW = w.xyz; vec3 o = position; float du = step(0., position.x); vC = mix(vec3(.62,.54,.40), vec3(.20,.17,.29), du) * litBy(normalize(mat3(modelMatrix) * normal)) * ${FOGGY}; gl_Position = projectionMatrix * viewMatrix * w; }`,
+const KERB = [`varying vec3 vC; varying vec3 vW; void main(){ vec4 w = modelMatrix * vec4(position, 1.); vW = w.xyz; vec3 o = position; float du = step(0., position.x); vC = mix(vec3(.5,.46,.37), vec3(.188,.174,.215), du) * litBy(normalize(mat3(modelMatrix) * normal)) * ${FOGGY}; gl_Position = projectionMatrix * viewMatrix * w; }`,
   FINISH + `varying vec3 vC; varying vec3 vW; void main(){ if (clip.w > 0. && distance(vW.xz, clip.xz) > clip.w) discard; gl_FragColor = vec4(finish(vC), 1.); }`];
 
 export class Diorama {
