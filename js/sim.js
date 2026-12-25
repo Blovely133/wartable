@@ -28,7 +28,7 @@ export class Unit {
       alive: true, goldB: 0, lastB: 0, xpB: 0, lane: -1, prog: 0, tier: 0, invuln: false, order: 0, ox: 0, oy: 0, target: null, cslot: -1, cx: 0, cy: 0, ct: null, path: null, pathI: 0, repath: 0, think: 0, cd: 0, wind: -1, act: -1, actLen: .6, castt: -1, phase: 0, pphase: 0, amp: 0, flash: 0,
       stun: 0, root: 0, slowT: 0, slowP: 0, shield: 0, shieldT: 0, invis: 0, quiet: 0, haze: 0, hush: 0, bare: false, nextBonus: 0, hasteT: 0, haste: 0, asT: 0, asB: 0, rageT: 0, regenT: 0, blessT: 0, dashT: 0, dvx: 0, dvy: 0, dashHit: null, dashDmg: 0, dashStun: 0, dashFx: 'slamhit', leap: null, beam: null, fate: null, graceT: 0, graceV: 0, echo: null, pet: null, side: 0, life: 0, chanTo: null, leapAt: -9, knockT: 0, dots: null, fever: 0, feverT: 0,
       hx: 0, hy: 0, camp: -1, lastHurt: -99, lastHurtHero: -99, lastAttacker: null, deadT: 0, hero: -1, player: false, level: 1, xp: 0, points: 1, gold: 0, worth: 0, kills: 0, deaths: 0, assists: 0, cs: 0, streak: 0, respawn: 0, str: 0, agi: 0, int: 0, aspd: 0, ls: 0, crit: 0, spell: 0, cdr: 0, chan: 0,
-      bot: false, backAt: 0, blane: 1, foe: null, madT: 0, madAt: 0, retreat: false, twiceT: 0, rise: null, bthink: 0, an: 0, cn: 0, cs2: 0, sn: 0, slam: 0, slamT: 0, roar: 0, peace: 0, duck: 0, gvx: 0, gvy: 0, fp: false, fpT: null, fpAt: -9, fpP: null, fpO: null, fpW: .32, fpR: 1, free: false, bath: false });
+      bot: false, slip: 0, slipX: 0, slipY: 0, backAt: 0, blane: 1, foe: null, madT: 0, madAt: 0, retreat: false, twiceT: 0, rise: null, bthink: 0, an: 0, cn: 0, cs2: 0, sn: 0, slam: 0, slamT: 0, roar: 0, peace: 0, duck: 0, gvx: 0, gvy: 0, fp: false, fpT: null, fpAt: -9, fpP: null, fpO: null, fpW: .32, fpR: 1, free: false, bath: false });
     this.ranks = [0, 0, 0, 0]; this.tal = [-1, -1, -1, -1]; this.ab = null; this.cds = [0, 0, 0, 0]; this.items = []; this.next = []; this.hurtBy = new Map();
   }
   get isBuilding() { return this.kind >= K.TOWER; }
@@ -40,6 +40,9 @@ export class Unit {
   canAct() { return this.alive && this.stun <= 0 && this.dashT <= 0 && this.knockT <= 0; }
 }
 
+/** how deep in a wall its surface lies, and the weights that smooth the squares of the map: how much each of four neighbours in a row counts for a spot between the middle two, and how fast that changes */
+const SKIN = .34, WX = [0, 0, 0, 0], WY = [0, 0, 0, 0], DX = [0, 0, 0, 0], DY = [0, 0, 0, 0];
+const soft = (t, W, D) => { const s = 1 - t; W[0] = s * s * s / 6; W[1] = (3 * t * t * t - 6 * t * t + 4) / 6; W[2] = (3 * s * s * s - 6 * s * s + 4) / 6; W[3] = t * t * t / 6; D[0] = -s * s / 2; D[1] = (3 * t * t - 4 * t) / 2; D[2] = (4 * s - 3 * s * s) / 2; D[3] = t * t / 2; };
 export class Sim {
   constructor(map, { pick = -1, diff = 1, seed = 1, allBots = false, teams = null, sight = 1 } = {}) {
     this.map = map; this.diff = diff; this.sight = sight; this.towerH = 5.6; this.s = seed >>> 0 || 1;
@@ -87,7 +90,7 @@ export class Sim {
   building(b) {
     const kd = { tower1: K.TOWER, tower2: K.TOWER, tower3: K.TOWER, rax: K.RAX, core: K.CORE, fountain: K.FOUNTAIN }[b.kind], u = this.make(kd, b.team, b.x, b.z);
     u.lane = b.lane; u.mres = .6; u.vision = 14; [u.maxhp, u.dmg, u.tier, u.armor, u.goldB, u.lastB] = WALLS[b.kind]; u.hp = u.maxhp; if (kd === K.CORE) this.core[u.team] = u; if (kd === K.FOUNTAIN) u.invuln = true;
-    u.radius = { [K.TOWER]: 1.8, [K.RAX]: 2.7, [K.CORE]: 4.1, [K.FOUNTAIN]: .1 }[kd]; const F = { [K.TOWER]: 1.75, [K.RAX]: 2.85, [K.CORE]: 4.25, [K.FOUNTAIN]: 2.9 }[kd]; for (let z = u.y + 54 | 0; z < u.y + 66; z++) for (let x = u.x + 54 | 0; x < u.x + 66; x++) if (x >= 0 && z >= 0 && x < 120 && z < 120 && Math.hypot(x - 59.5 - u.x, z - 59.5 - u.y) < F) this.blocked[z * 120 + x] = 1; u.rng = kd === K.TOWER ? 12 : 10.5; u.bat = kd === K.FOUNTAIN ? .35 : .82; u.ps = 30; u.model = { [K.TOWER]: 13, [K.RAX]: 15, [K.CORE]: 17, [K.FOUNTAIN]: 19 }[kd] + u.team;
+    u.radius = { [K.TOWER]: 1.8, [K.RAX]: 2.7, [K.CORE]: 4.1, [K.FOUNTAIN]: .1 }[kd]; const F = { [K.TOWER]: 1.75, [K.RAX]: 2.85, [K.CORE]: 4.25, [K.FOUNTAIN]: 2.9 }[kd]; for (let z = u.y + 54 | 0; z < u.y + 66; z++) for (let x = u.x + 54 | 0; x < u.x + 66; x++) if (x >= 0 && z >= 0 && x < 120 && z < 120 && Math.hypot(x - 59.5 - u.x, z - 59.5 - u.y) < F) this.blocked[z * 120 + x] = 2; u.rng = kd === K.TOWER ? 12 : 10.5; u.bat = kd === K.FOUNTAIN ? .35 : .82; u.ps = 30; u.model = { [K.TOWER]: 13, [K.RAX]: 15, [K.CORE]: 17, [K.FOUNTAIN]: 19 }[kd] + u.team;
     u.name = { [K.TOWER]: 'Tower', [K.RAX]: 'Barracks', [K.CORE]: 'Heart of ' + TEAM_NAME[u.team], [K.FOUNTAIN]: 'Fountain' }[kd]; u.face = u.pface = 0; this.builds.push(u);
   }
   /** how high a leap has carried someone, from 0 up to 1 and back to 0. a: how far we are from the tick before to the latest one */
@@ -134,7 +137,7 @@ export class Sim {
   }
   // ---------------------------------------------------------------- geometry
   hAt(X, Y) { const x = clamp(X + 60, 0, 119.99), z = clamp(Y + 60, 0, 119.99), i = x | 0, j = z | 0, fx = x - i, fz = z - j, k = j * 121 + i, h = this.heights; return (h[k] * (1 - fx) + h[k + 1] * fx) * (1 - fz) + (h[k + 121] * (1 - fx) + h[k + 122] * fx) * fz; }
-  solid(X, Y) { const x = Math.trunc(X + 60), z = Math.trunc(Y + 60); return x < 0 || z < 0 || x > 119 || z > 119 || this.blocked[z * 120 + x] === 1; }
+  solid(X, Y) { const x = Math.trunc(X + 60), z = Math.trunc(Y + 60); return x < 0 || z < 0 || x > 119 || z > 119 || this.blocked[z * 120 + x] > 0; }
   clearLine(ax, ay, bx, by) {
     const d = Math.hypot(bx - ax, by - ay); if (d < .01) return true; const n = (d / .45 | 0) + 1, sx = (bx - ax) / n, sy = (by - ay) / n, l = Math.hypot(sx, sy), ex = -sy / l * .35, ey = sx / l * .35;
     for (let i = 0, x = ax, y = ay; i < n; i++) { x += sx; y += sy; if (this.solid(x + ex, y + ey) || this.solid(x - ex, y - ey)) return false; } return true;
@@ -289,6 +292,7 @@ export class Sim {
     for (const c of this.cmds) this.command(c); this.cmds.length = 0;
     if (this.winner < 0) { this.spawns(); if (this.planT <= 0) { Bots.strategy(this); this.planT = 2.5; } this.planT -= DT; }
     if (this.tick % 5 === 0) this.vision(); if (this.tick % 2 === 0) this.fogStep();
+    for (const u of this.heroes) if (u.fp && u.alive) this.aside(u);
     for (let j = 0, n = this.units.length; j < n; j++) { const u = this.units[this.tick & 1 ? n - 1 - j : j]; if (u.alive) this.unit(u); else if (u.kind === K.HERO) this.deadHero(u); }
     this.projectiles(); this.zoneTick(); this.hunt(); this.units = this.units.filter(u => u.alive || u.kind === K.HERO || u.isBuilding);
     for (const c of this.corpses) c.deadT += DT; this.corpses = this.corpses.filter(c => c.deadT <= (c.isBuilding ? 2.2 : .9));
@@ -427,13 +431,38 @@ export class Sim {
     if (u.order === O.CAST) { Ab.approach(this, u); return; } const asked = !!u.fpR && this.tick - u.fpAt <= 1; if (u.order === O.CHANNEL) { if (!asked) return false; this.stay(u); } u.order = O.IDLE; if (!asked) return true; const thr = u.ps > 0, t = this.meant(u); if (u.cd > 0 && !(t && u.free && !thr) || !t && thr && !u.fpP) return true;
     const at = u.attackTime(); u.target = t; u.free = !t; u.wind = u.fpW * Math.min(1, at); u.an++; u.act = 0; u.actLen = clamp(at * .85, .3, .75); u.cd = at; if (!u.ps) this.ev('swing', u.x, u.y, u.kind, u.hero, u.player); if (u.wind < DT) this.windup(u); return true;
   }
-  /** Moves that hero every frame, sliding round trees, walls and bodies. Speeds in board units a second.
-      A friend in your way slides you along no faster than you walk yourself: whoever stands still in the lane is walked around, never carried off by their own creeps */
+  /** How deep a spot lies in what nobody can walk through: next to nothing in the open, SKIN on its surface, 1 inside. The map knows only squares. Here they are smoothed into round woods and straight walls, so whoever walks along them glides on and never catches on a corner. Buildings (2) count for more, or your eyes would get into their walls. G: the depth, and the way further in */
+  wall(x, y, G) {
+    const X = x + 59.5, Y = y + 59.5, i = Math.floor(X), j = Math.floor(Y), B = this.blocked; soft(X - i, WX, DX); soft(Y - j, WY, DY); G[0] = G[1] = G[2] = 0;
+    for (let b = 0; b < 4; b++) for (let a = 0; a < 4; a++) { const p = i + a - 1, q = j + b - 1, v = p < 0 || q < 0 || p > 119 || q > 119 ? 1 : B[q * 120 + p]; if (!v) continue; const w = v > 1 ? 1.5 : 1; G[0] += w * WX[a] * WY[b]; G[1] += w * DX[a] * WY[b]; G[2] += w * WX[a] * DY[b]; } return G[0];
+  }
+  /** back to the surface of whatever P has got into. false: too deep to find the way out in one go */
+  surface(P, G, n) { for (let i = 0; i < n; i++) { if (this.wall(P.x, P.y, G) <= SKIN) return true; const g = Math.hypot(G[1], G[2]); if (g < .02) return false; const k = Math.min((G[0] - SKIN) / g + .002, .3) / g; P.x -= G[1] * k; P.y -= G[2] * k; } return this.wall(P.x, P.y, G) <= SKIN + .02; }
+  /** Your own side makes way for a hero someone is standing inside: you cannot see who is behind you, and nobody there should hold you up. Everybody steps to the side they are nearer to, in time and no further than they have to */
+  aside(u) {
+    const v = Math.hypot(u.gvx, u.gvy); if (v < .6) return; const dx = u.gvx / v, dy = u.gvy / v;
+    for (const o of this.near(u.x + dx * 2.4, u.y + dy * 2.4, 3.2)) {
+      if (o === u || o.fp || o.team !== u.team || o.isBuilding || o.dashT > 0 || o.knockT > 0) continue; const X = o.x - u.x, Y = o.y - u.y, a = X * dx + Y * dy, b = Y * dx - X * dy, gap = .55 + o.radius * .8 - Math.abs(b), w = Math.max(v * .5, v - o.vx * dx - o.vy * dy); if (gap <= 0 || a < -.4 || a > .4 + w * .55) continue;          // w: how fast the two of you come together
+      let s = Math.abs(b) > .02 ? Math.sign(b) : o.id & 1 ? 1 : -1; const k = Math.min(gap, Math.min(6, gap * w / Math.max(.25, a - .4)) * DT), go = q => { const x = o.x - dy * q * k, y = o.y + dx * q * k; if (this.solid(x, y)) return false; o.x = x; o.y = y; return true; }; if (!go(s) && Math.abs(b) < .3) go(-s);
+    }
+  }
+  /** Somebody walks into a wood or a wall. P: where its surface leaves them. At a slant they keep most of their speed along it. Straight against a tree and no more than a tree they go round it, on the side where there is a way, and stay with that side. In a corner they stand still: whoever has changed sides once does not change again until they let go or want to go somewhere else */
+  along(u, P, G, vx, vy, dt) {
+    const V = Math.hypot(vx, vy), fx = vx / V, fy = vy / V, g = Math.hypot(G[1], G[2]) || 1, tx = -G[2] / g, ty = G[1] / g, s = fx * tx + fy * ty, a = Math.abs(s), e = s < 0 ? -1 : 1; if (fx * u.slipX + fy * u.slipY < .97) { u.slip = 0; u.slipX = fx; u.slipY = fy; }
+    const was = Math.sign(u.slip), done = Math.abs(u.slip) > 1; let side = 0, want = 0; const free = q => this.wall(P.x + tx * q * .8 - fx * .15, P.y + ty * q * .8 - fy * .15, G) <= SKIN && this.wall(P.x + tx * q * 1.6 + fx * .9, P.y + ty * q * 1.6 + fy * .9, G) <= SKIN;
+    if (a > .38) { side = e; want = Math.min(1, 1.7 * a); } else for (const q of !was ? [e, -e] : done ? [was] : [was, -was]) if (free(q)) { side = q; want = .65; break; }
+    if (!side) { side = e; want = 1.7 * a; } if (was && side !== was) { if (done) { P.x = u.x; P.y = u.y; return; } u.slip = 2 * side; } else if (!was) u.slip = side;
+    const w = want * V * dt - ((P.x - u.x) * tx + (P.y - u.y) * ty) * side; if (w <= 0) return; const Q = { x: P.x + tx * side * w, y: P.y + ty * side * w }; if (!this.surface(Q, G, 4)) return; const X = Q.x - u.x, Y = Q.y - u.y, k = Math.min(1, V * dt / (Math.hypot(X, Y) || 1)); P.x = u.x + X * k; P.y = u.y + Y * k;
+  }
+  /** Moves that hero every frame, sliding round trees, walls and enemies. Speeds in board units a second. Whoever walks into a wood at a slant keeps most of their speed along it: you often walk backwards here, and see nothing of what is behind you */
   glide(u, vx, vy, dt, push = 1, own = Math.hypot(vx, vy)) {
     if (!u.alive || !u.canAct() || u.root > 0) { u.gvx = u.gvy = 0; return; } const L = Math.hypot(vx, vy), busy = u.wind >= 0 || u.castt >= 0 || u.beam, cap = u.speed() * (busy ? .6 : 1); if (L > cap && push === 1) { vx *= cap / L; vy *= cap / L; } if (own > .6 && u.chan > 0) this.stay(u);          // own: how much of it is walking. In a headset you may look round and lean while you wait
-    let x = u.x + vx * dt, y = u.y + vy * dt; for (const o of this.near(u.x, u.y, 1.6)) { if (o === u || o.isBuilding || o.pet === u || o.team !== u.team && Ab.unseen(o)) continue; const dx = x - o.x, dy = y - o.y, m = (u.radius + o.radius) * (o.team === u.team ? .8 : 1.05), q = Math.hypot(dx, dy); if (q < m && q > .001) { const k = Math.min(m - q, (o.team === u.team ? Math.min(3.4, L) : 3.4) * dt) / q; x += dx * k; y += dy * k; } }
-    for (let i = 0; i < 2; i++) { const cx = Math.floor(x + 60), cy = Math.floor(y + 60); for (let b = -1; b < 2; b++) for (let a = -1; a < 2; a++) { const X = cx + a, Y = cy + b; if (X < 0 || Y < 0 || X > 119 || Y > 119 || !this.blocked[Y * 120 + X]) continue; const dx = x - (X - 59.5), dy = y - (Y - 59.5), q = Math.hypot(dx, dy), m = .90; if (q < m) { if (q < .01) { x += m; continue; } x += dx * (m - q) / q; y += dy * (m - q) / q; } } }
-    if (this.zones.length) ({ x, y } = this.fence(u, { x, y })); x = clamp(x, -56.6, 56.6); y = clamp(y, -56.6, 56.6); const k = 1 / Math.max(dt, .001); u.gvx = (x - u.x) * k; u.gvy = (y - u.y) * k; u.x = x; u.y = y;
+    let x = u.x + vx * dt, y = u.y + vy * dt; for (const o of this.near(u.x, u.y, 1.6)) { if (o.team === u.team || o.isBuilding || Ab.unseen(o)) continue; const dx = x - o.x, dy = y - o.y, m = (u.radius + o.radius) * 1.05, q = Math.hypot(dx, dy); if (q < m && q > .001) { const k = Math.min(m - q, 3.4 * dt) / q; x += dx * k; y += dy * k; } }
+    x = clamp(x, -56.9, 56.9); y = clamp(y, -56.9, 56.9); const G = [0, 0, 0]; if (this.wall(x, y, G) <= SKIN) u.slip = 0; else {
+      const P = { x, y }, was = this.wall(u.x, u.y, [0, 0, 0]), out = this.surface(P, G, 5); if (out) { if (own > .6) this.along(u, P, G, vx, vy, dt); }
+      else if (this.wall(P.x, P.y, G) >= was) { const o = was <= SKIN + .02 ? u : this.openNear(u.x, u.y), q = Math.hypot(o.x - u.x, o.y - u.y) || 1, k = Math.min(1, 6 * dt / q); P.x = u.x + (o.x - u.x) * k; P.y = u.y + (o.y - u.y) * k; } x = P.x; y = P.y;
+    }
+    if (this.zones.length) ({ x, y } = this.fence(u, { x, y })); x = clamp(x, -56.9, 56.9); y = clamp(y, -56.9, 56.9); const k = 1 / Math.max(dt, .001); u.gvx = (x - u.x) * k; u.gvy = (y - u.y) * k; u.x = x; u.y = y;
   }
   orders(u) {
     if (u.fp && this.hands(u) !== false) return;

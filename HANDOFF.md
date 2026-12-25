@@ -68,6 +68,7 @@ npx http-server . -a 127.0.0.1 -p 8099 -c-1        # then http://127.0.0.1:8099
 | `node tests/paint.mjs` | every figure's shape and paint come from the same model, and nobody loses their head in the far version | all 22 |
 | `node tests/gold.mjs` | who is paid for what, the price of dying, how long the fallen are away, what each building is worth | all good |
 | `node tests/fallen.mjs` | whoever falls comes to lie on the ground, not half in it and not above it | all good |
+| `node tests/walk.mjs` | walking backwards through your own soldiers, round trees, along woods and into corners: no holding up, no shivering, no way into a wall | all good |
 | `node tests/woods.mjs` | the trees you see stand where the rules know them, and you can walk under them | all good |
 | `node tests/net.mjs` | the game starts although files fail to arrive at first | 4 of 4 |
 | `node tests/flat.mjs` | mouse, keys and touch | 142 of 142 |
@@ -89,7 +90,7 @@ No flashing above 3 a second, no strobe, no forced camera motion. The measure is
 - **Lightning** (`bolts.js`) brightens the view at most twice a second, however many strokes there are.
 - **Rowan's stag** (`hunt` in `spells.js`) takes shape five paces in front of you, strikes you from in front of you and runs past beside you. When it still ran through your eyes, its white body flickered in 7% of the view.
 - **Smoke** (`SMOKE` in `spells.js`) is measured from the ground up in every pixel and ends at the knee, on slopes too. Whoever stands in it sees as well as before; the powers on their belt look switched off instead.
-- **No friend moves your eyes.** Your own creeps and trees walk around you instead of carrying you along (`glide` in `sim.js`: a friend slides you along no faster than you walk yourself). Enemies may: a shove, or Marina's Riptide that reels you in, is something you see happen. The view used to stay dark for that long, and the players want nothing of the kind.
+- **No friend moves your eyes, and none holds you up.** People back out of a fight without seeing what is behind them, and there stood their own creeps: half the way out of a lane went at half speed. Now everybody on your side steps out of your way in time (`aside` in `sim.js`), and nobody of yours ever pushes you. Woods, rocks and walls have a smooth skin although the map knows only squares (`wall`), at a slant you keep most of your speed along them, and straight against a single tree you slip round it (`along`). Slopes never stopped anybody. Enemies may move you: a shove, or Marina's Riptide that reels you in, is something you see happen. The view used to stay dark for that long, and the players want nothing of the kind.
 - **The ground evens out while you move** (`calm` in `world.js`, used by `TERRAIN` in `field.js`): stones and patches of straw that pass under you one after the other become equally bright, while every crack stays sharp. Without it the ground flickers over a sixth of the view when you run, and over a quarter at home.
 - **Nothing darkens, tints or narrows the view of somebody alive.** There used to be dark edges for this. The players do not want them, so please do not bring them back: `headset.mjs` fails if anything covers the view, `light.mjs` fails if a power takes a quarter of the light from more than a fifth of it, and `light.mjs run` measures running.
 
