@@ -2,7 +2,7 @@
 import { THREE } from './gfx.js';
 import { U, W, mat } from './world.js';
 import { K, AIM, HEROES, tall, girth } from './data.js';
-import { BONE } from './actors.js';
+import { BONE, eyeOf } from './actors.js';
 import { HOP } from './field.js';
 import { carry, pass } from './sim.js';
 import { leapSpot, unseen } from './abilities.js';
@@ -71,7 +71,7 @@ export class FirstPerson {
   }
   /** after the ticks: camera, body, target, aim */
   frame(dt) {
-    const { S, rig, cam, field } = this.g, sheet = this.sheet, u = this.u; if (!u) return; const p = this.at(), sc = field.D.chars[HEROES[u.hero].key], size = sc.size; this.eye = (sc.meta.eye || 1.6) * size; this.err.x = ease(this.err.x, 13, dt); this.err.z = ease(this.err.z, 13, dt); this.gy += (p.y - this.gy) * (1 - Math.exp(-dt * 13)); const ox = this.pos.x, oz = this.pos.z; this.pos.set(p.x + this.err.x, this.gy, p.z + this.err.z); if (dt > 0) { const go = Math.hypot(this.pos.x - ox, this.pos.z - oz) / dt > 1; W.calm.value += (+go - W.calm.value) * (1 - Math.exp(-dt * (go ? 9 : 3))); }
+    const { S, rig, cam, field } = this.g, sheet = this.sheet, u = this.u; if (!u) return; const p = this.at(), sc = field.D.chars[HEROES[u.hero].key]; this.eye = eyeOf(sc); this.err.x = ease(this.err.x, 13, dt); this.err.z = ease(this.err.z, 13, dt); this.gy += (p.y - this.gy) * (1 - Math.exp(-dt * 13)); const ox = this.pos.x, oz = this.pos.z; this.pos.set(p.x + this.err.x, this.gy, p.z + this.err.z); if (dt > 0) { const go = Math.hypot(this.pos.x - ox, this.pos.z - oz) / dt > 1; W.calm.value += (+go - W.calm.value) * (1 - Math.exp(-dt * (go ? 9 : 3))); }
     if (!u.alive) this.lost = 0; else if (u.hp < this.hpWas - .5) this.lost += (this.hpWas - u.hp) / u.maxhp; this.hpWas = u.hp; if (this.lost > 0 && S.time > (this.painT || 0)) { this.painT = S.time + .42; this.g.ouch(this.lost); this.kick = clamp(this.lost * 2, 0, .12); this.lost = 0; } this.dead += ((u.alive ? 0 : 1) - this.dead) * (1 - Math.exp(-dt * 3)); for (const j of [0, 1]) { const m = this.blows[j]; if (m && (m.t += dt) > m.w + .5) this.blows[j] = null; }
     if (S.xr) this.headset(dt); else { this.body = this.yaw; const back = this.third || this.dead > .02 ? Math.max(this.third ? 1 : 0, this.dead) : 0; rig.position.set(0, 0, 0); rig.rotation.set(0, 0, 0); this.camAt(cam, back, dt); }
     sheet.material.opacity = this.dead * (S.xr ? .5 : .3); sheet.visible = this.dead > .01;
@@ -161,7 +161,7 @@ export class FirstPerson {
   }
   /** called by the renderer just before the body is posed */
   pose(a, dt) {
-    const { S, H, cam } = this.g, u = this.u, s = a.scale, fp = this.inside; a.mute = false; a.hideHead = fp; a.flip = fp && a.ch.name === 'gigi'; /* out of her own eyes she can read her book, instead of looking at its cover */ a.yaw = this.body; a.calm = fp && u.alive ? .85 : 0; a.vx = (u.gvx || 0) * U; a.vz = (u.gvy || 0) * U; const f = .115 * s; if (fp) { a.x = this.pos.x - Math.sin(this.body) * f; a.z = this.pos.z - Math.cos(this.body) * f; a.y = this.pos.y + (S.xr ? Math.min(0, this.crouch || 0) : 0); } else { a.x = this.pos.x; a.z = this.pos.z; a.y = this.pos.y + S.sim.lift(u, S.alpha) * HOP * U; }          // seen from outside he leaves the ground. Your own eyes never do
+    const { S, H, cam } = this.g, u = this.u, fp = this.inside, own = a.ch.meta.own, s = a.scale = a.ch.size * (fp && own ? own.k : 1); a.mute = false; a.hideHead = fp; a.flip = fp && a.ch.name === 'gigi'; /* out of her own eyes she can read her book, instead of looking at its cover */ a.yaw = this.body; a.calm = fp && u.alive ? .85 : 0; a.vx = (u.gvx || 0) * U; a.vz = (u.gvy || 0) * U; const f = (own ? own.back : .115) * s; if (fp) { a.x = this.pos.x - Math.sin(this.body) * f; a.z = this.pos.z - Math.cos(this.body) * f; if (u.alive && !a.fresh) { const j = a.ch.J, x = clamp(a.p[12] - j[12], -.15, .15), z = clamp(a.p[14] - j[14], -.15, .15), n = Math.sin(a.yaw), c = Math.cos(a.yaw); a.x -= (c * x + n * z) * s; a.z -= (c * z - n * x) * s; } /* however he leans while he runs, his neck stays where it is when he stands */ a.y = this.pos.y + (S.xr ? Math.min(0, this.crouch || 0) : 0); } else { a.x = this.pos.x; a.z = this.pos.z; a.y = this.pos.y + S.sim.lift(u, S.alpha) * HOP * U; }          // seen from outside he leaves the ground. Your own eyes never do
     this.actor = a; a.tilt = null; if (!fp || !u.alive || (S.xr && !H.right.live && !H.left.live)) { a.ik = null; return; } a.mute = true; const J = a.ch.J, m = a.ch.meta, inv = new THREE.Quaternion().setFromAxisAngle(V3(0, 1, 0), -a.yaw);
     const point = S.xr && a.ch.weapon >= a.ch.nb0 && /^(knife|daggers|bolt)$/.test(m.weapon) && a.ch.name !== 'claudia';          // a blade points where you point. Out of a real fist it would stand up like a candle, which is just right for Claudia's fire
     a.ik = b => { b.tilt = null;
@@ -174,7 +174,7 @@ export class FirstPerson {
         }
         if (S.xr && !(l ? m.grip2 || m.side === 'l' : m.side !== 'l')) { const ax = V3().crossVectors(fing, thumb).normalize(); for (const v of [thumb, backH, fing]) v.applyAxisAngle(ax, .5); }          // a hand that holds nothing lies slanted on the controller, as yours does. Square to the handle, its wrist looks broken
         // T-pose axes (thumb forward, back of the hand up, fingers out) turned onto the real hand
-        const X = fing.clone().multiplyScalar(l ? 1 : -1), M = new THREE.Matrix4().makeBasis(X, backH, thumb); if (M.determinant() < 0) { backH.negate(); M.makeBasis(X, backH, thumb); } Q = new THREE.Quaternion().setFromRotationMatrix(M).premultiply(inv); const grip = l ? (m.grip2 || (m.side === 'l' ? m.grip : null)) : m.side === 'l' ? null : m.grip, w = grip ? V3(...grip) : V3(J[bn * 3] + (l ? .085 : -.085), J[bn * 3 + 1] - .02, J[bn * 3 + 2] + .01); w.sub(V3(J[bn * 3], J[bn * 3 + 1], J[bn * 3 + 2])).applyQuaternion(Q); b.toModel(P).sub(w); b.reach(l ? 'l' : 'r', P, Q, V3(l ? .75 : -.75, -.75, -.35));
+        const X = fing.clone().multiplyScalar(l ? 1 : -1), M = new THREE.Matrix4().makeBasis(X, backH, thumb); if (M.determinant() < 0) { backH.negate(); M.makeBasis(X, backH, thumb); } Q = new THREE.Quaternion().setFromRotationMatrix(M).premultiply(inv); const grip = l ? (m.grip2 || (m.side === 'l' ? m.grip : null)) : m.side === 'l' ? null : m.grip, w = grip ? V3(...grip) : V3(J[bn * 3] + (l ? .085 : -.085), J[bn * 3 + 1] - .02, J[bn * 3 + 2] + .01); w.sub(V3(J[bn * 3], J[bn * 3 + 1], J[bn * 3 + 2])); if (b.slim) w.multiply(V3().fromArray(b.slim, bn * 3)); w.applyQuaternion(Q); b.toModel(P).sub(w); b.reach(l ? 'l' : 'r', P, Q, V3(l ? .75 : -.75, -.75, -.35));
       }
     }; if (!S.xr) this.flat = this.flatHands(this.flat || []);
   }

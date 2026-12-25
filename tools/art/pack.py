@@ -2,8 +2,11 @@
 import paths as _P
 import pickle, numpy as np, json, os, sys, cv2, subprocess, struct, zlib, hashlib
 sys.path.insert(0, _P.ART)
+from lie import rest
+from own import own as inside
 OUT = _P.OUT; WEB = _P.WEB; os.makedirs(WEB, exist_ok=True); ASTC = _P.ASTC
 CHARS = ['garrun', 'wrenna', 'cindra', 'maelis', 'sable', 'solenne', 'tamaya', 'zeus', 'claudia', 'marina', 'gigi', 'footman', 'acolyte', 'husk', 'priest', 'badger', 'fox', 'goblin', 'hexer', 'boar', 'brute', 'fenmaw', 'siege_sun', 'siege_dusk', 'rowan', 'treeling']
+HEROES = ['garrun', 'wrenna', 'cindra', 'maelis', 'sable', 'solenne', 'tamaya', 'zeus', 'claudia', 'marina', 'gigi', 'rowan']
 TIPB = dict(siege_sun='arm', siege_dusk='arm')
 class Bin:
     def __init__(s): s.b = bytearray()
@@ -29,6 +32,13 @@ def pack_mesh(o, B, skinned=True):
     if skinned: w = o['bw'][vs]; q = np.floor(w*255+.5).astype(int); q[:, 0] += 255-q.sum(1); d['b'] = B.add(o['bi'][vs].astype(np.uint8)); d['w'] = B.add(np.clip(q, 0, 255).astype(np.uint8))
     for l in L: d['lod'].append([B.add(mp[l].astype(np.uint16)), len(l)])
     return d
+def lying(c, o, clip, ph):
+    """how this figure comes to lie after a fall (lie.py). It takes a second each, so what is known is kept as long as body and motion stay the same"""
+    F = f'{_P.TMP}/lie.json'; known = json.load(open(F)) if os.path.exists(F) else {}; crc = 0
+    for a in (o['V'], o['bi'], o['bw'], o['J'], o['lods'][0], o['lods'][1], *clip): crc = zlib.crc32(np.ascontiguousarray(a), crc)
+    stamp = '%08x' % zlib.crc32(open(_P.ART+'/lie.py', 'rb').read().replace(b'\r\n', b'\n'), crc)
+    if known.get(c, [0])[0] != stamp: known[c] = [stamp, rest(o, clip, ph)]; json.dump(known, open(F, 'w'))
+    return known[c][1]
 def main(which=None, tex=True):
     # shapes are packed for everybody, paint only for those named. The stamps tell tests/paint.mjs whether the two still belong together
     PF = f'{WEB}/paint.json'; stamps = json.load(open(PF)) if os.path.exists(PF) else {}; sha = lambda f: hashlib.sha1(open(f, 'rb').read()).hexdigest()[:12]
@@ -39,6 +49,8 @@ def main(which=None, tex=True):
         o = pickle.load(open(f'{OUT}/{c}.pkl', 'rb')); d = pack_mesh(o, B); ix = {n: i for i, n in enumerate(o['names'])}; own = o.get('clips'); clip = lambda L, h, m: dict(n=len(L), q=B.add(np.round(np.clip(L, -1, 1)*32767).astype(np.int16)), h=B.add(np.round(np.clip(h, -4, 4)*8000).astype(np.int16)), loop=int(m['loop']), hit=round(float(m['hit']), 4), speed=round(float(m['speed']), 4))
         if own: d['clips'] = {k: clip(*v) for k, v in own.items()}; d['nb0'] = len(o['names'])
         d['tb'] = ix.get(TIPB.get(c), ix.get('weapon', ix.get('hand_r', 13))); d.update(par=[int(x) for x in o['par']], J=np.round(o['J'], 4).ravel().tolist(), names=[] if own else o['names'][22:], size=o['size'], meta=o['meta'], ph=1 if own else round(float(o['J'][0][1]/J0[0][1]), 4), chains=[dict(b=[ix[b] for b in q['bones']], end=np.round(q['end'], 4).tolist(), k=q['stiff'], d=q['drag'], g=q['grav'], r=q['rad'], t=q['kind']) for q in o['chains']], paint='%08x' % zlib.crc32(np.ascontiguousarray(o['tex']))); J['chars'][c] = d
+        if not own and o['meta'].get('weapon') not in ('boss', 'troll', 'hog', 'wood'): d['meta'] = dict(o['meta'], lie=lying(c, o, CL['death'], d['ph']))          # the beasts have falls of their own
+        if c in HEROES: d['meta'] = dict(d['meta'], own=inside(o))          # what they see of themselves
         if tex and (which is None or c in which): print(c, 'verts', d['n'], 'lods', [l[1]//3 for l in d['lod']], 'tex', texture(o['tex'], c)); stamps[c] = [d['paint'], sha(f'{WEB}/{c}.webp'), sha(f'{WEB}/{c}.astc')]
     json.dump(stamps, open(PF, 'w'), indent=0); open(f'{WEB}/actors.bin', 'wb').write(B.b); json.dump(J, open(f'{WEB}/actors.json', 'w'), separators=(',', ':')); print('actors', len(B.b)//1024, 'KB', os.path.getsize(f'{WEB}/actors.json')//1024, 'KB')
 if __name__ == '__main__': main([a for a in sys.argv[1:] if a[0] != '-'] or None, '-m' not in sys.argv)
