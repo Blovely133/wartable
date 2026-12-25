@@ -1,5 +1,5 @@
 // The whole match as plain data: no rendering, fixed 20 ticks a second, all input arrives as commands.
-import { K, HEROES, ITEMS, MAX_LEVEL, TICK as DT, rankCap, xpNeed, xpAll, POINTS, EVEN, LATE, PER, BASE, SHARE, GOLD, RUN, WALLS, AWAY, SOFT, WALL, TEAM_NAME, U, tall, girth, SLAM, ROAR, SWING, HEFT } from './data.js';
+import { K, HEROES, ITEMS, MAX_LEVEL, TICK as DT, rankCap, xpNeed, xpAll, POINTS, TALENTS, EVEN, LATE, PER, BASE, SHARE, GOLD, RUN, WALLS, AWAY, SOFT, WALL, TEAM_NAME, U, tall, girth, SLAM, ROAR, SWING, HEFT } from './data.js';
 import * as Ab from './abilities.js';
 import * as Bots from './bots.js';
 export const O = { IDLE: 0, MOVE: 1, ATTACK: 2, AMOVE: 3, CAST: 4, CHANNEL: 5 };
@@ -215,7 +215,7 @@ export class Sim {
   giveXp(u, x, at) { if (u.level >= MAX_LEVEL) return; if (u.player && at && x >= 1) this.ev('xp', at.x, at.y, x | 0); u.xp += x; while (u.xp >= xpNeed(u.level)) { u.xp -= xpNeed(u.level); this.rise(u); } if (u.level >= MAX_LEVEL) u.xp = 0; }
   /** One level more. Whatever it adds to health and mana is there at once */
   rise(u) {
-    const h = u.maxhp - u.hp, m = u.maxmp - u.mp; u.level++; if (POINTS.includes(u.level)) u.points++; if (u.level >= LATE) u.tal[u.level - LATE] = 2; this.recalc(u); if (u.alive) { u.hp = u.maxhp - h; u.mp = u.maxmp - m; } this.ev('level', u.x, u.y, u.id, u.player);
+    const h = u.maxhp - u.hp, m = u.maxmp - u.mp; u.level++; if (POINTS.includes(u.level)) u.points++; if (u.level >= LATE && TALENTS.length) u.tal[u.level - LATE] = 2; this.recalc(u); if (u.alive) { u.hp = u.maxhp - h; u.mp = u.maxmp - m; } this.ev('level', u.x, u.y, u.id, u.player);
   }
   /** Chooses one of the two talents that wait, 0 the left one, 1 the right one. The lowest level comes first */
   gift(u, side) { const i = Ab.waiting(u); if (i < 0) return false; u.tal[i] = side ? 1 : 0; this.recalc(u); return true; }

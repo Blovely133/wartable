@@ -97,6 +97,11 @@ export class FirstPerson {
     // in the lobby and while the match waits nobody else moves the space you stand in, so it turns right here: round your head, or round your hero if you are looking on from outside
     const o = u && this.backV > .5 ? this.pos : headL.p.clone().applyMatrix4(rig.matrixWorld); rig.position.sub(o).applyAxisAngle(rig.up, a).add(o); rig.rotation.y = wrap(rig.rotation.y + a); rig.updateMatrixWorld(true); this.g.placeHands();
   }
+  /** A power has put you down beside somebody: from this very picture on you look at them, at (x, y), wherever your head is turned. One single step, nothing glides. t: who it is, if they still live. Until your hand moves on to somebody else, your blade is for them. Gives the angle, for the belt to come along */
+  face(x, y, t) {
+    const { S, headL, field } = this.g, u = this.u, to = Math.atan2(x - u.x, y - u.y), a = wrap(to - (S.xr ? this.rigYaw + headL.yaw + Math.PI : this.yaw)); if (S.xr) this.rigYaw = wrap(this.rigYaw + a); else this.pitch = clamp(Math.atan2((field.hAt(x, y) - field.hAt(u.x, u.y)) * U + (t ? Math.min(2.4, tall(t) * .58) : 1) - this.eye, Math.hypot(x - u.x, y - u.y) * U), -.4, .3);
+    this.yaw = this.headYaw = this.body = to; this.at(true); this.vel.x = this.vel.y = 0; this.blows = [null, null]; this.unmark(); this.aimAt = null; this.prey = t && t.alive ? { t, end: S.time + 3 } : null; return a;
+  }
   // ---------------------------------------------------------------- targets
   /** the throwing hand itself, in metres: the real one in a headset, the drawn one on a flat screen */
   handAt(side = 'right') {
@@ -129,11 +134,11 @@ export class FirstPerson {
     const { S, field } = this.g, u = this.u, sim = S.sim, { o, d } = this.ray(), c = V3(); let best = null, bs = 1e9; this.far = null; let fs = 1e9; const O = this.third && !S.xr ? V3(this.pos.x, this.pos.y + this.eye, this.pos.z) : o;
     for (const e of sim.near(u.x, u.y, reach * 1.8 + 2)) { if (e === u || !e.alive || e.kind === K.FOUNTAIN || e.invuln && !ally) continue; const mine = e.team === u.team; if (ally ? !mine || e.kind !== K.HERO : mine ? !(e.isCreep && e.hpf < .5) : !sim.canHit(u, e)) continue; const big = e.isBuilding; if (cast && !ally && (mine || big)) continue; const hgt = big ? 2.4 : e.kind === K.BOSS ? 2.1 : e.kind === K.BRUTE ? 1.3 : 1.0; c.set(e.x * U, field.hAt(e.x, e.y) * U + hgt, e.y * U).sub(O); const L = c.length(), a = Math.acos(clamp(c.dot(d) / Math.max(L, .01), -1, 1)), w = Math.atan2((big ? 1.6 : e.radius * .9) , Math.max(L, .6)); let s = Math.max(0, a - w) + a * .25; if (s > cone + (L < 2.2 ? .35 : 0)) continue; const gap = Math.hypot(e.x - u.x, e.y - u.y) - e.radius; s += L * .012; if (mine && !ally) s += .10; if (e.kind === K.HERO) s -= .07; if (e === this.target) s -= .06; if (e.team === 2) s += .03; if (gap > reach + .45) { if (s < fs) { fs = s; this.far = e; } continue; } if (s < bs) { bs = s; best = e; } } return best;
   }
-  /** Who a blade is for: whoever your hand points at within reach, or else whoever stands in front of you. Up close nobody should have to aim */
-  foe(rng) { return this.seek(rng + .05) || this.front(rng + .5); }
+  /** Who a blade is for: whoever your hand points at within reach, or else whoever stands in front of you. Up close nobody should have to aim. Whoever you have just come out beside is first, for as long as your hand stays where it was */
+  foe(rng) { const q = this.prey; if (q) { const { d } = this.ray(); q.d ||= d.clone(); if (this.g.S.time > q.end || d.dot(q.d) < .94) this.prey = null; else if (this.front(rng + .5) === q.t) { this.far = null; return q.t; } } return this.seek(rng + .05) || this.front(rng + .5); }
   front(reach) {
     const sim = this.g.S.sim, u = this.u, yaw = this.g.S.xr && this.headYaw !== undefined ? this.headYaw : this.yaw; let best = null, bs = 1e9;
-    for (const e of sim.near(u.x, u.y, reach + 3)) { if (e.team === u.team || !e.alive || e.kind === K.FOUNTAIN || !sim.canHit(u, e)) continue; const dx = e.x - u.x, dy = e.y - u.y, L = Math.hypot(dx, dy); if (L - e.radius > reach) continue; const a = Math.max(0, Math.abs(wrap(Math.atan2(dx, dy) - yaw)) - Math.atan2(e.radius, Math.max(L, .5))); if (a > 1.1) continue; const s = a + L * .03 - (e.kind === K.HERO ? .25 : 0) - (e === this.target ? .12 : 0) + (e.team === 2 ? .05 : 0) + (e.isBuilding ? .1 : 0); if (s < bs) { bs = s; best = e; } } return best;
+    for (const e of sim.near(u.x, u.y, reach + 3)) { if (e.team === u.team || !e.alive || e.kind === K.FOUNTAIN || !sim.canHit(u, e)) continue; const dx = e.x - u.x, dy = e.y - u.y, L = Math.hypot(dx, dy); if (L - e.radius > reach) continue; const a = Math.max(0, Math.abs(wrap(Math.atan2(dx, dy) - yaw)) - Math.atan2(e.radius, Math.max(L, .5))); if (a > 1.1) continue; const s = a + L * .03 - (e.kind === K.HERO ? .25 : 0) - (e === this.target ? .12 : 0) - (this.prey && e === this.prey.t ? 9 : 0) + (e.team === 2 ? .05 : 0) + (e.isBuilding ? .1 : 0); if (s < bs) { bs = s; best = e; } } return best;
   }
   /** a place r paces ahead at chest height, the way your hand points: what a blade cuts when nobody is there */
   ahead(r) { const { d } = this.ray(), l = Math.hypot(d.x, d.z), h = this.heading(), x = l > .3 ? d.x / l : h.fx, z = l > .3 ? d.z / l : h.fz; return V3(this.pos.x + x * r * U, this.pos.y + this.eye * .72, this.pos.z + z * r * U); }

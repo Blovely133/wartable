@@ -58,6 +58,8 @@ export function leapSpot(sim, u, ax, ay) {
 }
 /** the end of a leap: called when the dash behind it runs out */
 export function land(sim, u) { const { v, slow, r } = u.leap; u.leap = null; sim.fx('leapland', u.x, u.y, r); area(sim, u, u.x, u.y, r, v, 0, .35, slow); }
+/** the place l paces behind somebody. Where a wood or a wall fills it, the nearest one round them from which a blade gets through */
+const back = (sim, t, l) => { for (const q of [0, .5, -.5, 1, -1, 1.5, -1.5]) { const x = t.x - Math.sin(t.face + q) * l, y = t.y - Math.cos(t.face + q) * l; if (!sim.solid(x, y) && sim.clearLine(t.x, t.y, x, y)) return { x, y }; } return { x: t.x - Math.sin(t.face) * l, y: t.y - Math.cos(t.face) * l }; };
 const blink = (sim, u, x, y) => { sim.ev('blink', u.x, u.y); const p = sim.openNear(x, y); u.x = u.px = p.x; u.y = u.py = p.y; sim.ev('blink', u.x, u.y); };
 
 // ---------------------------------------------------------------- Sable's night
@@ -123,7 +125,7 @@ export function fire(sim, u, s, ax, ay, t) {
     case 'maelis1': shot(sim, u, 'undertow', dx, dy, a, 21, v, false, 23, val(u, s, 'v2')); break;
     case 'maelis2': { const w = t && t.alive ? t : u; w.shield = v * (1 + u.spell * .5); w.shieldT = 5; w.haste = w.hasteT > 5 ? Math.max(w.haste, .18) : .18; w.hasteT = Math.max(w.hasteT, 5); sim.fx('bubble', w.x, w.y, 1.8); break; }
     case 'maelis3': zone(sim, u, 'monsoon', u.x, u.y, a.r, 0, .5, 6, v, 0, u); break;
-    case 'sable0': if (t && t.alive) { const l = t.radius + 1.2; blink(sim, u, t.x - Math.sin(t.face) * l, t.y - Math.cos(t.face) * l); u.face = u.pface = PI / 2 - Math.atan2(t.y - u.y, t.x - u.x); sim.damage(u, t, u.dmg * stab(sim, u, t), 0, true); sim.damage(u, t, v * amp, 1); sim.slowUnit(t, .35, 1.2); sim.fx('slash', t.x, t.y, 1.6); u.target = t.alive ? t : null; u.cd = Math.min(u.cd, .2); u.order = O.ATTACK; } break;
+    case 'sable0': if (t && t.alive) { const p = back(sim, t, t.radius + 1.2); blink(sim, u, p.x, p.y); u.face = u.pface = PI / 2 - Math.atan2(t.y - u.y, t.x - u.x); sim.ev('faced', u.id, t.id, u.x, u.y, t.x, t.y); sim.damage(u, t, u.dmg * stab(sim, u, t), 0, true); sim.damage(u, t, v * amp, 1); sim.slowUnit(t, .35, 1.2); sim.fx('slash', t.x, t.y, 1.6); u.target = t.alive ? t : null; u.cd = Math.min(u.cd, u.fp ? 0 : .2); u.order = O.ATTACK; } break;
     case 'sable2': zone(sim, u, 'smoke', ax, ay, a.r, .35, .1, .35 + val(u, s, 'v2'), v, val(u, s, 'v3')); break;
     case 'sable3': if (t && t.alive) { const d = (v + val(u, s, 'v2') * (t.maxhp - t.hp)) * amp; sim.fx('finalcut', t.x, t.y, 2.2); sim.damage(u, t, d, 1); if (!t.alive && t.kind === K.HERO) u.cds[3] = 1; else if (t.alive) u.target = t; } break;
     case 'solenne0': if (t && t.alive) { const h = sim.hAt(u.x, u.y) + 1.7; sim.projs.push({ x: u.x, y: u.y, px: u.x, py: u.y, h, ph: h, tgt: t, src: u, team: u.team, speed: 24, dmg: v, v2: val(u, s, 'v2'), eff: 'thorn', vis: 24, attack: false, dead: false }); } break;

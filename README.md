@@ -10,7 +10,7 @@ The basics are the ones Dota players know. When you are dead the shop opens befo
 
 **Gold and experience** go by Dota's rules, with one of our own. Whoever stands within 25 paces of an enemy who falls shares the experience evenly, and everybody learns a little by themselves. The gold for a creep or a beast belongs to whoever strikes last. Our own rule: the others nearby share a third of it on top, so staying close pays and striking last pays three times as much. The last blow on a hero brings 100 gold and 10 for each of their levels, more if it ends a run of three kills or more, and 135 on top for the first one of a match; everybody near gets a part of what the fallen one owns. A tower pays your whole side, the deeper in the more, and barracks pay the most and make your soldiers on that road stronger. Dying costs a fortieth of all you own, and you are away for 7 seconds at first and for a minute from level 25 on. So a won fight is worth something: go and take a tower while they are away. Your friends will.
 
-**Levels and stats** work as in Dota too. There are thirty levels. Powers grow at every level up to 14 and once more at 18, the last one opens at 6. Strength brings health, agility armour and faster attacks, intelligence mana, and each hero's main attribute also damage. At 10, 15, 20 and 25 you choose one of two talents. Your stats and your talents are on a sheet of their own. When you point at an enemy out of reach, a ring on the ground shows how far your attack goes.
+**Levels and stats** work as in Dota too. There are thirty levels. Powers grow at every level up to 14 and once more at 18, the last one opens at 6. Strength brings health, agility armour and faster attacks, intelligence mana, and each hero's main attribute also damage. Your stats are a plain list on a page of their own: point at a line, and beside it stands what the number does for you, where it comes from and what the next level adds. When you point at an enemy out of reach, a ring on the ground shows how far your attack goes.
 
 **Damage** grows as in Dota too. Powers get their strength from their ranks, and little that you can buy adds to it: 8% spell power from an Ember Focus, 12% from an Archmage Crown, and a second one of the same kind adds none. Blows grow with every level, with agility and with what you carry. So whoever lives by powers is strongest in the first half of a match, and blades and bows take over later. Creeps that throw do half damage to heroes, catapults do all of theirs and hardly mind powers.
 
@@ -21,15 +21,16 @@ The basics are the ones Dota players know. When you are dead the shop opens befo
 | Walk | left stick, or really walk | W A S D | left thumb |
 | Look | your head, right stick turns smoothly | mouse | right thumb |
 | Attack | point with your right hand, hold the trigger | hold left click | hold the big button |
-| Abilities | hold A B X Y to aim, let go to cast; the right squeeze is the third one as well | hold Q E R F (or 1 to 4) | hold, drag, let go |
-| Pick an ability after a level-up | press its button | press its key | tap it |
-| Pick a talent at level 10, 15, 20 and 25 | press a power's button with your left or right hand | Q or E for the left one, R or F for the right one | tap it |
-| Your stats and talents | point at your picture on your belt | C | tap your picture |
+| Abilities | hold A, B or the right squeeze to aim, X for the last and strongest, let go to cast. Or point at one on your bar and pull the trigger: the next pull casts it | hold Q E R F (or 1 to 4) | hold, drag, let go |
+| Pick an ability after a level-up | press its button, or point at it, in the row above you or on your bar | press its key | tap it |
+| Your stats | point at Stats on your bar | C | tap your picture |
 | Blink, dash, roll or leap | hold left trigger, let go | hold Space or right click | hold its button |
 | Cancel an aim | left squeeze | right click | |
-| Shop, recall (when you are dead: back at once) | point at your belt; when you are dead the shop comes to you, and a pull of the trigger brings it back | B, H | top left |
+| Shop, recall (when you are dead: back at once) | Y for the shop, both are big buttons on your bar; when you are dead the shop comes to you, and a pull of the trigger brings it back | B, H | top left |
 | War table | click left stick | M or Tab | War table button |
 | See yourself | click right stick | V or mouse wheel | |
+
+Your **bar** hangs low before you in a headset and stays in view wherever you look: the map, health, mana, powers, what you carry, gold, and buttons for the shop, the way home, your stats and the menu. Look at it, or glance down and point at it, and all of it grows. Your pointer shows wherever your right hand comes near, takes the nearest button, and over the bar you read what the power or the thing under it does. A button that lights up gets the trigger, everything else is an attack. An enemy your hand is on comes before every button, however long you wait for the last hit, and as long as you are hitting somebody the bar stays small.
 
 The **war table** shows the whole battle from above, in miniature: the very woods, river and towers you walk among. You can give orders there too.
 
@@ -67,6 +68,7 @@ tests/match.mjs                          whole bot matches with no graphics: nod
 tests/throw.mjs tests/zeus.mjs           hand-aimed throws, and Zeus's powers, also with no graphics
 tests/trio.mjs                           the twelve powers of Claudia, Marina and Gigi, also with no graphics
 tests/levels.mjs                         levels, attributes, talents and reach, also with no graphics
+tests/sheet.mjs                          the page with your stats: every number is the one the rules use, and its parts add up to it
 tests/home.mjs tests/basics.mjs          the fountain and the way out, and the other basic rules, also with no graphics
 tests/grove.mjs tests/boss.mjs           Rowan's four powers, and Old Fenmaw's roar and ring, also with no graphics
 tests/cloak.mjs                          Sable: who sees them, blows from behind and the smoke, also with no graphics
