@@ -6,7 +6,7 @@ const col = (r, g, b) => ({ value: new THREE.Vector3(r, g, b) });
 // Sunlight is stronger and warmer than the light of the sky and of the ground, so shade is really dark. The haze is darker than the sky: far away things sink into it instead of turning white
 export const W = {
   keyDir: { value: new THREE.Vector3(-.60, .62, .50).normalize() }, keyCol: col(1.82,1.55,1.18), skyCol: col(.4,.48,.61), gndCol: col(.255,.23,.22), time: { value: 0 }, eye: { value: new THREE.Vector3() },
-  fogSun: col(.3,.37,.325), fogDusk: col(.22,.19,.265), fogAmt: { value: .021 }, shMap: { value: null }, shMat: { value: new THREE.Matrix4() }, shOn: { value: 0 }, lightMap: { value: null }, wind: { value: new THREE.Vector3(.8, 0, .35) }, /** 1 while you move, 0 while you stand: evens out the light on the ground, see TERRAIN */ calm: { value: 0 } };
+  fogSun: col(.3,.37,.325), fogDusk: col(.22,.19,.265), fogAmt: { value: .021 }, shMap: { value: null }, shMat: { value: new THREE.Matrix4() }, shOn: { value: 0 }, lightMap: { value: null }, wind: { value: new THREE.Vector3(.8, 0, .35) }, /** the one light a power throws on the bodies near it (js/looks/kit.js): where it is and 1 / its reach squared, and its colour */ spAt: { value: new THREE.Vector4() }, spCol: { value: new THREE.Vector3() }, /** 1 while you move, 0 while you stand: evens out the light on the ground, see TERRAIN */ calm: { value: 0 } };
 export const AIR = /* glsl */`
 uniform vec3 keyDir, keyCol, skyCol, gndCol, eye, fogSun, fogDusk, wind; uniform float time, fogAmt, shOn; uniform mat4 shMat; uniform sampler2D lightMap;
 const float U = .7;

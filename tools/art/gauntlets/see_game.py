@@ -1,0 +1,21 @@
+"""the gauntlets of one or more finished builds in the light of the game (the shader of js/actors.js copied out by hand), as he sees them himself: python see_game.py <out.jpg> <a.pkl> [<b.pkl> ...]   one row for each"""
+import sys, pickle; from shapes import *; from PIL import Image
+KD, KC, SC, GC = unit(A(-.60, .62, .50)), A(1.62, 1.30, .92), A(.52, .60, .84), A(.32, .27, .27); ss = lambda a, b, x: (lambda t: t*t*(3-2*t))(np.clip((x-a)/(b-a), 0, 1)); mix = lambda a, b, t: a*(1-t)+b*t
+lin = lambda c: np.where(c > .04045, ((c+.055)/1.055)**2.4, c/12.92); enc = lambda c: np.where(c > .0031308, 1.055*np.maximum(c, 1e-9)**(1/2.4)-.055, c*12.92)
+def finish(c): c = np.maximum(c, 0); c = c*(1+c*.10)/(1+c*.42)*1.12; k = np.minimum(c, 1); c = mix(c, k*k*(3-2*k)+(c-k), .34); l = (c@A(.3, .59, .11))[:, None]; return np.maximum(mix(l, c, 1.10), 0)
+def bil(t, x, y):
+    h, w = t.shape[:2]; x, y = x*w-.5, y*h-.5; x0, y0 = np.floor(x).astype(int), np.floor(y).astype(int); fx, fy = (x-x0)[:, None], (y-y0)[:, None]; g = lambda a, b: t[np.clip(b, 0, h-1), np.clip(a, 0, w-1)]; return g(x0, y0)*(1-fx)*(1-fy)+g(x0+1, y0)*fx*(1-fy)+g(x0, y0+1)*(1-fx)*fy+g(x0+1, y0+1)*fx*fy
+def draw(V, N, U, ao, F, tex, yaw, pitch, C, rad, W, H):
+    R = Rays(V, F); f = -A(np.sin(yaw)*np.cos(pitch), np.sin(pitch), np.cos(yaw)*np.cos(pitch)); x = unit(np.cross(f, A(0, 1, .0001))); u = np.cross(x, f); gx, gy = np.meshgrid((np.arange(W)+.5)/W*2-1, -((np.arange(H)+.5)/H*2-1)*H/W); o = (C-f*rad*4+(gx[..., None]*x+gy[..., None]*u)*rad).reshape(-1, 3); d = np.broadcast_to(f, o.shape); p, t, b1, b2 = R.cast(o, d); i = np.nonzero(p >= 0)[0]; B = np.stack([1-b1-b2, b1, b2], -1)[i]; q = F[p[i]]; P = o[i]+d[i]*t[i, None]; n = unit((N[q]*B[..., None]).sum(1)); e = (U[q]*B[..., None]).sum(1); vao = (ao[q]*B).sum(1)[:, None]
+    g_ = np.cross(V[q[:, 1]]-V[q[:, 0]], V[q[:, 2]]-V[q[:, 0]]); n = np.where((g_@f)[:, None] > 0, -n, n); T = bil(tex, e[:, 0], e[:, 1]); al, a = T[:, :3], T[:, 3:]; sp, gl = np.minimum(a*2, 1), np.maximum(0, a*2-1); v = -f; sh = (R.cast(P+n*.004, np.broadcast_to(KD, P.shape))[0] < 0).astype(float)[:, None]; nl = (n@KD)[:, None]; d_ = ss(-.18, .92, nl)*mix(.12, 1., sh); up = n[:, 1:2]*.5+.5; am = mix(GC, SC, up)*(.45+.55*vao); c = al*(am*1.05+KC*d_); h = unit(KD+v); nh, nv = np.maximum(n@h, 0)[:, None], np.maximum(n@v, 0)[:, None]
+    c = c+(nh**mix(10., 70., sp)*sp*(.25+.75*sh)*1.5+(1-nv)**4*sp*.35*up)*mix(1., al*2.4, .65)*KC; r = (1-nv)**3*ss(-.4, .7, n[:, 1:2]+.3); c = c+r*mix(A(.42, .52, .78), KC, .25)*(.10+al*.85)*.8; c = mix(c, al*1.75, gl); out = np.tile(lin(A(.42, .42, .36)), (H*W, 1)); out[i] = finish(c); return np.clip(enc(out), 0, 1).reshape(H, W, 3)
+def sheet(path, S=620, H=460):
+    r = pickle.load(open(path, 'rb')) if isinstance(path, str) else path; T = np.asarray(r['lods'][0]).reshape(-1, 3).astype(int); V, N, U, ao = (np.asarray(r[k], float) for k in ('V', 'N', 'U', 'ao')); t = np.asarray(r['tex'], float)/255
+    if '--packed' in sys.argv: import cv2; t[..., 3] = np.round(cv2.GaussianBlur(np.asarray(r['tex'])[..., 3], (0, 0), .8)/255.*31)/31          # as pack.py lays light and shine down
+    t = np.concatenate([lin(t[..., :3]), t[..., 3:]], 2); who = np.asarray(r['who']); names = list(r['parts']); rows = []
+    for sd in 'lr':
+        F = T[who[T[:, 0]] == names.index('glove_'+sd)]; k, F = np.unique(F, return_inverse=True); F = F.reshape(-1, 3); v, n = V[k], N[k]; C = (v.min(0)+v.max(0))/2; v = v-C; turn = (lambda a: np.stack([-a[:, 2], a[:, 1], a[:, 0]], 1)) if sd == 'l' else (lambda a: np.stack([a[:, 2], a[:, 1], -a[:, 0]], 1)); v, n = turn(v), turn(n); over = lambda a: a*A(-1, -1, 1); s = 1 if sd == 'l' else -1
+        g = lambda v, n, yaw, pitch, rad: draw(v, n, U[k], ao[k], F, t, yaw, pitch, A(0, 0, 0), rad, S, H); rows.append([g(v, n, np.pi, .80, .33), g(over(v), over(n), np.pi, .95, .33), g(v, n, np.pi+s*.9, .55, .24)])
+    return np.concatenate([np.concatenate([a for a in rows[0]]+[b for b in rows[1]], 1)], 0) if '--row' in sys.argv else np.concatenate([np.concatenate(rows[0], 1), np.concatenate(rows[1], 1)], 0)
+if __name__ == '__main__':
+    q = [a for a in sys.argv[2:] if not a.startswith('--')]; Image.fromarray(np.uint8(np.concatenate([sheet(a) for a in q], 0)*255)).save(sys.argv[1], quality=91); print(sys.argv[1])

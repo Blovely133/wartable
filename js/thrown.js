@@ -1,13 +1,13 @@
-// Weapons in flight. Each hero's own weapon is cut out of their model, spins end over end, and stays standing where it lands. A thunderbolt flies like a spear instead, and soon fizzles out.
+// Weapons in flight. Each hero's own weapon is cut out of their model, spins end over end, and stays standing where it lands. A thunderbolt flies like a spear instead, and soon fizzles out. What the skeleton mage throws is no weapon (looks/bones.js).
 import { THREE } from './gfx.js';
 import { mat, U } from './world.js';
 import { FS } from './actors.js';
 const V3 = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), m = new THREE.Matrix4(), q = new THREE.Quaternion(), r = new THREE.Quaternion(), a = V3(), b = V3(), c = V3(), one = V3(1, 1, 1), FWD = V3(0, 0, 1), SPIN = 27, CAP = 28;
 const VS = /* glsl */`
-attribute vec4 iA, iB, iC, iD; attribute float aAo; uniform float uS; uniform vec3 uC, uG, uE; varying vec2 vU; varying vec3 vN; varying vec3 vW; varying float vAo; flat varying vec4 vI; flat varying vec4 vC;
-varying float vF; void main(){ vF = 1.; vec4 p = vec4(position * uS + uC - uG, 1.); vW = vec3(dot(iA, p), dot(iB, p), dot(iC, p)); vN = vec3(dot(iA.xyz, normal), dot(iB.xyz, normal), dot(iC.xyz, normal)); vU = uv; vAo = aAo; vI = vec4(iD.w, 1., 0., iD.z); vC = vec4(uE, texture2D(lightMap, mapUv(vec3(iA.w, iB.w, iC.w))).r); gl_Position = projectionMatrix * viewMatrix * vec4(vW, 1.); }`;
+attribute vec4 iA, iB, iC, iD; attribute float aAo; uniform float uS; uniform vec3 uC, uG, uE; varying vec2 vU; varying vec3 vN; varying vec3 vW; varying float vAo; flat varying vec4 vI; flat varying vec4 vC; varying float vL;
+varying float vF; void main(){ vF = 1.; vec4 p = vec4(position * uS + uC - uG, 1.); vW = vec3(dot(iA, p), dot(iB, p), dot(iC, p)); vN = vec3(dot(iA.xyz, normal), dot(iB.xyz, normal), dot(iC.xyz, normal)); vU = uv; vAo = aAo; vL = 0.; vI = vec4(iD.w, 1., 0., iD.z); vC = vec4(uE, texture2D(lightMap, mapUv(vec3(iA.w, iB.w, iC.w))).r); gl_Position = projectionMatrix * viewMatrix * vec4(vW, 1.); }`;
 export class Thrown {
-  constructor(chars, scene) { this.sets = {}; this.stuck = []; this.t = 0; for (const n in chars) if (chars[n].meta.throw) this.sets[n] = this.cut(chars[n], scene); }
+  constructor(chars, scene) { this.sets = {}; this.stuck = []; this.t = 0; for (const n in chars) if (chars[n].meta.throw && n !== 'bones') this.sets[n] = this.cut(chars[n], scene); }
   has(name) { return !!this.sets[name]; }
   /** the triangles that belong to the weapon bone, sharing the model's own points and paint */
   cut(ch, scene) {

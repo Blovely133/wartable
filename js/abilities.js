@@ -1,5 +1,5 @@
 // What each ability does. Numbers come from data.js.
-import { K, AIM, HEROES, TICK, TALENTS } from './data.js';
+import { K, AIM, HEROES, TICK, TALENTS, BOLT, FIST, SURGE, CLAP, WINDS } from './data.js';
 import { O, HOME, dist } from './sim.js';
 const PI = Math.PI;
 /** a power as this very hero has it by now, see powers() */
@@ -11,8 +11,8 @@ export const talents = u => HEROES[u.hero].tal.flatMap((t, i) => t.filter((_, k)
 export const waiting = u => TALENTS.findIndex((l, i) => u.level >= l && u.tal[i] < 0);
 /** A hero's four powers with what the talents add to them. A range with a number for every rank always tells the one that counts now */
 export function powers(u) {
-  const T = talents(u); u.ab = HEROES[u.hero].ab.map((a, s) => {
-    const p = { ...a }; for (const t of T) if (t.s === s) for (const k in t) if (k !== 's') { const least = k === 'cd' ? 1 : 0, put = v => Math.max(least, +(v + t[k]).toFixed(3)); p[k] = Array.isArray(p[k]) ? p[k].map(put) : put(p[k]); }
+  const T = talents(u), m = HEROES[u.hero].might; u.ab = HEROES[u.hero].ab.map((a, s) => {
+    const p = { ...a }; if (m) for (const k of a.much) p[k] = a[k].map(n => n * m < 10 ? +(n * m).toFixed(1) : Math.round(n * m)); for (const t of T) if (t.s === s) for (const k in t) if (k !== 's') { const least = k === 'cd' ? 1 : 0, put = v => Math.max(least, +(v + t[k]).toFixed(3)); p[k] = Array.isArray(p[k]) ? p[k].map(put) : put(p[k]); }
     if (Array.isArray(p.range)) { const far = p.range; Object.defineProperty(p, 'range', { enumerable: true, get: () => far[Math.max(0, u.ranks[s] - 1)] }); } return p;
   });
 }
@@ -36,21 +36,19 @@ export function approach(sim, u) {
   const s = u.cslot, a = info(u, s); if (!ready(u, s)) { if (u.hush > 0 && u.player) sim.ev('cast_try', s, HUSH); u.order = O.IDLE; return; } const unit = a.aim === AIM.ENEMY || a.aim === AIM.ALLY;
   if (unit) { if (!u.target || !u.target.alive || a.aim === AIM.ENEMY && !sim.canHit(u, u.target)) { u.order = O.IDLE; return; } u.ox = u.target.x; u.oy = u.target.y; }
   const d = Math.hypot(u.ox - u.x, u.oy - u.y); if (a.aim !== AIM.DIR && a.aim !== AIM.SELF && a.aim !== AIM.MAP && d > a.range + (u.fp ? 2.5 : .4)) { if (u.fp) { u.order = O.IDLE; return; } sim.walkTo(u, u.ox, u.oy); return; } if (a.aim !== AIM.SELF && d > .05 && !u.fp) u.face = PI / 2 - Math.atan2(u.oy - u.y, u.ox - u.x);
-  u.castt = .16; u.cx = u.ox; u.cy = u.oy; u.ct = u.target;          // from here on it keeps its own aim, so an order given meanwhile cannot bend it
-  u.cn++; u.cs2 = s; u.act = 10; u.actLen = 10.55; sim.ev('castfx', u.x, u.y, u.hero, s, u.player);          // 10+ marks a cast animation
+  u.castp = +(Math.max(1, Math.round((a.point ?? .2) / TICK)) * TICK).toFixed(2); u.castt = u.castp - .01; u.cx = u.ox; u.cy = u.oy; u.ct = u.target;          // from here on it keeps its own aim, so an order given meanwhile cannot bend it
+  u.cn++; u.cs2 = s; u.act = 10; u.actLen = 10.55; sim.ev('castfx', u.x, u.y, u.hero, s, u.player, u.id, u.castp, u.cx, u.cy, u.ct ? u.ct.id : -1);          // 10+ marks a cast animation. The event: where, who, which power, yours or not, their id, seconds until it leaves, where to and at whom
 }
 function area(sim, u, x, y, r, dmg, stun = 0, slow = 0, slowT = 0) { for (const e of sim.near(x, y, r)) { if (e.team === u.team || e.isBuilding) continue; if (stun) sim.stunUnit(e, stun); if (slow) sim.slowUnit(e, slow, slowT); sim.damage(u, e, dmg * (1 + u.spell), 1); } }
 function shot(sim, u, eff, dx, dy, a, speed, dmg, pierce, vis, v2 = 0, r = a.r, grow = 0) { const x = u.x + dx * .8, y = u.y + dy * .8, h = sim.hAt(x, y) + 1.1, p = { x, y, px: x, py: y, h, ph: h, dx, dy, left: a.range, r, speed, dmg, pierce, eff, src: u, team: u.team, vis, v2, grow, hit: new Set(), dead: false, tgt: null }; sim.projs.push(p); return p; }
 /** follow: the unit it stays with. The event ends with whose it is (team, and whether the player cast it) and where the caster stood */
-function zone(sim, u, eff, x, y, r, first, every, life, v, v2 = 0, follow = null) { const z = { x, y, r, t: 0, next: first, every, life, eff, src: u, v, v2, follow, dead: false }; sim.zones.push(z); sim.ev('zone', eff, x, y, r, first, life, follow ? follow.id : -1, u.team, u.player, u.x, u.y); return z; }
+function zone(sim, u, eff, x, y, r, first, every, life, v, v2 = 0, follow = null) { const z = { x, y, r, t: 0, next: first, every, life, eff, src: u, v, v2, follow, dead: false }; sim.zones.push(z); sim.ev('zone', eff, x, y, r, first, life, follow ? follow.id : -1, u.team, u.player, u.x, u.y, u.id); return z; }
 /** fx: what it looks like when he runs into somebody. A dash hurts and stuns only if its caster says so afterwards */
 const dash = (u, dx, dy, d, speed, fx = 'slamhit') => { u.dashT = d / speed; u.dvx = dx * speed; u.dvy = dy * speed; u.dashHit = new Set(); u.dashStun = 0; u.dashFx = fx; };
 /** hurled or dragged, for t seconds at (vx, vy): whatever they were doing is over */
-const fling = (e, vx, vy, t) => { e.knockT = t; e.dvx = vx; e.dvy = vy; e.wind = e.castt = -1; e.dashT = e.dashDmg = 0; e.leap = null; };
-/** Lightning that jumps to the nearest enemy it has not touched yet, n of them at most, a little weaker each time. One event carries its whole path: the caster, then everyone struck, in order. */
-function chain(sim, u, t, n, gap, dmg) {
-  const path = [[u.x, u.y]], hit = new Set(); while (t) { path.push([t.x, t.y]); hit.add(t.id); sim.damage(u, t, dmg, 1); dmg *= .93; let next = null, bd = 1e9; if (hit.size < n) for (const e of sim.near(t.x, t.y, gap)) { if (e.team === u.team || e.isBuilding || hit.has(e.id) || !sim.canHit(u, e)) continue; const d = dist(e, t); if (d < bd) { bd = d; next = e; } } t = next; } sim.ev('chain', path, u.player);
-}
+const fling = (e, vx, vy, t) => { if (e.wave > 0 || e.aloft > 0) return; e.knockT = t; e.dvx = vx; e.dvy = vy; e.wind = e.castt = -1; e.dashT = e.dashDmg = 0; e.leap = null; };
+/** Lightning that jumps to the nearest enemy it has not touched yet. first: seconds from the hand to the first of them, hop: from each to the next, weaker: what is left of it each time */
+export const ARC = { first: .1, hop: .25, weaker: .93 };
 export const AIR = .45, HOPS = Math.round(AIR / TICK);          // every leap takes this long, near or far
 /** Where a leap towards a spot comes down: 3 paces away or more, and on this side of the first wall, like any other dash. The bots choose with it, and it can be shown while you aim. */
 export function leapSpot(sim, u, ax, ay) {
@@ -60,7 +58,7 @@ export function leapSpot(sim, u, ax, ay) {
 export function land(sim, u) { const { v, slow, r } = u.leap; u.leap = null; sim.fx('leapland', u.x, u.y, r); area(sim, u, u.x, u.y, r, v, 0, .35, slow); }
 /** the place l paces behind somebody. Where a wood or a wall fills it, the nearest one round them from which a blade gets through */
 const back = (sim, t, l) => { for (const q of [0, .5, -.5, 1, -1, 1.5, -1.5]) { const x = t.x - Math.sin(t.face + q) * l, y = t.y - Math.cos(t.face + q) * l; if (!sim.solid(x, y) && sim.clearLine(t.x, t.y, x, y)) return { x, y }; } return { x: t.x - Math.sin(t.face) * l, y: t.y - Math.cos(t.face) * l }; };
-const blink = (sim, u, x, y) => { sim.ev('blink', u.x, u.y); const p = sim.openNear(x, y); u.x = u.px = p.x; u.y = u.py = p.y; sim.ev('blink', u.x, u.y); };
+const blink = (sim, u, x, y) => { sim.ev('blink', u.x, u.y, u.id, 0); const p = sim.openNear(x, y); u.x = u.px = p.x; u.y = u.py = p.y; sim.ev('blink', u.x, u.y, u.id, 1); };
 
 // ---------------------------------------------------------------- Sable's night
 /** how much faster they walk unseen, how soon the smoke hides them, how far a tower sees everything, and where the rear 140 degrees of somebody begin. near, hear: from how far the one they are after sees something shimmer (by difficulty) and hears something */
@@ -103,8 +101,76 @@ export function arrive(sim, u, w) {
   for (const p of near) { const q = sim.openNear(u.x + p.x - ox, u.y + p.y - oy); Object.assign(p, { x: q.x, y: q.y, px: q.x, py: q.y, path: null, target: null, think: 0 }); } sim.ev('walked', u.id, u.x, u.y, near.length);
 }
 
-export function fire(sim, u, s, ax, ay, t) {
-  if (s < 0 || !able(u, s)) return; const a = info(u, s); if (a.aim === AIM.ENEMY && (!(t && t.alive) || dist(u, t) > a.range + t.radius + 4)) return;          // they fell, or came home, while you wound up: it costs you nothing
+// ---------------------------------------------------------------- the four elements
+const BONES = 12, NAMES = ['fire', 'water', 'earth', 'air'], might = u => HEROES[u.hero].might;
+/** The bolt that just left his hand takes the element whose turn it is, and the next one gets ready. False: this is somebody else */
+export function charge(sim, u, x, y) { if (u.hero !== BONES) return false; const p = sim.projs.at(-1); p.elem = u.elem; p.vis = 30 + u.elem; u.elem = u.elem + 1 & 3; sim.ev('shot', x, y, u.kind, u.hero, u.player, p.elem); return true; }
+/** what a bolt does to somebody besides the blow (d). Walls and your own feel nothing of it */
+export function touch(sim, u, t, d, elem) {
+  if (t.isBuilding || t.team === u.team) return; d *= might(u); sim.by = u; sim.fx('bolt' + NAMES[elem], t.x, t.y, 1, t.id);
+  if (elem === 0) { if (t.alive) (t.dots ||= []).push({ t: BOLT.sec + .05, next: 1, dmg: d * BOLT.burn / BOLT.sec, src: u, fx: 'smoulder' }); } else if (elem === 1) { sim.heal(u, d * BOLT.drink); if (u.player) sim.ev('heal', u.x, u.y, d * BOLT.drink | 0); } else if (elem === 2) { if (t.alive) sim.stunUnit(t, BOLT.jolt); } else gust(sim, u, t, d * BOLT.leap, BOLT.n, new Set([t.id])); sim.by = null;
+}
+/** The wind in a bolt goes on to the nearest enemy who has not felt it yet, n more of them at most. It wakes no beasts that were left alone */
+function gust(sim, u, o, dmg, n, hit) {
+  if (n <= 0) return; let t = null, bd = BOLT.hop; for (const e of sim.near(o.x, o.y, BOLT.hop)) { if (e.team === u.team || e.team === 2 && o.team !== 2 || e.isBuilding || hit.has(e.id) || !sim.canHit(u, e)) continue; const d = dist(e, o); if (d < bd) { bd = d; t = e; } } if (!t) return; hit.add(t.id);
+  const h = sim.hAt(o.x, o.y) + 1.2 + o.high; sim.projs.push({ x: o.x, y: o.y, px: o.x, py: o.y, h, ph: h, tgt: t, src: u, team: u.team, speed: BOLT.gust, dmg, n: n - 1, hit, from: o.id, eff: 'gust', vis: 33, elem: 3, attack: false, dead: false });
+}
+/** behind the fist the ground catches fire, one patch after the other. lit: how far from its start the next one is */
+export function trail(sim, p) { const far = info(p.src, 0).range - p.left; sim.by = p.src; for (; p.lit <= far; p.lit += FIST.gap) { const x = p.x - p.dx * (far - p.lit), y = p.y - p.dy * (far - p.lit); if (Math.abs(x) < 58 && Math.abs(y) < 58) zone(sim, p.src, 'scorch', x, y, p.r, 0, .1, FIST.burn, p.v2).hot = p.hot; } feed(sim, p.src, 'fire', p.x, p.y, p.r); sim.by = null; }
+/** how far the wave gets before the first wall, and how long that takes, in whole ticks */
+export function run(sim, u, dx, dy, far) { for (let d = far; d > 0; d -= .6) { const n = Math.max(SURGE.least / TICK, Math.round(d / SURGE.speed / TICK)); let i = 1; while (i <= 2 * n && !sim.solid(u.x + dx * d * i / n / 2, u.y + dy * d * i / n / 2)) i++; if (i > 2 * n) return { d, sec: n * TICK }; } return { d: 0, sec: SURGE.least }; }
+/** Every tick of High Water. Enemies in its way are hurt once and go where it goes, unless a wall stops them; friends are healed once */
+export function wash(sim, u) {
+  const a = info(u, 1), amp = 1 + u.spell, dx = u.dvx * TICK, dy = u.dvy * TICK, step = Math.hypot(dx, dy); u.wave = Math.max(0, u.dashT); sim.by = u; feed(sim, u, 'water', u.x, u.y, a.r);
+  for (const e of sim.near(u.x, u.y, a.r)) {
+    if (e === u || e.isBuilding || e.wave > 0) continue; const first = !u.dashHit.has(e.id); if (first) { u.dashHit.add(e.id); e.tow = 0; sim.fx('washed', e.x, e.y, 1, e.id); }
+    if (e.team === u.team) { if (first) { sim.heal(e, val(u, 1, 'v2') * amp); sim.ev('heal', e.x, e.y, val(u, 1, 'v2') * amp | 0); } continue; } if (first) sim.damage(u, e, val(u, 1) * amp, 1); if (!e.alive) continue;
+    sim.slowUnit(e, SURGE.slow, SURGE.slowT); if (e.kind === K.BOSS || e.aloft > 0 || person(e) && e.tow + step > SURGE.tow + .01) continue; if (e.chan > 0) sim.stay(e); fling(e, 0, 0, 2 * TICK - .01); e.path = null; e.stray = true; if (!sim.solid(e.x + dx, e.y + dy) && !sim.solid(e.x + dx / 2, e.y + dy / 2)) { e.x += dx; e.y += dy; e.tow += step; }
+  } sim.by = null;
+}
+/** pushed straight towards the middle, or as far as there is room */
+function shove(sim, e, z) { const d = dist(e, z), far = d - CLAP.left; if (far <= 0) { fling(e, 0, 0, CLAP.shove - .01); return; } const dx = (z.x - e.x) / d, dy = (z.y - e.y) / d; let k = 0; while (k < far && !sim.solid(e.x + dx * Math.min(far, k + .4), e.y + dy * Math.min(far, k + .4))) k = Math.min(far, k + .4); fling(e, dx * k / CLAP.shove, dy * k / CLAP.shove, CLAP.shove - .01); }
+
+/** Open ground somebody can also walk away from: single free spots between trees do not count */
+export function ground(sim, x, y) { x = Math.max(-56.4, Math.min(56.4, x)); y = Math.max(-56.4, Math.min(56.4, y)); for (let r = 0; r < 14; r++) for (let i = 0; i < (r ? 12 : 1); i++) { const q = i * PI / 6, X = x + Math.cos(q) * r * .6, Y = y + Math.sin(q) * r * .6; if (!sim.solid(X, Y) && !(sim.solid(X - 1, Y) && sim.solid(X + 1, Y) && sim.solid(X, Y - 1) && sim.solid(X, Y + 1))) return { x: X, y: Y }; } return sim.openNear(x, y); }
+/** the whirlwind stays on the map and away from their fountain, so nobody is caught in there */
+function keep(u, q) { const h = HOME[1 - u.team], d = Math.hypot(q.x - h.x, q.y - h.y); if (d < WINDS.shy) { const k = WINDS.shy / (d || 1); q.x = h.x + (d ? q.x - h.x : -h.x / 55) * k; q.y = h.y + (d ? q.y - h.y : -h.y / 55) * k; } q.x = Math.max(-57, Math.min(57, q.x)); q.y = Math.max(-57, Math.min(57, q.y)); }
+/** does a person play this one? Whoever does must never be moved about by the wind: it holds them where they are, and it slows them where it would pull others in */
+const person = e => e.fp || e.player && !e.bot;
+/** his whirlwind takes in what comes near its middle, each element once */
+function feed(sim, u, what, x, y, r) { const s = u.storm; if (!s || s[what] || Math.hypot(s.x - x, s.y - y) > r + WINDS.eye) return; s[what] = sim.time; sim.fx('storm' + what, s.x, s.y, s.r); }
+/** it is over. Whoever is still in the air falls now */
+function lull(sim, u) { u.storm.t = 0; sim.ev('windsend', u.id, u.storm.x, u.storm.y); u.storm = null; }
+/** whom a whirlwind goes for when nobody points the way: the nearest hero his side can see, rather one it may lift */
+export function mark(sim, u, s) { let t = null, bd = 1e9; for (const h of sim.heroes) { if (h.team === u.team || h.bath || !sim.canHit(u, h)) continue; const d = dist(h, s) + (h.aloft > 0 || h.calm > sim.time ? 9 : 0); if (d < bd) { bd = d; t = h; } } return t; }
+/** Every tick of a whirlwind, also when he has fallen: then it finds its own way */
+export function blow(sim, u) {
+  const s = u.storm, W = WINDS; s.px = s.x; s.py = s.y; s.age += TICK; s.t -= TICK; if (s.t <= 1e-6) { lull(sim, u); return; }
+  if (u.bot || !u.alive) { const t = mark(sim, u, s); if (t) { s.tx = t.x; s.ty = t.y; } } else { const d = Math.hypot(s.tx - u.x, s.ty - u.y); if (d > W.leash) { s.tx = u.x + (s.tx - u.x) * W.leash / d; s.ty = u.y + (s.ty - u.y) * W.leash / d; } }
+  const dx = s.tx - s.x, dy = s.ty - s.y, L = Math.hypot(dx, dy), v = Math.min(W.speed, L * 6) / (L || 1), ax = dx * v - s.vx, ay = dy * v - s.vy, m = Math.min(1, W.haste * TICK / (Math.hypot(ax, ay) || 1)); s.vx += ax * m; s.vy += ay * m; s.x += s.vx * TICK; s.y += s.vy * TICK; keep(u, s);
+  if (s.age < W.first - 1e-6 || sim.winner >= 0) return; const bite = (s.next -= TICK) <= 1e-6; if (bite) s.next += .5; sim.by = u;
+  for (const e of sim.near(s.x, s.y, s.r)) {
+    if (e.isBuilding || e.wave > 0) continue; if (e.team === u.team) { if (bite && s.water) sim.heal(e, s.v * W.water * .5); continue; } if (bite) sim.damage(u, e, s.v * .5 * (s.fire ? W.fire : 1), 1);
+    if (!e.alive || e.kind === K.BOSS || e.bath || e.aloft > 0 || e.dashT > 0 || e.knockT > 0) continue; const d = dist(e, s);
+    if (d < W.eye && sim.time >= e.calm) hoist(sim, u, s, e); else if (person(e)) sim.slowUnit(e, W.hold, .15); else if (d > .3) { const k = Math.min(d, W.draw * (2 - d / s.r) * TICK) / d, x = e.x + (s.x - e.x) * k, y = e.y + (s.y - e.y) * k; if (!sim.solid(x, y)) { e.x = x; e.y = y; } else if (!sim.solid(x, e.y)) e.x = x; else if (!sim.solid(e.x, y)) e.y = y; }
+  } sim.by = null;
+}
+/** up they go. Whatever they were doing is over, and nobody stays hidden in there */
+function hoist(sim, u, s, e) { const sec = WINDS.up + WINDS.down; uncover(e); if (e.chan > 0) sim.stay(e); Object.assign(e, { aloft: sec + TICK, gale: { src: u, s, x: s.x, y: s.y, r: dist(e, s), n: 0 }, spin: Math.atan2(e.y - s.y, e.x - s.x), wind: -1, castt: -1, dashDmg: 0, leap: null, roar: 0, path: null, stray: true }); sim.fx('lifted', e.x, e.y, sec, e.id); }
+/** Every tick in the air: round the middle of the wind that holds them, then out of it and down, always on ground they can leave again. A person in a headset is only held where they stand */
+export function whirl(sim, e) {
+  const W = WINDS, g = e.gale, s = g.s, held = person(e); uncover(e);
+  if (!g.n && (s.t <= 0 || e.aloft <= W.down + 1e-6)) { e.aloft = Math.min(e.aloft, W.down); g.n = g.left = Math.max(1, Math.round(e.aloft / TICK)); g.high = e.high; g.stone = s.stone; g.dmg = s.fall * (s.fire ? W.fire : 1); const q = e.spin + .9, p = ground(sim, g.x + Math.cos(q) * W.far, g.y + Math.sin(q) * W.far); e.dvx = (p.x - e.x) / g.n; e.dvy = (p.y - e.y) / g.n; }
+  e.aloft -= TICK; if (!g.n) { g.x = s.x; g.y = s.y; e.spin += W.spin * TICK; if (held) return; g.r += Math.max(-.12, Math.min(.12, W.ring - g.r)); e.x = Math.max(-58, Math.min(58, s.x + Math.cos(e.spin) * g.r)); e.y = Math.max(-58, Math.min(58, s.y + Math.sin(e.spin) * g.r)); e.high = Math.min(W.high, e.high + W.high * TICK / .3); return; }
+  g.left--; if (!held) { e.x += e.dvx; e.y += e.dvy; const k = 1 - g.left / g.n; e.high = g.high * (1 - k * k); } if (g.left > 0) return;
+  e.aloft = 0; e.high = 0; e.gale = null; e.calm = sim.time + W.calm; e.path = null; sim.by = g.src; sim.fx('dropped', e.x, e.y, 1.6, e.id, +!!g.stone); if (g.stone) sim.stunUnit(e, W.stone); sim.damage(g.src, e, g.dmg, 1); sim.by = null;
+}
+/** whoever dies up there comes down all the same */
+export function sink(sim, e) { e.phigh = e.high; e.high = Math.max(0, e.high - WINDS.high * TICK / WINDS.down); if (e.phigh > 0 && e.high <= 0) sim.fx('dropped', e.x, e.y, 1.6, e.id, 0); }
+
+export const fire = (sim, u, s, ax, ay, t) => { sim.by = u; cast(sim, u, s, ax, ay, t); sim.by = null; }, projHit = (sim, p, e) => { sim.by = p.src; struck(sim, p, e); sim.by = null; }, zoneHit = (sim, z) => { sim.by = z.src; works(sim, z); sim.by = null; };          // whatever is reported in the meantime is theirs
+function cast(sim, u, s, ax, ay, t) {
+  if (s < 0 || !able(u, s)) return; const a = info(u, s); if (a.aim === AIM.ENEMY && (!(t && t.alive && t.wave <= 0) || dist(u, t) > a.range + t.radius + 4)) return;          // they fell, or came home, while you wound up: it costs you nothing
   const v = val(u, s), key = HEROES[u.hero].key + s, amp = 1 + u.spell; u.mp -= val(u, s, 'mana'); u.cds[s] = val(u, s, 'cd') * (1 - u.cdr);
   let L = Math.hypot(ax - u.x, ay - u.y), dx = (ax - u.x) / L, dy = (ay - u.y) / L; if (L < .05) { const q = PI / 2 - u.face; dx = Math.cos(q); dy = Math.sin(q); } uncover(u); const hop = Math.min(a.range, Math.max(3, L));
   if (u.hero === 6 && u.ranks[2] > 0) { u.fever = Math.min(3, u.fever + 1); u.feverT = 9; sim.fx('fever', u.x, u.y, u.fever); }
@@ -135,7 +201,7 @@ export function fire(sim, u, s, ax, ay, t) {
     case 'tamaya0': shot(sim, u, 'sparkler', dx, dy, a, 23, v, true, 26); break;
     case 'tamaya1': zone(sim, u, 'shell', ax, ay, a.r, .55, 9, .6, v, val(u, s, 'v2')); break;
     case 'tamaya3': if (t && t.alive) { sim.fx('finale', t.x, t.y, 3, u.x, u.y); sim.damage(u, t, v * amp, 1); if (t.alive) u.target = t; } break;
-    case 'zeus0': if (t && t.alive) { chain(sim, u, t, val(u, s, 'v2'), a.r, v * amp); if (t.alive) u.target = t; } break;
+    case 'zeus0': if (t && t.alive) { sim.arc(u, t, val(u, s, 'v2'), a.r, v * amp); u.target = t; } break;
     case 'zeus1': if (t && t.alive) zone(sim, u, 'thunderbolt', t.x, t.y, a.r, .22, 9, .3, v, val(u, s, 'v2'), t); break;
     case 'zeus2': { const p = leapSpot(sim, u, u.x + dx * hop, u.y + dy * hop), d = dist(u, p); dash(u, dx, dy, d, d / AIR); u.dashT = AIR - .01; u.leap = { v, slow: val(u, s, 'v2'), r: a.r }; u.leapAt = sim.time; sim.fx('leap', u.x, u.y, a.r, p.x, p.y); break; }
     case 'zeus3': zone(sim, u, 'storm', u.x, u.y, 0, .52, 9, .6, v); break;
@@ -156,24 +222,31 @@ export function fire(sim, u, s, ax, ay, t) {
     // the ones beside him are as good as new, and as many wake as are missing. Those he sent away go on until their time is up
     case 'rowan2': { const old = grove(sim, u, GROVE.stray), free = [0, 1, 2, 3, 4].filter(i => !old.some(p => p.side === i)); for (const p of old) { p.maxhp = p.hp = val(u, s, 'v3'); p.dmg = val(u, s, 'v2'); p.life = GROVE.life; sim.fx('sprout', p.x, p.y, 1, p.id); } for (let i = old.length; i < v; i++) sim.sprout(u, free.shift() ?? i, val(u, s, 'v2'), val(u, s, 'v3')); sim.fx('grove', u.x, u.y, 4); break; }
     case 'rowan3': sim.stag(u, v * amp, val(u, s, 'v2')); break;
+    case 'bones0': Object.assign(shot(sim, u, 'furnace', dx, dy, a, FIST.speed, v, true, 29, val(u, s, 'v2')), { lit: 1.5, hot: new Map() }); break;
+    case 'bones1': { const { d, sec } = run(sim, u, dx, dy, a.range); dash(u, dx, dy, d, d / sec); u.dashT = sec - .01; u.wave = sec; u.root = u.slowT = 0; u.dots = null; sim.heal(u, val(u, s, 'v2') * amp); sim.ev('heal', u.x, u.y, val(u, s, 'v2') * amp | 0); sim.ev('surge', u.id, u.x, u.y, u.x + dx * d, u.y + dy * d, sec); break; }
+    case 'bones2': zone(sim, u, 'clap', ax, ay, a.r, CLAP.up, 9, CLAP.up + .05, v, val(u, s, 'v2')); break;
+    case 'bones3': { if (u.storm) lull(sim, u); const W = WINDS, life = W.first + val(u, s, 'v2'), q = u.storm = { x: ax, y: ay, px: ax, py: ay, vx: 0, vy: 0, tx: ax, ty: ay, t: life, life, age: 0, next: .5, r: a.r, v: v * amp, fall: val(u, s, 'v3') * amp, fire: 0, water: 0, stone: 0 }; keep(u, q); q.px = q.x; q.py = q.y; sim.ev('zone', 'winds', q.x, q.y, a.r, W.first, life, -1, u.team, u.player, u.x, u.y, u.id); break; }
   }
 }
-export function projHit(sim, p, e) {
+function struck(sim, p, e) {
   const u = p.src, amp = 1 + u.spell;
   switch (p.eff) {
     case 'shockwave': sim.damage(u, e, p.dmg * amp, 1); sim.slowUnit(e, .35, 2); sim.fx('slamhit', e.x, e.y, 1.2); break;
     case 'pierce': sim.damage(u, e, p.dmg * amp, 1); sim.fx('arrowhit', e.x, e.y); break;
     case 'fireball': area(sim, u, p.x, p.y, 3, p.dmg); sim.fx('fireball', p.x, p.y, 3); break;
-    case 'undertow': if (!e.isBuilding) e.root = Math.max(e.root, p.v2 * (e.kind === K.BOSS ? .4 : 1)); sim.damage(u, e, p.dmg * amp, 1); sim.fx('undertow', e.x, e.y, 1.6, p.v2); break;
+    case 'undertow': if (!e.isBuilding && e.wave <= 0) e.root = Math.max(e.root, p.v2 * (e.kind === K.BOSS ? .4 : 1)); sim.damage(u, e, p.dmg * amp, 1); sim.fx('undertow', e.x, e.y, 1.6, p.v2); break;
     case 'thorn': sim.slowUnit(e, .4, 3); (e.dots ||= []).push({ t: 6.05, next: 1, dmg: p.v2 * amp, src: u }); sim.damage(u, e, p.dmg * amp, 1); sim.fx('thorn', e.x, e.y); break;
     case 'crescendo': sim.damage(u, e, p.dmg * amp, 1); if (e.alive && e.kind !== K.BOSS) fling(e, p.dx * 13, p.dy * 13, .35); sim.fx('note', e.x, e.y); break;
     case 'embers': if (e.team === u.team) { sim.heal(e, p.v2 * amp); sim.ev('heal', e.x, e.y, p.v2 * amp | 0); sim.fx('warm', e.x, e.y); } else { sim.damage(u, e, p.dmg * amp, 1); sim.fx('singe', e.x, e.y); } break;
     // reeled in to an arm's length in front of her, faster the further it is
     case 'riptide': { const d = dist(u, e), L = d - 2.2 - e.radius * .5, n = Math.round(Math.min(.5, .15 + L / 28) / TICK); sim.damage(u, e, p.dmg * amp, 1); if (e.alive) { if (L > .3 && e.kind !== K.BOSS) { fling(e, (u.x - e.x) / d * L / (n * TICK), (u.y - e.y) / d * L / (n * TICK), n * TICK - .01); sim.ev('drag', e.id, u.id, n * TICK); } sim.slowUnit(e, .3, n * TICK + 1.2); } sim.fx('riptide', e.x, e.y, 1.4, u.x, u.y); break; }
     case 'sparkler': sim.damage(u, e, p.dmg * amp, 1); sim.fx('sparkhit', e.x, e.y); break;
+    case 'gust': sim.damage(u, e, p.dmg, 0); sim.fx('boltair', e.x, e.y, 1, e.id, p.from); gust(sim, u, e, p.dmg, p.n, p.hit); break;
+    // through whoever is no hero. On the first hero, or where its way ends, it bursts for everybody it has not touched yet
+    case 'furnace': { if (p.lit < 0) break; const sear = e => { sim.damage(u, e, p.dmg * amp, 1); sim.fx('boltfire', e.x, e.y, 1, e.id); }; if (e) { sear(e); if (e.kind !== K.HERO) break; } p.lit = -1; p.dead = true; sim.fx('furnace', p.x, p.y, FIST.burst); for (const o of sim.near(p.x, p.y, FIST.burst)) if (o.team !== u.team && !o.isBuilding && !p.hit.has(o.id)) sear(o); break; }
   }
 }
-export function zoneHit(sim, z) {
+function works(sim, z) {
   const u = z.src;
   switch (z.eff) {
     case 'arrows': area(sim, u, z.x, z.y, z.r, z.v, 0, .3, .7); sim.fx('volley', z.x, z.y, z.r); break;
@@ -182,7 +255,7 @@ export function zoneHit(sim, z) {
     // the thorns are up: whoever stands inside now is caught
     case 'bramble': z.held = new Set(sim.near(z.x, z.y, z.r).filter(e => e.team !== u.team && !e.isBuilding && e.kind !== K.BOSS && dist(e, z) <= z.r).map(e => e.id)); area(sim, u, z.x, z.y, z.r - .3, z.v); sim.fx('bramble', z.x, z.y, z.r, z.held.size); break;
     // it bursts once, and then it hangs there. A slowness that is stronger than its own runs out by itself
-    case 'smoke': if (!z.burst) { z.burst = true; const c = sim.near(z.x, z.y, z.r).filter(e => e.kind === K.HERO && e.team !== u.team && dist(e, z) <= z.r && sim.seen(e, u.team)).map(e => e.id); area(sim, u, z.x, z.y, z.r, z.v); sim.fx('smoke', z.x, z.y, z.r); sim.ev('smoked', u.id, ...c); } for (const e of sim.near(z.x, z.y, z.r)) { if (e.isBuilding || dist(e, z) > z.r) continue; if (e === u) e.haze = .15; else if (e.team !== u.team) { if (e.kind === K.HERO) e.hush = .15; if (e.slowT <= 0 || e.slowP <= z.v2) sim.slowUnit(e, z.v2, .2); } } break;
+    case 'smoke': if (!z.burst) { z.burst = true; const c = sim.near(z.x, z.y, z.r).filter(e => e.kind === K.HERO && e.team !== u.team && dist(e, z) <= z.r && sim.seen(e, u.team)).map(e => e.id); area(sim, u, z.x, z.y, z.r, z.v); sim.fx('smoke', z.x, z.y, z.r); sim.ev('smoked', u.id, ...c); } for (const e of sim.near(z.x, z.y, z.r)) { if (e.isBuilding || dist(e, z) > z.r) continue; if (e === u) e.haze = .15; else if (e.team !== u.team) { if (e.kind === K.HERO && e.wave <= 0) e.hush = .15; if (e.slowT <= 0 || e.slowP <= z.v2) sim.slowUnit(e, z.v2, .2); } } break;
     case 'burn': area(sim, u, z.x, z.y, z.r, z.v); break;
     // the bolt comes down on its mark wherever that has got to, and the spot stays lit even if there is nobody left to hit
     case 'thunderbolt': { const t = z.follow; sim.fx('thunderbolt', z.x, z.y, z.r); sim.reveal(u.team, z.x, z.y, 6, 3); if (t.alive) { sim.stunUnit(t, z.v2); sim.damage(u, t, z.v * (1 + u.spell), 1); } break; }
@@ -194,6 +267,9 @@ export function zoneHit(sim, z) {
     case 'afterimage': area(sim, u, z.x, z.y, z.r, z.v, 0, .35, z.v2); sim.fx('rewrite', z.x, z.y, z.r); break;
     // what they lost in the meantime comes back at them undiminished: their armour against magic has had its say already
     case 'foretell': { const t = z.follow; t.fate = null; sim.fx('fate', t.x, t.y, 2, z.taken | 0); sim.damage(u, t, z.v * (1 + u.spell) + z.v2 * z.taken / (1 - t.mres), 1); break; }
+    // one trail of fire is many patches, but nobody burns on two of them at once
+    case 'scorch': for (const e of sim.near(z.x, z.y, z.r)) if (e.team !== u.team && !e.isBuilding && !(sim.time - z.hot.get(e.id) < .5 - 1e-6)) { z.hot.set(e.id, sim.time); sim.damage(u, e, z.v * .5 * (1 + u.spell), 1); } break;
+    case 'clap': sim.fx('clap', z.x, z.y, z.r); for (const e of sim.near(z.x, z.y, z.r)) if (e.team !== u.team && !e.isBuilding) { sim.stunUnit(e, z.v2); sim.damage(u, e, z.v * (1 + u.spell), 1); if (e.alive && e.kind !== K.BOSS) shove(sim, e, z); } feed(sim, u, 'stone', z.x, z.y, z.r); break;
     case 'monsoon': for (const e of sim.near(z.x, z.y, z.r)) { if (e.isBuilding) continue; if (e.team === u.team) sim.heal(e, z.v * .5 * (1 + u.spell)); else { sim.damage(u, e, z.v * .5 * (1 + u.spell), 1); sim.slowUnit(e, .35, .7); } }
   }
 }

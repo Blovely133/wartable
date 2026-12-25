@@ -1,8 +1,8 @@
 # Turns the chosen takes (picks.json) into the files the game plays: cut to start at once, levelled, loops joined, encoded. Then writes the "sfx" and "music" parts of assets/sfx/list.json.
 # py -3.12 tools/sounds/build.py [names...]       needs ffmpeg, numpy and scipy, and the raw takes in tools/sounds/raw (not in git)
-# A loop is { file, from, to, fade } in seconds, a whole number of bars for music (then with its bpm, for check.py), and where needed: even (s, holds a restless background at one level), stereo. A one-shot is { file, a, b } and, where needed: low (Hz cut away below), hit (where the blow falls, s), keep and fade (s), rise (dB it must grow by until it ends), squeeze (dB the limiter may take off its peaks instead of 6: gives a bang more body), warm (dB of overtones for a sound that is all bass), or layers: several cuts laid over each other, each with at (s), db, low, high (Hz), in and out (s).
+# A loop is { file, from, to, fade } in seconds, a whole number of bars for music (then with its bpm, for check.py), and where needed: even (s, holds a restless background at one level), stereo. Or it has a span (s) and layers, each a loop of its own that fits into the span a whole number of times, with db, low, high (Hz), and turn: { every (s), db, late (s), bend (s) } for what goes round and comes past once in so many seconds, that much louder and brighter than on its far side. A one-shot is { file, a, b } and, where needed: low (Hz cut away below), hit (where the blow falls, s), keep and fade (s), rise (dB it must grow by until it ends), squeeze (dB the limiter may take off its peaks instead of 6: gives a bang more body), warm (dB of overtones for a sound that is all bass), or layers: several cuts laid over each other, each with at (s), db, low, high (Hz), in and out (s), swell (the in goes up late: 2, 3) and back (it runs backwards: what falls apart flies together).
 # Every effect is brought to TARGET (loudest 400 ms, LUFS) as far as its peaks allow. A snap or a click is too short to get there, and also sounds louder than a 400 ms meter says, so for those the player is asked to add half of what is missing ("db").
-import sys, json, subprocess, numpy as np; from concurrent.futures import ThreadPoolExecutor; from scipy.ndimage import maximum_filter1d, uniform_filter1d; from scipy.signal import butter, sosfiltfilt
+import sys, json, subprocess, numpy as np; from concurrent.futures import ThreadPoolExecutor; from scipy.ndimage import maximum_filter1d, uniform_filter1d, map_coordinates; from scipy.signal import butter, sosfiltfilt
 from audio import *; from plan import *
 TARGET, PEAK, LEAD_IN = -18., -1.5, .25; MUSIC = -18.; PICKS = json.load(open(HERE / 'picks.json', encoding='utf8')); P = prompts()
 ramp = lambda n: .5 - .5 * np.cos(np.pi * (np.arange(n) + .5) / max(1, n))          # 0 to 1
@@ -28,7 +28,7 @@ def cut(n, c):
     if 'layers' not in c: return highpass(mono(read(RAW / c['file'])), low)[int(c['a'] * SR):int(c['b'] * SR)]
     L = []
     for k in c['layers']:
-        y = highpass(mono(read(RAW / k['file'])), k.get('low', low))[int(k['a'] * SR):int(k['b'] * SR)]; y = lowpass(y, k['high']) if 'high' in k else y; y = y * amp(TARGET - loudest(y) + k.get('db', 0)); i, o = int(k.get('in', .003) * SR), int(k.get('out', .05) * SR); y[:i] *= ramp(i); y[-o:] *= ramp(o)[::-1] ** 1.5; L.append((int(k.get('at', 0) * SR), y))
+        y = highpass(mono(read(RAW / k['file'])), k.get('low', low))[int(k['a'] * SR):int(k['b'] * SR)]; y = y[::-1] if k.get('back') else y; y = lowpass(y, k['high']) if 'high' in k else y; y = y * amp(TARGET - loudest(y) + k.get('db', 0)); i, o = int(k.get('in', .003) * SR), int(k.get('out', .05) * SR); y[:i] *= ramp(i) ** k.get('swell', 1); y[-o:] *= ramp(o)[::-1] ** 1.5; L.append((int(k.get('at', 0) * SR), y))
     m = np.zeros(max(i + len(y) for i, y in L), np.float32)
     for i, y in L: m[i:i + len(y)] += y
     return m
@@ -66,9 +66,20 @@ def loop(x, a, b, fade, alike=False):
     a, b, f = round(a * SR), round(b * SR), round(fade * SR); y = x[a:b].copy()
     if f: up = ramp(f)[:, None]; q = (lambda v: v) if alike else np.sqrt; y[-f:] = y[-f:] * q(1 - up) + x[a - f:a] * q(up)
     return y
+def turn(y, every, db, late=0., bend=.012):
+    """A steady noise that goes round: once every so many seconds it comes past you, first a little higher and then a little lower in pitch, and on its far side it is so many dB softer, the high notes more than the low ones."""
+    n = len(y); w = 2 * np.pi * (np.arange(n) / SR - late) / every; far = db * (1 - ((1 + np.cos(w)) / 2) ** 1.5); y = map_coordinates(y, [(np.arange(n) + bend * SR * np.cos(w)) % n], order=3, mode='grid-wrap').astype(np.float32); r = np.concatenate([y, y, y]); a, b = lowpass(r, 350)[n:2 * n], lowpass(r, 1600)[n:2 * n]
+    return a * amp(-.5 * far) + (b - a) * amp(-far) + (y - b) * amp(-1.5 * far)
+def weave(c):
+    """A loop of several layers. Each is made equally loud first, so their db says how they stand to each other."""
+    n = round(c['span'] * SR); m = np.zeros(n, np.float32)
+    for k in c['layers']:
+        y = mono(loop(highpass(read(RAW / k['file']), k.get('low', 35)), k['from'], k['to'], k['fade'])); y = np.resize(np.tile(y, round(n / len(y))), n); y = lowpass(np.concatenate([y, y, y]), k['high'])[n:2 * n] if 'high' in k else y; y = ride(y[:, None], 5, k['even'])[:, 0] if 'even' in k else y; y = turn(y, **k['turn']) if 'turn' in k else y; m += y * amp(TARGET - loudest(y) + k.get('db', 0))
+    return m[:, None]
 def round_trip(y): k = round(LEAD_IN * SR); return np.concatenate([y[-k:], y, y[:k]])     # lead-in and lead-out: the player never touches the silence mp3 adds at the ends
 
 def bed(n, c):
+    if 'layers' in c: y = level(weave(c), TARGET, loudest); return round_trip(y), c['span']
     music = P[n]['kind'] == 'music'; x = highpass(read(RAW / c['file']), 28 if music else 35)
     if 'to' not in c:                                       # a piece that is played once
         m = mono(x); S = db(env(m, .02) / env(m, .02).max()); on = max(0, int(np.argmax(S > -38)) - 5); w = np.where(S > -56)[0]; x = x[int(on * SR / 1000):int((w[-1] + 20) * SR / 1000)]; x[:88] *= ramp(88)[:, None]; z = int(c.get('fade', .6) * SR); x[-z:] *= ramp(z)[::-1, None]; return level(x, MUSIC, integrated), None

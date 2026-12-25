@@ -8,6 +8,7 @@ const { DIR, POINT, SELF, ENEMY, ALLY, PASSIVE, MAP } = AIM;
 
 // ability: aim, range (one number, or one for every rank), r (radius/width), mana, cd per rank, v main value, v2 secondary
 // main: the attribute that adds to their damage ('all': each of them, but less). at: strength, agility and intelligence at level 1, up: what every level adds. dmg, arm: before attributes. ps: how fast a throw flies, 0 for a blade
+// might, much: what one hero's powers are multiplied with, and which of their values. alone: no bot is dealt this one
 // skills: which power a bot takes with each of its 15 points. tal: the two talents at each level of TALENTS, the left one and the right one: what it says, and what it adds to the hero (as in ITEMS) or to power s
 export const HEROES = [
   { key: 'garrun', name: 'Garrun', title: 'the Stone Warden', role: 'Tank · Initiator', blurb: 'Charges in, stuns everyone, refuses to fall over.', lane: 'side', color: [1.2, .9, .5],
@@ -106,6 +107,15 @@ export const HEROES = [
       { name: 'Rootwalk', aim: MAP, range: 0, r: 0, mana: [50, 50, 50, 50], cd: [50, 40, 30, 20], v: [3, 3, 3, 3], desc: 'Point anywhere on the map. Three seconds later you are there, and so are the trees beside you.' },
       { name: 'Wake the Grove', aim: SELF, range: 0, r: 0, mana: [90, 100, 110, 120], cd: [42, 38, 34, 30], v: [2, 3, 4, 5], v2: [15, 19, 23, 27], v3: [260, 330, 400, 470], desc: 'Young trees wake and fight at your side for 40 seconds. Leave them, and they march down the lane.' },
       { name: 'White Stag', aim: SELF, range: 0, r: 0, mana: [175, 235, 295], cd: [90, 75, 60], v: [115, 160, 205], v2: [10, 13, 16], desc: 'A shining stag leaps from enemy to enemy across the whole map and strikes harder each time.' }] },
+  // alone: no bot is ever dealt him. might: the one number that makes him stronger than everybody else. It goes for the damage and the healing of his powers, for what his bolts add, and for how long the hands of stone hold and the whirlwind stays. Of 100 matches between bots his side wins 98 at 1.4, 94 at 1.2 and 78 at 1
+  { key: 'bones', name: 'Bonaventure', title: 'the Fourfold Hand', role: 'Mage · Elements', blurb: 'Four elements burned him to the bone. So he had better gloves made.', lane: 'mid', alone: true, might: 1.4, color: [1.25, 1.05, .75],
+    main: 'int', at: [20, 16, 24], up: [2.6, 1.7, 3.1], dmg: 25, arm: 1, rng: 11, ms: 5.8, ps: 26, build: [0, 3, 7, 10, 11, 8, 7], skills: [0, 2, 0, 1, 0, 3, 0, 2, 2, 2, 1, 3, 1, 1, 3],
+    tal: [[['+200 health', { hp: 200 }], ['+20 damage', { dmg: 20 }]], [['+60 Furnace Fist damage', { s: 0, v: 60 }], ['-3 s High Water cooldown', { s: 1, cd: -3 }]], [['+0.5 s Slow Clap stun', { s: 2, v2: .5 }], ['+90 attack range', { rng: 1.5 }]], [['+2 s Four Winds', { s: 3, v2: 2 }], ['-25 s Four Winds cooldown', { s: 3, cd: -25 }]]],
+    ab: [
+      { name: 'Furnace Fist', aim: DIR, range: 20, r: 2, mana: [90, 100, 110, 120], cd: [9, 8.5, 8, 7.5], v: [68, 118, 168, 218], v2: [11, 17, 23, 29], much: ['v', 'v2'], point: .3, desc: 'A burning fist of rock flies through soldiers, bursts on the first hero and leaves a trail of fire.' },
+      { name: 'High Water', aim: DIR, range: 10.6, r: 2, mana: [80, 80, 80, 80], cd: [16, 15, 14, 13], v: [40, 70, 100, 130], v2: [45, 72, 99, 126], much: ['v', 'v2'], point: .15, desc: 'Become a wave. Nothing can hurt you, enemies are swept along, you and your friends are healed.' },
+      { name: 'Slow Clap', aim: POINT, range: 15, r: 4, mana: [100, 110, 120, 130], cd: [15, 14, 13, 12], v: [57, 100, 143, 186], v2: [.79, .93, 1.07, 1.21], much: ['v', 'v2'], point: .25, desc: 'Two hands of stone rise from the ground and clap. Everyone between them is crushed together and stunned.' },
+      { name: 'Four Winds', aim: POINT, range: 24, r: 7, mana: [200, 275, 350], cd: [90, 80, 70], v: [28, 43, 57], v2: [5, 5, 5], v3: [100, 157, 214], much: ['v', 'v2', 'v3'], point: .35, desc: 'A whirlwind follows your hand and hurls enemies about. Feed it your fire, your water and your stone.' }] },
 ];
 
 /** What you can buy. Two of a kind add up, but spell power and faster cooldowns count once for each kind, and a second pair of boots does nothing. There is little of it: powers grow with their ranks, blows with levels and with what you carry, so spells lead early and blades and bows late */
@@ -153,18 +163,27 @@ export const SOFT = { [K.MELEE]: .75, [K.RANGED]: .5, [K.SIEGE]: 1 };
 /** the panels count ranges and speeds in these: so many to a pace */
 export const PACE = 60;
 /** the power that moves each hero: a charge, a roll, a blink, a leap or the way through the roots. -1: this one walks */
-export const DASH = [1, 1, 2, -1, 0, 1, -1, 2, 2, -1, 2, 1];
+export const DASH = [1, 1, 2, -1, 0, 1, -1, 2, 2, -1, 2, 1, 1];
 
 /** Old Fenmaw's slam. r: how far it reaches from his middle, in paces: the ring on the ground is drawn just there. warn: seconds from the ring to the blow. first and every: seconds from waking up to his first ring, and from one ring to the next. dmg, and how much more of it with every second of the match. stun: seconds. ROAR: how long he stands and roars */
 export const SLAM = { r: 6.3, warn: .9, first: .5, every: 5.4, dmg: 90, more: .08, stun: .5 }, ROAR = 1.2;
+/** The mage of the four elements: whatever is the same at every rank. Paces, seconds, and shares of a blow.
+    BOLT: burn: that much of the blow once more as fire, in sec seconds. drink: that much of it heals him. jolt: how long stone holds whoever it hits. leap: that much of it goes on to n more, hop from one to the next at most, at gust paces a second.
+    FIST: how fast it flies, how wide it bursts, one patch of fire every gap paces, burning so long.  SURGE: how fast the wave runs, how long it lasts at least, how much and how long it slows, and how far it takes a person along at most: their whole world flies past them meanwhile.
+    CLAP: how long the hands need until they meet, and in what time everybody between them is pushed to within left of the middle.
+    WINDS: first: until it touches the ground. speed, haste: how fast it walks and gets going. leash: how far from him he can send it. shy: how far it keeps from their fountain. see: what it shows of the fog. draw: how fast it pulls at its rim, twice that in the middle. eye: how near the middle it lifts. ring, high, spin: the circle they fly, how high, and how much of it in a second. up, down: how long, and how long falling takes. far: how far out it throws. calm: that long nobody is lifted again. fire: its harm with fire in it. water: that much of its harm heals friends. stone: how long the fallen lie. hold: how much it slows a person whom it cannot pull */
+export const BOLT = { burn: .3, sec: 2, drink: .2, jolt: .25, leap: .36, n: 2, hop: 6, gust: 30 }, FIST = { speed: 28, burst: 4, gap: 2.5, burn: 3 }, SURGE = { speed: 24, least: .25, slow: .4, slowT: 1.5, tow: 7.2 }, CLAP = { up: .55, shove: .2, left: .9 };
+export const WINDS = { first: .4, speed: 9, haste: 30, leash: 30, shy: 11, see: 9, draw: 3, eye: 1.6, ring: 1.8, high: 3, spin: 7.5, up: 1.5, down: .35, far: 5, calm: 2, fire: 1.6, water: 1, stone: 1, hold: .35 };
+/** how high the middle of a leap is, in paces */
+export const HOP = 2.2;
 /** seconds from the start of a swing to the blow. What is heavy takes longer; everybody else needs SWING */
 export const SWING = .32, HEFT = { [K.BRUTE]: .42, [K.BOSS]: .5 };
 
 /** Metres in one pace. The rules count in paces, everything you see is in metres */
 export const U = .7;
 /** which model number is whom (13 to 20 are buildings, 28 is Rowan, and 28 to 59 are kept for heroes: their number and 17), and how tall they stand, in metres */
-export const CAST = ['garrun', 'wrenna', 'cindra', 'maelis', 'sable', 'solenne', 'tamaya', 'footman', 'acolyte', 'husk', 'priest', 'siege_sun', 'siege_dusk', , , , , , , , , 'boar', 'brute', 'fenmaw', 'zeus', 'claudia', 'marina', 'gigi', 'rowan']; CAST[60] = 'treeling';
-export const TALL = { garrun: 2.15, wrenna: 2.1, cindra: 2.2, maelis: 2.15, sable: 2.0, solenne: 2.15, tamaya: 2.1, footman: 1.5, acolyte: 1.62, husk: 1.42, priest: 1.78, siege_sun: 1.65, siege_dusk: 1.65, boar: 1.9, brute: 2.6, fenmaw: 3.8, zeus: 2.25, claudia: 2.0, marina: 2.05, gigi: 2.05, rowan: 2.3, treeling: 1.45 };
+export const CAST = ['garrun', 'wrenna', 'cindra', 'maelis', 'sable', 'solenne', 'tamaya', 'footman', 'acolyte', 'husk', 'priest', 'siege_sun', 'siege_dusk', , , , , , , , , 'boar', 'brute', 'fenmaw', 'zeus', 'claudia', 'marina', 'gigi', 'rowan', 'bones']; CAST[60] = 'treeling';
+export const TALL = { garrun: 2.15, wrenna: 2.1, cindra: 2.2, maelis: 2.15, sable: 2.0, solenne: 2.15, tamaya: 2.1, footman: 1.5, acolyte: 1.62, husk: 1.42, priest: 1.78, siege_sun: 1.65, siege_dusk: 1.65, boar: 1.9, brute: 2.6, fenmaw: 3.8, zeus: 2.25, claudia: 2.0, marina: 2.05, gigi: 2.05, rowan: 2.3, bones: 2.25, treeling: 1.45 };
 export const tall = u => TALL[CAST[u.model]] || [6.4, 6.4, 4.6, 4.6, 6.6, 6.6, 3, 3][u.model - 13] || 2;
 /** How wide somebody is to a throw, in paces from their middle. Slimmer than the room they take up among others: a throw hits the body you see, not the air beside it */
 export const girth = u => u.radius * (u.isBuilding ? .95 : .68);

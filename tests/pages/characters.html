@@ -1,10 +1,10 @@
 <!doctype html><meta charset="utf-8"><link rel="icon" href="data:,"><title>stage</title><style>html,body{margin:0;background:#222;overflow:hidden}canvas{width:100vw;height:100vh;display:block}</style><canvas id="c"></canvas>
 <script type="module">
-import { THREE, grab } from '../../js/gfx.js'; import { W, Shadows, texture, mat } from '../../js/world.js'; import { Actors, readActors, CASTS } from '../../js/actors.js';
+import { THREE, grab } from '../../js/gfx.js'; import { W, Shadows, texture, mat } from '../../js/world.js'; import { Actors, readActors, readCasts, CASTS } from '../../js/actors.js';
 const r = new THREE.WebGLRenderer({ canvas: document.getElementById('c'), antialias: true, preserveDrawingBuffer: true, alpha: true, premultipliedAlpha: false }); r.setPixelRatio(1); r.setClearColor('#5a6668');
-const get = async f => { const b = await grab('../../assets/' + f); return f.endsWith('json') ? JSON.parse(new TextDecoder().decode(b)) : b; }, [j, b] = await Promise.all([get('fp/actors.json'), get('fp/actors.bin')]), maps = {}; for (const n in j.chars) maps[n] = await texture(n, get, false);
+const get = async f => { const b = await grab('../../assets/' + f); return f.endsWith('json') ? JSON.parse(new TextDecoder().decode(b)) : b; }, [j, b, casts] = await Promise.all([get('fp/actors.json'), get('fp/actors.bin'), readCasts(get)]), maps = {}; for (const n in j.chars) maps[n] = await texture(n, get, false);
 const lm = new THREE.DataTexture(new Uint8Array([255, 255, 255, 255]), 1, 1); lm.needsUpdate = true; W.lightMap.value = lm; W.fogAmt.value = .004;
-const D = { chars: readActors(j, b, maps) }, scene = new THREE.Scene(), cam = new THREE.PerspectiveCamera(35, 1, .05, 200), sh = new Shadows(1024, 8), A = new Actors(D, scene, sh);
+const D = { chars: readActors(j, b, maps, casts) }, scene = new THREE.Scene(), cam = new THREE.PerspectiveCamera(35, 1, .05, 200), sh = new Shadows(1024, 8), A = new Actors(D, scene, sh);
 const g = new THREE.PlaneGeometry(60, 60); g.rotateX(-Math.PI / 2); const floor = new THREE.Mesh(g, mat('floor', 'varying vec3 vW; void main(){ vW = position; gl_Position = projectionMatrix * viewMatrix * vec4(position, 1.); }', 'varying vec3 vW; void main(){ vec3 c = vec3(.16,.17,.13); gl_FragColor = vec4(finish(c * (skyCol + keyCol * .6 * dyn(vW, .001))), 1.); }')); scene.add(floor);
 window.T = { THREE, floor, W, A, D, scene, cam, sh, r, actors: [], CASTS,
   spawn(list, gap = 1.6) { this.actors = list.map((n, i) => { const a = A.make(n); a.x = (i - (list.length - 1) / 2) * gap; a.near = 2; return a; }); },

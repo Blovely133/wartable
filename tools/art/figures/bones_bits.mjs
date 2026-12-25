@@ -1,0 +1,7 @@
+// Reduces many closed pieces of one mesh in one go, each to its own number of triangles, so that the small ones survive. Called by bones.py through figure.node: same file as simplify.mjs, but part 2 and all after it are the pieces
+import fs from 'node:fs'; import { pathToFileURL } from 'node:url';
+const { MeshoptSimplifier: M } = await import(pathToFileURL(`${process.env.WARTABLE_TOOLS || '../wartable-tools'}/node_modules/meshoptimizer/index.js`).href).catch(() => import('meshoptimizer')); await M.ready;
+const fn = process.argv[2], h = JSON.parse(fs.readFileSync(fn + '.json', 'utf8')), b = fs.readFileSync(fn + '.bin'), part = i => { const [t, o, n] = h.parts[i]; return new (t === 'uint32' ? Uint32Array : Float32Array)(b.buffer.slice(b.byteOffset + o, b.byteOffset + o + n * 4)); };
+const V = part(0), A = part(1), stride = A.length / (V.length / 3), w = h.whole ? [.25, .25, .25] : h.mid ? [.3, .3, .3, .45, .45] : [.35, .35, .35]; // whole: a closed skin whose seams of paint are welded, for the far level
+const out = h.targets.map((t, k) => { const I = part(2 + k); let r = I; for (const e of [.004, .012, .05, .2, 1]) { r = M.simplifyWithAttributes(I, V, 3, A, stride, w, null, Math.min(I.length, t * 3), e, [])[0]; if (r.length / 3 <= t * 1.08) break; } return r; });
+out.forEach((r, i) => fs.writeFileSync(`${fn}.${i}.out`, Buffer.from(r.buffer, r.byteOffset, r.byteLength))); console.log(JSON.stringify(out.map(r => r.length / 3)));

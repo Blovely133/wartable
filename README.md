@@ -4,7 +4,7 @@ A five-a-side hero battle you fight from inside your hero, in a VR headset's bro
 
 **Play it:** open the site in the Quest browser and press **Enter VR**.
 
-Three lanes, two towers each, creeps every 26 seconds, a shop with 12 items, a river boss, and twelve heroes. You start in the fountain at home, with half a minute to shop before the first creeps march. You come back to life in it, and its water heals you. Recall takes you home from anywhere, and out of the fountain it takes you to your front tower once a minute. Stay out of the enemy's fountain: it kills in a moment. Break the enemy Heart to win. The other nine heroes are bots with three skill levels, the easiest unless you choose otherwise.
+Three lanes, two towers each, creeps every 26 seconds, a shop with 12 items, a river boss, and thirteen heroes. You start in the fountain at home, with half a minute to shop before the first creeps march. You come back to life in it, and its water heals you. Recall takes you home from anywhere, and out of the fountain it takes you to your front tower once a minute. Stay out of the enemy's fountain: it kills in a moment. Break the enemy Heart to win. The other nine heroes are bots with three skill levels, the easiest unless you choose otherwise.
 
 The basics are the ones Dota players know. When you are dead the shop opens before you, and you can pay to be back at once, once in five minutes. Old Fenmaw, the boss at the river, leaves a second life to one of the heroes who slay him. Gold lies at the river when the first creeps march and again later, and pays the whole side. Creeps turn on whoever strikes a hero beside them. A throw from further away than a tower reaches does nothing to it, and alone you barely scratch the ones behind the first.
 
@@ -34,11 +34,13 @@ Your **bar** hangs low before you in a headset and stays in view wherever you lo
 
 The **war table** shows the whole battle from above, in miniature: the very woods, river and towers you walk among. You can give orders there too.
 
-**Settings**, in the lobby and in the pause, change the headset's controls: how fast the right stick turns you, or steps of 30 or 45 degrees instead, and what each of the ten buttons does. You can try out the turning right there. It is all kept in your browser, and one press puts everything back to usual.
+**Settings**, in the lobby and in the pause, change the headset's controls: how fast the right stick turns you, or steps of 30 or 45 degrees instead, and what each of the ten buttons does. You aim attacks with your right hand, and a power with the hand whose button you press, so whoever likes the left hand better can give it all of them. You can try out the turning right there. It is all kept in your browser, and one press puts everything back to usual.
 
 ## Heroes
 
-Garrun the Stone Warden, Wrenna the Longshot, Cindra the Ashcaller, Maelis the Tidemender, Sable the Nightblade, Solenne the Midnight Aria, Tamaya the Firework Witch, Zeus the Sky Father, Claudia the Kindled Heart, Marina the Whalesinger, Gigi the Page Turner, Rowan the Grove Shepherd. Names, designs, kits and map are original; Zeus is our own take on the old god.
+Garrun the Stone Warden, Wrenna the Longshot, Cindra the Ashcaller, Maelis the Tidemender, Sable the Nightblade, Solenne the Midnight Aria, Tamaya the Firework Witch, Zeus the Sky Father, Claudia the Kindled Heart, Marina the Whalesinger, Gigi the Page Turner, Rowan the Grove Shepherd, and the newest: a very old skeleton without a lower jaw, in two gloves far too big for him, who commands the four elements. Names, designs, kits and map are original; Zeus is our own take on the old god.
+
+**The skeleton mage** does everything with his gloves, and each of his four powers is a giant hand. His bolts take turns, always in the same order: fire burns on, water heals him, earth stuns for a moment, air leaps on to others. What floats over his right palm is what he throws next, and the belt shows it too. Furnace Fist flies through soldiers and bursts on the first hero. High Water turns him into a wave: nothing can hurt him while it runs, it sweeps enemies along and heals friends. Slow Clap brings two hands of stone together over whoever stands between them. **Four Winds** calls down a whirlwind that stays for several seconds and goes where the hand points that called it; on a computer or a phone it goes where you look. Send the other three through it and it takes them in: fire, water, boulders, each once. He is stronger than everybody else on purpose, so for now no bot is dealt him.
 
 **Rowan goes anywhere.** Rootwalk opens a map in front of you: shoot the place on it where you want to come out, or point at it on the war table. It takes three seconds of standing still. Wake the Grove calls up to five trees that fight beside you for forty seconds.
 
@@ -63,6 +65,7 @@ js/blows.js                              how maul and daggers land: with their s
 js/board.js js/diorama.js                the war table and its small world, plus sparks, marks and bars for both views
 js/bolts.js js/spells.js                 lightning, then fire, water and pages: everything Claudia, Marina and Gigi cast, and Sable's smoke
 js/grove.js                              the shapes of Rowan's thorns, leaves and stag
+js/looks/bones*.js hands.js              the skeleton mage: his giant hands, his bolts, the wave, the whirlwind, and their sounds
 js/vfx.js hud.js sfx.js main.js          effects, panels, sound, and what ties it together
 js/settings.js                           how the stick turns you and what each button does, kept between visits
 js/sheet.js                              every number on the page with your stats, and what it is made of
@@ -75,6 +78,7 @@ tests/levels.mjs                         levels, attributes, talents and reach, 
 tests/sheet.mjs                          the page with your stats: every number is the one the rules use, and its parts add up to it
 tests/home.mjs tests/basics.mjs          the fountain and the way out, and the other basic rules, also with no graphics
 tests/grove.mjs tests/boss.mjs           Rowan's four powers, and Old Fenmaw's roar and ring, also with no graphics
+tests/bones.mjs                          the skeleton mage: his bolts, his four powers and what his whirlwind takes in, also with no graphics
 tests/cloak.mjs                          Sable: who sees them, blows from behind and the smoke, also with no graphics
 tests/sound.mjs                          every sound the game asks for is there and has a level
 tests/gold.mjs tests/damage.mjs          who is paid for what, what dying costs, and how damage grows
@@ -91,6 +95,6 @@ The browser tests need `playwright-core` and Chrome; the headset one uses `iwer.
 ## Credits
 
 - The library that part of the motions come from: **Quaternius** (quaternius.com), CC0. Bodies, weapons, creatures, buildings, woods, painting and hero designs are made for this game.
-- The bodies of the twelve heroes, the beasts of the wood and the soldiers of the lanes: original designs. The concept pictures and the rough sculpts come from image and 3D generators; the skeletons, cloth, painting and the other motions are the work of `tools/art`. Rowan's leaves, roots and staff, his walking trees and the whole forest are grown by code (`grown.py`, `forest.py`, `foliage.py`).
+- The bodies of the thirteen heroes, the beasts of the wood and the soldiers of the lanes: original designs. The concept pictures and the rough sculpts come from image and 3D generators; the skeletons, cloth, painting and the other motions are the work of `tools/art`. Rowan's leaves, roots and staff, his walking trees and the whole forest are grown by code (`grown.py`, `forest.py`, `foliage.py`).
 - Sounds, music and voices: made with **ElevenLabs** from the descriptions in `tools/sounds/prompts.mjs`. The voices are invented, not copies of real people.
 - three.js (MIT). Fonts: Grenze and Barlow (SIL Open Font License). For the tests only: IWER, Meta's Immersive Web Emulation Runtime (MIT, see `tools/dev/iwer.LICENSE`).

@@ -1,7 +1,7 @@
 // Makes more takes of the effects in prompts.mjs, so that score.py has something to choose from. Needs ELEVENLABS_API_KEY; never prints or stores it.
 // node tools/sounds/takes.mjs [--n=3] [--max=20000] [names or kinds...]   into tools/sounds/raw/takes. Stop it and start it again whenever you like: it only makes what is missing.
 // A take is called <name>.<which words>.<number>.wav, so new words never overwrite the takes of the old ones. --max stops it after that many credits in one run.
-import { SFX, MUSIC } from './prompts.mjs'; import { createHash } from 'node:crypto'; import { mkdir, writeFile, rename, readdir, appendFile } from 'node:fs/promises';
+import { SFX, PARTS, MUSIC } from './prompts.mjs'; import { createHash } from 'node:crypto'; import { mkdir, writeFile, rename, readdir, appendFile } from 'node:fs/promises';
 const key = process.env.ELEVENLABS_API_KEY; if (!key) { console.error('There is no ELEVENLABS_API_KEY.'); process.exit(78); }
 const args = process.argv.slice(2), opt = (k, d) => +(args.find(a => a.startsWith(`--${k}=`))?.split('=')[1] ?? d), N = opt('n', 3), MAX = opt('max', 20000), only = args.filter(a => !a.startsWith('--'));
 const dir = new URL('./raw/takes/', import.meta.url), wait = ms => new Promise(r => setTimeout(r, ms)); await mkdir(dir, { recursive: true }); const have = new Set(await readdir(dir));
@@ -16,7 +16,7 @@ async function post(path, body) {
     if (r.ok) return { cost: +r.headers.get('character-cost') || 0, data: Buffer.from(await r.arrayBuffer()) }; const t = (await r.text()).slice(0, 300); if ((r.status === 429 || r.status >= 500) && i < 6) { await wait(2000 * 2 ** i); continue; } throw Object.assign(Error(`${r.status} ${t}`), { status: r.status });
   }
 }
-const jobs = []; for (let k = 1; k <= N; k++) for (const x of [...SFX, ...(only.some(n => n.startsWith('music')) ? MUSIC : [])]) if (!only.length || only.includes(x.name) || only.includes(x.kind)) for (const [path, body, ext] of asks(x)) { const f = `${x.name}.${createHash('sha256').update(JSON.stringify([path.split('?')[0], body])).digest('hex').slice(0, 6)}.${k}.${ext}`; if (!have.has(f)) jobs.push([x.name, f, path, body]); }
+const jobs = []; for (let k = 1; k <= N; k++) for (const x of [...SFX, ...PARTS, ...(only.some(n => n.startsWith('music')) ? MUSIC : [])]) if (!only.length || only.includes(x.name) || only.includes(x.kind)) for (const [path, body, ext] of asks(x)) { const f = `${x.name}.${createHash('sha256').update(JSON.stringify([path.split('?')[0], body])).digest('hex').slice(0, 6)}.${k}.${ext}`; if (!have.has(f)) jobs.push([x.name, f, path, body]); }
 console.log(jobs.length, 'to make'); let cost = 0, made = 0, bad = 0, stop = '';
 await Promise.all([0, 1, 2].map(async () => {
   for (let j; !stop && (j = jobs.shift());) {
