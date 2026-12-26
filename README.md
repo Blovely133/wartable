@@ -58,6 +58,7 @@ Everything is static files: plain ES modules, no build step. Serve the folder (`
 
 ```
 js/sim.js abilities.js bots.js data.js   the match: pure data, 20 steps a second, no graphics
+js/sizes.js                              how big everything is beside a hero: rules, pictures and packers read this one list
 js/gfx.js                                light, shaders, and fetching every file, again and again if it must
 js/field.js actors.js world.js           the life-size battlefield and its characters
 js/fps.js reticle.js thrown.js           eyes, hands, where you point, the blink arc, weapons in flight
@@ -84,7 +85,9 @@ tests/sound.mjs                          every sound the game asks for is there 
 tests/gold.mjs tests/damage.mjs          who is paid for what, what dying costs, and how damage grows
 tests/paint.mjs tests/fallen.mjs         every figure wears its own paint and keeps its head far away, and the fallen lie on the ground
 tests/woods.mjs                          the trees you see stand where the rules know them, and you can walk under them
+tests/river.mjs                          what is laid on the ground lies on the river, not on its bed
 tests/keys.mjs tests/walk.mjs            what each button does, and that nothing holds you up when you walk backwards
+tests/sizes.mjs                          every figure, building and tree is as big as js/sizes.js says
 tests/net.mjs                            the game starts although the Wi-Fi drops out for a moment
 tests/headset.mjs tests/flat.mjs         plays through an emulated Quest 3, then mouse, keys and touch
 tests/heroes.mjs tests/light.mjs         every hero through every power, and how much each one flashes
@@ -95,6 +98,6 @@ The browser tests need `playwright-core` and Chrome; the headset one uses `iwer.
 ## Credits
 
 - The library that part of the motions come from: **Quaternius** (quaternius.com), CC0. Bodies, weapons, creatures, buildings, woods, painting and hero designs are made for this game.
-- The bodies of the thirteen heroes, the beasts of the wood and the soldiers of the lanes: original designs. The concept pictures and the rough sculpts come from image and 3D generators; the skeletons, cloth, painting and the other motions are the work of `tools/art`. Rowan's leaves, roots and staff, his walking trees and the whole forest are grown by code (`grown.py`, `forest.py`, `foliage.py`).
+- The bodies of the thirteen heroes, the beasts of the wood, the soldiers of the lanes and their two catapults: original designs. The concept pictures and the rough sculpts come from image and 3D generators; the skeletons, cloth, painting and the other motions are the work of `tools/art`. Rowan's leaves, roots and staff, his walking trees and the whole forest are grown by code (`grown.py`, `forest.py`, `foliage.py`).
 - Sounds, music and voices: made with **ElevenLabs** from the descriptions in `tools/sounds/prompts.mjs`. The voices are invented, not copies of real people.
 - three.js (MIT). Fonts: Grenze and Barlow (SIL Open Font License). For the tests only: IWER, Meta's Immersive Web Emulation Runtime (MIT, see `tools/dev/iwer.LICENSE`).

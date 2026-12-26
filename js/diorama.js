@@ -2,14 +2,17 @@
 // Lengths are paces, as everywhere on the board. Only what stands on the visible round of the table is drawn.
 import { THREE, G, tableMat, PALETTE, FINISH } from './gfx.js';
 import { HOME, SPRING } from './sim.js';
-import { K } from './data.js';
-import { Pool, shape, BUILD } from './field.js';
-/** how many paces a metre of the field becomes. Trees are made smaller than houses and heroes, or they would hide everybody who walks behind them */
-const TREE = .50, LOW = .78, ROCK = .62, HOUSE = 1.0, LAMP = .80;
+import { K, BUILD } from './data.js';
+import { Pool, shape } from './field.js';
+import SIZES from './sizes.js';
+/** how many paces a metre of the field becomes, from sizes.js. Trees are made smaller than houses and heroes, or they would hide everybody who walks behind them */
+const { tree: TREE, low: LOW, rock: ROCK, house: HOUSE, heart: HEART, lamp: LAMP } = SIZES.table;
 /** nearer than this (metres per pace) every bunch of leaves is drawn, further out only the closed inside of the crowns */
 const LEAVES = .022;
 /** how high the river stands, how deep the floor of both fountains lies and how high the water stands in them */
-const LEVEL = -.46, FLOOR = 1.60, POOL = 1.78, smooth = (v, a, b) => { const t = Math.min(1, Math.max(0, (v - a) / (b - a))); return t * t * (3 - 2 * t); };
+/** the water of the table's river, in paces */
+export const LEVEL = -.46;
+const FLOOR = 1.60, POOL = 1.78, smooth = (v, a, b) => { const t = Math.min(1, Math.max(0, (v - a) / (b - a))); return t * t * (3 - 2 * t); };
 /** The heights of the table, 121 by 121: gentler than those of the field, with the same two basins (Field.dig) */
 export function relief(map) { const H = Float32Array.from(map.height); for (const h of HOME) for (let z = -10; z <= 10; z++) for (let x = -10; x <= 10; x++) { const X = x + h.x + 60, Z = z + h.y + 60; if (X < 0 || Z < 0 || X > 120 || Z > 120) continue; const i = Z * 121 + X, r = Math.hypot(x, z), k = Math.max((1 - smooth(r, SPRING + .2, SPRING + 1.5)) * (1 - smooth(H[i], POOL + .35, POOL + .8)), 1 - smooth(r, 3.4, 4.6)); H[i] += (FLOOR - H[i]) * k; } return H; }
 const TURN = `vec3 turnY(vec3 p, float a){ float s = sin(a), c = cos(a); return vec3(c * p.x + s * p.z, p.y, -s * p.x + c * p.z); }\n`;
@@ -84,7 +87,7 @@ export class Diorama {
   /** board: where it hangs. X: what loadField has fetched. h: the heights of the table, 121 by 121 */
   constructor(board, X, h, detail) {
     this.board = board; this.X = X; this.detail = detail; const at = (x, z) => board.hAt(x, z); this.ground(h); this.springs(detail); const J = X.json, P = new Float32Array(X.bin, J.place[0], J.place[1] * 6), cap = J.kinds.map(() => 0); this.stand = [];
-    for (let i = 0; i < J.place[1]; i++) { const [x, z, r, s, k, t] = P.subarray(i * 6, i * 6 + 6), n = J.kinds[k].name, rock = n.startsWith('rock'); if (Math.max(Math.abs(x), Math.abs(z)) > 59) continue; const size = s * (k < 12 ? TREE : rock ? ROCK : LOW); cap[k]++; this.stand.push({ x, z, y: at(x, z) - (k < 12 ? .05 : rock ? .10 * size : 0), r, s: size, t: rock ? 0 : t, side: rock ? t : +(x > z), k }); }
+    for (let i = 0; i < J.place[1]; i++) { const [x, z, r, s, k, t] = P.subarray(i * 6, i * 6 + 6), n = J.kinds[k].name, rock = n.startsWith('rock'); if (Math.max(Math.abs(x), Math.abs(z)) > 59) continue; const past = k < 12 && i >= J.outside && SIZES.trees.outside[J.kinds[k].name] || 1, size = s * (k < 12 ? TREE / past : rock ? ROCK : LOW);          /* trees beyond the walls are larger in the field, here they stand as high as the others */  cap[k]++; this.stand.push({ x, z, y: at(x, z) - (k < 12 ? .05 : rock ? .10 * size : 0), r, s: size, t: rock ? 0 : t, side: rock ? t : +(x > z), k }); }
     const V = c => ({ value: new THREE.Vector3(...c) }), un = d => ({ uS: { value: d.s }, uC: V(d.c), uT: { value: d.us } }); this.woods = J.kinds.map((d, k) => {
       const l = d.lod[2], I = new Uint16Array(X.bin, l[0], l[1]), L = new Uint8Array(X.bin, d.x, d.n * 4); let cut = 0; while (cut < I.length && !(L[I[cut] * 4] > 2 && L[I[cut] * 4] < 7)) cut += 3; const p = new Pool(null, null, cap[k], board), u = { ...un(d), nature: { value: X.nature }, tall: { value: +(k < 12) } };          // the solid parts come first in every model
       if (cut) p.also(shape(X.bin, d, I.subarray(0, cut)), tableMat('table wood', ...WOOD, u, { piece: false }), -1); if (cut < I.length) { p.also(shape(X.bin, d, I.subarray(cut)), tableMat('table leaves', ...WOOD, u, { piece: false, params: { side: THREE.DoubleSide, alphaToCoverage: true, defines: { CUT: 1 } } }), -.5); p.leaves = p.all.at(-1); } p.core = cut > 0; return p;
@@ -112,8 +115,8 @@ export class Diorama {
   }
   /** a building where it stands, or what is left of it. flash: how hard it was just hit */
   house(u, dt) {
-    const n = BUILD[u.model], w = this.turn[n + '_' + u.x + '_' + u.y] ?? 0, y = this.board.hAt(u.x, u.y); if (u.alive) { u.fellT = 0; this.put(n, u.x, y, u.y, w, HOUSE, -Math.max(0, u.flash), Math.min(1, u.hpf * 1.6), u.kind === K.FOUNTAIN ? 1 : .45 + .55 * Math.min(1, u.hpf * 3)); return; }
-    const t = u.fellT = (u.fellT || 0) + dt; if (t < 1.5) this.put(n, u.x, y - t * t * 2.6, u.y, w, HOUSE, Math.min(.42, t * t * .28), 0, 0); if (t > .35) this.put(u.team ? 'rubble_dusk' : 'rubble_sun', u.x, y - Math.max(0, .9 - t) * .8, u.y, w, HOUSE * (u.kind === K.CORE ? 2.1 : u.kind === K.RAX ? 1.5 : 1), 0, .5, .3);
+    const n = BUILD[u.model], big = u.kind === K.CORE ? HEART : HOUSE, w = this.turn[n + '_' + u.x + '_' + u.y] ?? 0, y = this.board.hAt(u.x, u.y); if (u.alive) { u.fellT = 0; this.put(n, u.x, y, u.y, w, big, -Math.max(0, u.flash), Math.min(1, u.hpf * 1.6), u.kind === K.FOUNTAIN ? 1 : .45 + .55 * Math.min(1, u.hpf * 3)); return; }
+    const t = u.fellT = (u.fellT || 0) + dt; if (t < 1.5) this.put(n, u.x, y - t * t * 2.6 * big, u.y, w, big, Math.min(.42, t * t * .28), 0, 0); if (t > .35) this.put(u.team ? 'rubble_dusk' : 'rubble_sun', u.x, y - Math.max(0, .9 - t) * .8, u.y, w, big * (u.kind === K.CORE ? 2.1 : u.kind === K.RAX ? 1.5 : 1), 0, .5, .3);
   }
   put(n, x, y, z, ...a) { const f = this.board.focus; if (Math.hypot(x - f.x, z - f.y) < this.board.lim + 3) this.houses[n][+!this.near].add(x, y, z, ...a); }
   frame(sim, dt) {

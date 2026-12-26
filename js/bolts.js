@@ -66,7 +66,7 @@ export class Bolts {
     }
   }
   /** n cracks of light that run outwards over the ground */
-  web(x, z, r, n, t, run, life, w, g) { const a0 = rnd(0, 6.283); for (let i = 0; i < n; i++) { const a = a0 + (i + rnd(-.3, .3)) * 6.283 / n, l = r * rnd(.7, 1.05); line(B, x, 0, z, x + Math.cos(a) * l, 0, z + Math.sin(a) * l, SEG, .16); for (let j = 0; j <= SEG; j++) B[j * 3 + 1] = this.board.hAt(B[j * 3], B[j * 3 + 2]) + .09; this.strip(B, 0, 1, t, run, life, w, w * .3, g, g * .1, 0, .015); } }
+  web(x, z, r, n, t, run, life, w, g) { const a0 = rnd(0, 6.283); for (let i = 0; i < n; i++) { const a = a0 + (i + rnd(-.3, .3)) * 6.283 / n, l = r * rnd(.7, 1.05); line(B, x, 0, z, x + Math.cos(a) * l, 0, z + Math.sin(a) * l, SEG, .16); for (let j = 0; j <= SEG; j++) B[j * 3 + 1] = this.board.top(B[j * 3], B[j * 3 + 2]) + .09; this.strip(B, 0, 1, t, run, life, w, w * .3, g, g * .1, 0, .015); } }
   /** the crackle a thrown bolt leaves between where it was and where it is */
   trail(ax, ay, az, bx, by, bz) { line(B, ax, ay, az, bx, by, bz, SEG, .10); this.strip(B, 0, 1, this.now, 0, .22, .022, .022, .55, .55, 0, .08); }
   /** the way of somebody who leaps, h high: it lights up as he passes */

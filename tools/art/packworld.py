@@ -1,7 +1,7 @@
 """Shadows painted into the ground, then everything static packed for the browser."""
 import paths as _P
 import sys, os, pickle, json, numpy as np, cv2, math, numba as nb, subprocess, struct
-sys.path.insert(0, _P.ART); from pack import Bin, WEB, ASTC, OUT
+sys.path.insert(0, _P.ART); from pack import Bin, WEB, ASTC, OUT; import sizes as SZ
 W_ = (_P.WORLD+'/'); U = .7; HALF = 75.; KEY = np.array([-.60, .62, .50]); KEY /= np.linalg.norm(KEY); N = 2048; MPT = 150*U/N
 BN = ['tower_sun', 'tower_dusk', 'rax_sun', 'rax_dusk', 'core_sun', 'core_dusk', 'fountain_sun', 'fountain_dusk', 'lamp_sun', 'lamp_dusk', 'rubble_sun', 'rubble_dusk']
 def rmap(img, x, y, *a, **k):
@@ -31,11 +31,16 @@ def splat(M, P, R, O):
                 q = ((u+.5-x)**2+(v+.5-y)**2)*k
                 if q < 4: M[v, u] += o*math.exp(-q*1.1)
 LEAF = .048          # one speck of shadow for so many square metres of leaves
-TABLE = dict(tree=.35, low=.546, rock=.434, house=.70, lamp=.56)          # how much smaller things stand on the war table: TREE, LOW, ROCK, HOUSE and LAMP of js/diorama.js, times U
+TABLE = SZ.TABLE          # how much smaller things stand on the war table: `table` in js/sizes.js, times U
+def the_woods(table=False):
+    """the raw woods, brought to the sizes of js/sizes.js. table: as they stand on the war table"""
+    return SZ.wood(pickle.load(open(W_+'forest.pkl', 'rb')), inside(), table)
+def the_house(n): return SZ.build(n, pickle.load(open(f'{OUT}/{n}.pkl', 'rb')))
+def inside(): return len(json.load(open(_P.SITE+'/assets/map.json'))['trees'])          # the trees the rules know come first, all others stand beyond the walls
 def light(table=False):
     """what lies in the shade, and how open to the sky every place is. table: the same for the war table, where trees and houses are small and the sun stands a little higher"""
-    import time; t0 = time.time(); KEY = np.array([-.52, .76, .39]) if table else globals()['KEY']; KEY = KEY/np.linalg.norm(KEY); small_ = lambda n: 1. if not table else TABLE['rock' if n.startswith('rock') else 'low' if n in ('bush', 'fern', 'plant') else 'lamp' if n.startswith('lamp') else 'house' if n in BN else 'tree']
-    D = pickle.load(open(W_+'forest.pkl', 'rb')); T = D['place']; H = np.load(W_+'height.npy'); S = np.zeros((N, N), np.float32); A4 = np.zeros((N//4, N//4), np.float32); hat = lambda x, z: rmap(H, np.float32(x/U+HALF).reshape(-1, 1), np.float32(z/U+HALF).reshape(-1, 1), cv2.INTER_LINEAR)[:, 0]*U; g = np.random.default_rng(1)
+    import time; t0 = time.time(); KEY = np.array([-.52, .76, .39]) if table else globals()['KEY']; KEY = KEY/np.linalg.norm(KEY); small_ = lambda n: 1. if not table else TABLE['rock' if n.startswith('rock') else 'low' if n in ('bush', 'fern', 'plant') else 'lamp' if n.startswith('lamp') else 'heart' if n.startswith('core') else 'house' if n in BN else 'tree']
+    D = the_woods(table); T = D['place']; H = np.load(W_+'height.npy'); S = np.zeros((N, N), np.float32); A4 = np.zeros((N//4, N//4), np.float32); hat = lambda x, z: rmap(H, np.float32(x/U+HALF).reshape(-1, 1), np.float32(z/U+HALF).reshape(-1, 1), cv2.INTER_LINEAR)[:, 0]*U; g = np.random.default_rng(1)
     def cast(P, r, op, soft=.02, ao=0., aor=.9):
         """P: world points in metres"""
         t = np.maximum(P[:, 1]-hat(P[:, 0], P[:, 2]), 0)/KEY[1]
@@ -56,10 +61,10 @@ def light(table=False):
             if j == 0: cast(q, (.11 if not small else .06)*z_, .24 if not small else .3, .012, .026 if not small else .008, 3.)
             else: cast(q, .065*z_, .7, .006, .02 if not rock else .035, 2.5)
     M = json.load(open((_P.SITE+'/assets/map.json'))); kind = dict(tower1=0, tower2=0, tower3=0, rax=2, core=4, fountain=6)
-    blds = [(BN[kind[b['kind']]+b['team']], b['x'], b['z'], face(b)) for b in M['buildings']]+[(BN[8+l[3]], l[0], l[1], l[2]) for l in lamps()]
+    blds = [(n, b['x'], b['z'], face(b)+SZ.turn(n)) for b in M['buildings'] for n in [BN[kind[b['kind']]+b['team']]]]+[(BN[8+l[3]], l[0], l[1], l[2]) for l in lamps()]
     for n, x, z, ry in blds:
         if not os.path.exists(f'{OUT}/{n}.pkl'): continue
-        o = pickle.load(open(f'{OUT}/{n}.pkl', 'rb')); z_ = small_(n); P = pts(o['V'].astype(float), o['I'], .010 if not n.startswith('core') else .02)*z_; s, c = math.sin(ry), math.cos(ry); cast(np.stack([c*P[:, 0]+s*P[:, 2], P[:, 1], -s*P[:, 0]+c*P[:, 2]], 1)+[x*U, float(hat(np.array([x*U]), np.array([z*U]))[0]), z*U], .07*z_, .55, .004, .02, 2.5)
+        o = the_house(n); z_ = small_(n); P = pts(o['V'].astype(float), o['I'], .010 if not n.startswith('core') else .02)*z_; s, c = math.sin(ry), math.cos(ry); cast(np.stack([c*P[:, 0]+s*P[:, 2], P[:, 1], -s*P[:, 0]+c*P[:, 2]], 1)+[x*U, float(hat(np.array([x*U]), np.array([z*U]))[0]), z*U], .07*z_, .55, .004, .02, 2.5)
     A = cv2.resize(A4, (N, N), interpolation=cv2.INTER_CUBIC)
     print('cast', round(time.time()-t0, 1), 's')
     if table: b = (1-.90*(1-np.exp(-S*.42)))*(.45+.55*np.exp(-A*.045)); print('light on the table', b.mean().round(3)); np.save(W_+'light_table.npy', b.astype(np.float32)); return
@@ -95,9 +100,9 @@ def write(name, imgs, block, srgb=True, q=88, cover=False, leaves=None):
     head = json.dumps(dict(block=block, levels=lv, depth=len(imgs) if len(imgs) > 1 else 0)).encode(); head += b' '*((4-len(head) % 4) % 4); open(f'{WEB}/{name}.astc', 'wb').write(struct.pack('<I', len(head))+head+bytes(data)); s = np.vstack(imgs).copy(); s[..., 3] = np.maximum(s[..., 3], 2); al = s[..., 3].min() < 250; cv2.imwrite(f'{WEB}/{name}.webp', cv2.cvtColor(s, cv2.COLOR_RGBA2BGRA) if al else cv2.cvtColor(s[..., :3], cv2.COLOR_RGB2BGR), [cv2.IMWRITE_WEBP_QUALITY, q]); print(name, 'x', len(imgs), imgs[0].shape[:2], 'astc', len(data)//1024, 'KB webp', os.path.getsize(f'{WEB}/{name}.webp')//1024, 'KB')
 def u8(a): return np.uint8(np.clip(a*255+.5, 0, 255))
 def rgba(c, a=None): return np.dstack([u8(c), u8(a) if a is not None else np.full(c.shape[:2], 255, np.uint8)])
-def main(tex=True, bake=True, woods=False):
-    """woods: only what the forest changes, that is its paint, the light on the ground and world.bin/json"""
-    B = Bin(); J = {}; D = pickle.load(open(W_+'forest.pkl', 'rb')); blds = light() if bake else None; bake and light(True); H = np.load(W_+'height.npy'); J['height'] = [B.add(np.round(H*1500).astype(np.int16)), 151]; J['place'] = [B.add(D['place'].astype(np.float32)), len(D['place'])]; J['kinds'] = []; J['lamps'] = [[round(v, 3) for v in l] for l in lamps()]
+def main(tex=True, bake=True, woods=False, sizes=False):
+    """woods: only what the forest changes, that is its paint, the light on the ground and world.bin/json. sizes: only what js/sizes.js changes, the same without the paint"""
+    B = Bin(); J = dict(sizes=dict(shapes=SZ.stamp(*SZ.SHAPES), light=SZ.stamp(*SZ.LIGHT) if bake and (tex or woods or sizes) else SZ.packed('light')), outside=inside()); D = the_woods(); blds = light() if bake else None; bake and light(True); H = np.load(W_+'height.npy'); J['height'] = [B.add(np.round(H*1500).astype(np.int16)), 151]; J['place'] = [B.add(D['place'].astype(np.float32)), len(D['place'])]; J['kinds'] = []; J['lamps'] = [[round(v, 3) for v in l] for l in lamps()]
     def mesh(V, N_, UV, extra, lods, uvs=8.):
         c = (V.max(0)+V.min(0))/2; S = float(np.abs(V-c).max())*1.0001; n = len(V); p = np.zeros((n, 4), np.int16); p[:, :3] = np.round((V-c)/S*32767); nn = np.zeros((n, 4), np.int8); nn[:, :3] = np.round(N_/np.maximum(np.linalg.norm(N_, axis=1, keepdims=True), 1e-6)*127); return dict(n=n, c=[round(float(x), 4) for x in c], s=S, p=B.add(p), nm=B.add(nn), uv=B.add(np.int16(np.clip(UV/uvs, -1, 1)*32767)), x=B.add(extra.astype(np.uint8)), lod=[[B.add(l.astype(np.uint16)), len(l)] for l in lods], us=uvs)
     for k in D['kinds']:
@@ -107,10 +112,12 @@ def main(tex=True, bake=True, woods=False):
     J['builds'] = {}; big = [n for n in BN if not n.startswith(('fountain', 'lamp', 'rubble'))]; small = [n for n in BN if n not in big]; T = []
     for n in BN:
         if not os.path.exists(f'{OUT}/{n}.pkl'): print('missing', n); continue
-        o = pickle.load(open(f'{OUT}/{n}.pkl', 'rb')); L = [np.asarray(l, np.int64) for l in o['lods']]; allI = np.concatenate(L); _, first = np.unique(allI, return_index=True); vs = allI[np.sort(first)]; mp = np.full(len(o['V']), -1); mp[vs] = np.arange(len(vs)); uv = o['U'][vs].astype(np.float32)
-        if n in small: q = small.index(n); lay = len(big)+q//4; uv = uv*.5+[[.5*(q % 2), .5*(q//2 % 2)]]
-        else: lay = big.index(n)
-        w = (o['bi'][vs]*0+(o['bi'][vs] == 2)*o['bw'][vs]*255).max(1); spin = ((o['bi'][vs] == 1)*o['bw'][vs]).max(1) > .5; J['builds'][n] = dict(**mesh(o['V'][vs], o['N'][vs], uv, np.stack([np.full(len(vs), lay), np.clip(o['ao'][vs], 0, 1)*255, w, spin*255], 1), [mp[l] for l in L], 1.), muzzle=o['meta'].get('muzzle', 2))
+        o = the_house(n); L = [np.asarray(l, np.int64) for l in o['lods']]; allI = np.concatenate(L); _, first = np.unique(allI, return_index=True); vs = allI[np.sort(first)]; mp = np.full(len(o['V']), -1); mp[vs] = np.arange(len(vs)); uv = o['U'][vs].astype(float); lay = np.zeros(len(vs)); of = o['of'][vs] if 'of' in o else np.full(len(vs), n)
+        for m in np.unique(of):          # whose paint it is: on a fountain stand parts of a heart or a tower
+            s = of == m
+            if m in small: q = small.index(m); lay[s] = len(big)+q//4; uv[s] = uv[s]*.5+[[.5*(q % 2), .5*(q//2 % 2)]]
+            else: lay[s] = big.index(m)
+        w = (o['bi'][vs]*0+(o['bi'][vs] == 2)*o['bw'][vs]*255).max(1); spin = ((o['bi'][vs] == 1)*o['bw'][vs]).max(1) > .5; J['builds'][n] = dict(**mesh(o['V'][vs], o['N'][vs], uv, np.stack([lay, np.clip(o['ao'][vs], 0, 1)*255, w, spin*255], 1), [mp[l] for l in L], 1.), muzzle=o['meta'].get('muzzle', 2))
     if blds: J['at'] = [[n, round(float(x), 3), round(float(z), 3), round(float(r), 4)] for n, x, z, r in blds]; json.dump(J['at'], open(W_+'at.json', 'w'))
     else: J['at'] = json.load(open(W_+'at.json'))
     if woods: write('nature', [rgba(l[..., :3], l[..., 3]) for l in D['layers']], '6x6', cover=True, leaves=(3, 4, 5, 6))
@@ -122,6 +129,6 @@ def main(tex=True, bake=True, woods=False):
             if os.path.exists(f'{OUT}/{n}.pkl'): t = pickle.load(open(f'{OUT}/{n}.pkl', 'rb'))['tex']; y, x = 512*(i//2 % 2), 512*(i % 2); q[len(big)+i//4][y:y+512, x:x+512] = t
         write('builds', q, '8x8')
         write('tiles', [rgba(*(lambda a: (a[..., :3], a[..., 3]*.98+.02))(np.load(W_+n+'.npy').astype(np.float32))) for n in ('grass', 'dirt', 'paving', 'basalt', 'mud', 'litter', 'cliff')], '8x8', q=84); write('nature', [rgba(l[..., :3], l[..., 3]) for l in D['layers']], '6x6', cover=True, leaves=(3, 4, 5, 6)); m = np.load(W_+'macro.npy'); write('macro', [rgba(m)], '8x8', q=90); s = cv2.cvtColor(cv2.imread(W_+'splat.png', -1), cv2.COLOR_BGRA2RGBA); write('splat', [s], '6x6', srgb=False, q=92)
-    if tex and bake or woods: l = np.load(W_+'light.npy'); write('light', [rgba(np.dstack([l[..., 0], l[..., 1], np.load(W_+'light_table.npy')]))], '8x8', srgb=False, q=90)
+    if tex and bake or woods or sizes: l = np.load(W_+'light.npy'); write('light', [rgba(np.dstack([l[..., 0], l[..., 1], np.load(W_+'light_table.npy')]))], '8x8', srgb=False, q=90)
     open(f'{WEB}/world.bin', 'wb').write(B.b); json.dump(J, open(f'{WEB}/world.json', 'w'), separators=(',', ':')); print('world', len(B.b)//1024, 'KB', 'lamps', len(J['lamps']), 'at', len(J['at']))
-if __name__ == '__main__': main('-m' not in sys.argv, '-l' not in sys.argv, '-w' in sys.argv)
+if __name__ == '__main__': main('-m' not in sys.argv and '-s' not in sys.argv, '-l' not in sys.argv, '-w' in sys.argv, '-s' in sys.argv)          # -s: after a change of js/sizes.js

@@ -1,5 +1,5 @@
 // What your next blow or throw would do: a circle on the ground as far as you reach, and a mark at the end of your hand's line.
-import { THREE } from './gfx.js';
+import { THREE, LAID } from './gfx.js';
 import { mat } from './world.js';
 import { K, U } from './data.js';
 import { edge, dist } from './sim.js';
@@ -39,14 +39,14 @@ export class Circle {
     this.g = g; const A = [], I = []; for (let i = 0; i <= N; i++) { for (const s of [-1, 1]) A.push(Math.sin(i * STEP), Math.cos(i * STEP), s); if (i < N) I.push(i * 2, i * 2 + 1, i * 2 + 2, i * 2 + 2, i * 2 + 1, i * 2 + 3); }
     const q = new THREE.BufferGeometry(); q.setAttribute('position', new THREE.Float32BufferAttribute(A, 3)); q.setAttribute('aK', this.k = new THREE.BufferAttribute(new Float32Array((N + 1) * 6), 3).setUsage(THREE.DynamicDrawUsage)); q.setIndex(I); this.now = new Float32Array(N * 3); this.want = new Float32Array(N * 3); this.on = 0;
     // position: the direction from the middle, and which edge of the strip this is. aK: how clear, how red, how much nearer the line comes here. The strip is wide enough for the line however flat one looks at it
-    const m = this.m = new THREE.Mesh(q, mat('circle', `attribute vec3 aK; uniform highp sampler2D heights; uniform vec4 at; uniform float px; varying vec3 vW; varying vec2 vK; varying float vR; float gh(vec2 p){ return max(texture2D(heights, (p / .7 + 75.5) / 151.).r, -.55); }
+    const m = this.m = new THREE.Mesh(q, mat('circle', `attribute vec3 aK; ${LAID} uniform vec4 at; uniform float px; varying vec3 vW; varying vec2 vK; varying float vR;
 void main(){
-  vec2 c = at.xz + position.xy * (at.w - aK.z); vec3 w = vec3(c.x, gh(c), c.y); float d = distance(w, eye), s = clamp((eye.y - w.y) / d, .12, 1.); vR = position.z * 2.6 * (${HALF} + px * d / s); c += position.xy * vR; vW = vec3(c.x, gh(c), c.y); vK = aK.xy;
+  vec2 c = at.xz + position.xy * (at.w - aK.z); vec3 w = vec3(c.x, top(c), c.y); float d = distance(w, eye), s = clamp((eye.y - w.y) / d, .12, 1.); vR = position.z * 2.6 * (${HALF} + px * d / s); c += position.xy * vR; vW = vec3(c.x, top(c), c.y); vK = aK.xy;
   vec4 v = viewMatrix * vec4(vW, 1.); v.xyz *= 1. - min(.025 / s / max(length(v.xyz), .1), .3); gl_Position = projectionMatrix * v; }`, `uniform float all; varying vec3 vW; varying vec2 vK; varying float vR;
 void main(){
   float m = max(vK.x, vK.y), q = abs(vR), p = max(fwidth(vR), 1e-4), w = max(${HALF} * (1. + .35 * m), 1.1 * p), core = smoothstep(w + .55 * p, w * .6 - .55 * p, q), rim = smoothstep(w * 2.2 + p, w * .7, q) * (1. - core);          // never thinner than two pixels, or it would sparkle in the distance
   vec3 li = texture2D(lightMap, mapUv(vW)).rgb, L = skyCol * li.g * 1.25 + keyCol * .62 * li.r * dyn(vW, .002), c = mix(vec3(.80, .74, .64) * L, vec3(.80, .055, .03) * (.55 + .45 * L), vK.y); float a = core * mix(mix(.50, .80, vK.x), .92, vK.y), o = a + rim * (.20 + .14 * m) * (1. - a);
-  gl_FragColor = vec4(finish(air(mix(vec3(.030, .024, .030), c, a / max(o, .001)), vW)), o * all); }`, { heights: { value: g.field.heights }, at: { value: new THREE.Vector4() }, px: { value: .001 }, all: { value: 0 } }, { transparent: true, depthWrite: false, side: THREE.DoubleSide })); rehearse(m); m.renderOrder = 1.9; g.scene.add(m);
+  gl_FragColor = vec4(finish(air(mix(vec3(.030, .024, .030), c, a / max(o, .001)), vW)), o * all); }`, { hMap: { value: g.field.heights }, at: { value: new THREE.Vector4() }, px: { value: .001 }, all: { value: 0 } }, { transparent: true, depthWrite: false, side: THREE.DoubleSide })); rehearse(m); m.renderOrder = 1.9; g.scene.add(m);
   }
   hide() { this.on = 0; this.m.visible = false; }
   /** raises value k by v towards the direction a: in full within half, gone at half + soft */

@@ -1,4 +1,5 @@
-// Every number a designer would want to tune lives here.
+// Every number a designer would want to tune lives here. How big everything is stands in sizes.js.
+import SIZES from './sizes.js';
 export const K = { HERO: 0, MELEE: 1, RANGED: 2, SIEGE: 3, BOAR: 4, BRUTE: 5, BOSS: 6, TOWER: 7, RAX: 8, CORE: 9, FOUNTAIN: 10 };
 /** MAP: any spot on the whole map */
 export const AIM = { DIR: 0, POINT: 1, SELF: 2, ENEMY: 3, ALLY: 4, PASSIVE: 5, MAP: 6 };
@@ -181,9 +182,14 @@ export const SWING = .32, HEFT = { [K.BRUTE]: .42, [K.BOSS]: .5 };
 
 /** Metres in one pace. The rules count in paces, everything you see is in metres */
 export const U = .7;
-/** which model number is whom (13 to 20 are buildings, 28 is Rowan, and 28 to 59 are kept for heroes: their number and 17), and how tall they stand, in metres */
+/** which model number is whom (13 to 20 are buildings, 28 is Rowan, and 28 to 59 are kept for heroes: their number and 17) */
 export const CAST = ['garrun', 'wrenna', 'cindra', 'maelis', 'sable', 'solenne', 'tamaya', 'footman', 'acolyte', 'husk', 'priest', 'siege_sun', 'siege_dusk', , , , , , , , , 'boar', 'brute', 'fenmaw', 'zeus', 'claudia', 'marina', 'gigi', 'rowan', 'bones']; CAST[60] = 'treeling';
-export const TALL = { garrun: 2.15, wrenna: 2.1, cindra: 2.2, maelis: 2.15, sable: 2.0, solenne: 2.15, tamaya: 2.1, footman: 1.5, acolyte: 1.62, husk: 1.42, priest: 1.78, siege_sun: 1.65, siege_dusk: 1.65, boar: 1.9, brute: 2.6, fenmaw: 3.8, zeus: 2.25, claudia: 2.0, marina: 2.05, gigi: 2.05, rowan: 2.3, bones: 2.25, treeling: 1.45 };
-export const tall = u => TALL[CAST[u.model]] || [6.4, 6.4, 4.6, 4.6, 6.6, 6.6, 3, 3][u.model - 13] || 2;
+/** buildings by their model number */
+export const BUILD = { 13: 'tower_sun', 14: 'tower_dusk', 15: 'rax_sun', 16: 'rax_dusk', 17: 'core_sun', 18: 'core_dusk', 19: 'fountain_sun', 20: 'fountain_dusk' };
+/** how tall they stand, in metres (see sizes.js). grown: soldiers whose enemy has lost the barracks of their lane are larger than the others, to every eye and every throw */
+export const TALL = SIZES.tall, grown = u => u.tier === 1 && u.isCreep ? SIZES.strong : 1;
+export const tall = u => (TALL[CAST[u.model] || BUILD[u.model]] || 2) * grown(u);
 /** How wide somebody is to a throw, in paces from their middle. Slimmer than the room they take up among others: a throw hits the body you see, not the air beside it */
 export const girth = u => u.radius * (u.isBuilding ? .95 : .68);
+/** how far the wall of a building stands from its middle, in paces */
+export const shell = u => SIZES.wall[BUILD[u.model]] / U;

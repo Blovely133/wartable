@@ -4,8 +4,8 @@ const BLUE = [.24, .50, 1.10], HOT = [.55, .85, 1.7];
 export const hands = [{ at: .30, k: [[.14, [.44, -.02, -.36], [.20, .55, .80], [-.20, -.16, -.62], [.5, .6, -.6]], [.22, [.42, .10, -.26], [.10, .20, .97], [-.16, -.14, -.66], [.5, .6, -.6]], [.30, [.12, -.08, -.80], [-.05, .10, -.99], [-.34, -.36, -.42], [.4, .4, -.8]], [.52, [.11, -.10, -.76], [-.05, .20, -.97], [-.34, -.36, -.40], [.4, .4, -.8]], [.98]] }];
 export const look = L => {
   /** one that falls on you comes down in front of you: there you see it, and it is not in your eyes */
-  const front = (p, u) => { if (u && L.own(u)) { p.x += Math.sin(u.face) * 1.7; p.z += Math.cos(u.face) * 1.7; p.y = L.board.hAt(p.x, p.z); } return p; };
-  const falls = [], fall = (p, sec, by, near) => { while (falls.length && L.now - falls[0].t > 1) falls.shift(); falls.push({ by, t: L.now, s: L.leader(p.x, L.board.hAt(p.x, p.z), p.z, { sec, h: L.board.fp ? 32 : 13, c: BLUE, w: near ? .018 : .04, g: near ? .7 : 1 }) }); };          // threads on their way down, each waiting for its stroke
+  const front = (p, u) => { if (u && L.own(u)) { p.x += Math.sin(u.face) * 1.7; p.z += Math.cos(u.face) * 1.7; p.y = L.board.top(p.x, p.z); } return p; };
+  const falls = [], fall = (p, sec, by, near) => { while (falls.length && L.now - falls[0].t > 1) falls.shift(); falls.push({ by, t: L.now, s: L.leader(p.x, L.board.top(p.x, p.z), p.z, { sec, h: L.board.fp ? 32 : 13, c: BLUE, w: near ? .018 : .04, g: near ? .7 : 1 }) }); };          // threads on their way down, each waiting for its stroke
   return {
     clear() { falls.length = 0; }, tone: [HOT, HOT, HOT, HOT],
     cast: [({ u, sec }) => { L.charge(u, { sec, down: .45, c: HOT, part: [.25, 1, 1] }); L.gather(u, { sec, c: HOT, n: 10, r: .9 }); L.sweep(u, { sec: sec + .1, c: HOT }); if (u === L.me) L.buzz('right', .4, sec * 1000); },

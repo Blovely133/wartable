@@ -1,7 +1,7 @@
 // What Claudia, Marina, Gigi, Sable and Rowan conjure up that sparks alone cannot show: fire that pours and rolls, a rope of water, ghostly whales, lines of writing that hang in the air, and smoke that lies on the ground.
 // Everything is in paces, like the rest of the board, so the same spells work at life size and on the war table. They are drawn anew every frame from what is going on; nothing here changes the match.
 // Kind to the eyes: each of them comes and goes softly and keeps one brightness in between. What flickers inside is small and never pulses as a whole, and it thins out before it could fill your view.
-import { THREE, G, SOFT } from './gfx.js';
+import { THREE, G, SOFT, LAID } from './gfx.js';
 import { TICK } from './data.js'; import { GROVE } from './abilities.js';
 import { U, W } from './world.js';
 import { VINE, LEAF, STAG, vineShape, stagShape } from './grove.js';
@@ -95,9 +95,9 @@ void main(){
 const SMOKE = [`attribute vec4 iA, iB; varying vec2 vT; varying vec3 vW; varying vec3 vP; varying float vH; flat varying vec3 vK;
 void main(){ // iA: where on the ground, and how wide. iB: how tall, a number of its own, how visible, and a friend's 0 or an enemy's 1
   float s = length(modelMatrix[0].xyz), h = iB.x * .62; vec3 o = (modelMatrix * vec4(iA.xyz + vec3(0., h, 0.), 1.)).xyz, f = normalize(cameraPosition - o), r = normalize(cross(vec3(0., 1., 0.), f)), u = cross(f, r); vT = uv * 2. - 1.; vK = iB.yzw;
-  vec3 q = r * vT.x * iA.w + u * vT.y * mix(iB.x, iA.w * .8, smoothstep(.12, .80, f.y)); vP = iA.xyz + q; vW = o + q * s; vH = h + q.y; gl_Position = projectionMatrix * viewMatrix * vec4(vW, 1.); }`, `uniform highp sampler2D hMap; varying vec2 vT; varying vec3 vW; varying vec3 vP; varying float vH; flat varying vec3 vK;
+  vec3 q = r * vT.x * iA.w + u * vT.y * mix(iB.x, iA.w * .8, smoothstep(.12, .80, f.y)); vP = iA.xyz + q; vW = o + q * s; vH = h + q.y; gl_Position = projectionMatrix * viewMatrix * vec4(vW, 1.); }`, LAID + ` varying vec2 vT; varying vec3 vW; varying vec3 vP; varying float vH; flat varying vec3 vK;
 void main(){          // all of them are cut out of the same drifting clouds, so they melt into one
-  float y = near > .5 ? (vW.y - max(texture2D(hMap, (vW.xz / .7 + 75.5) / 151.).r, -.55)) / .7 : vH, d = length(vT); vec2 p = vP.xz + vP.y * vec2(.6, -.8) + vK.x * .12; float n = texture2D(map, p * .11 + vec2(time * .012, -time * .017)).r * .5 + texture2D(map, p * .29 - vec2(time * .029, time * .010)).r * .5;
+  float y = near > .5 ? (vW.y - top(vW.xz)) / .7 : vH, d = length(vT); vec2 p = vP.xz + vP.y * vec2(.6, -.8) + vK.x * .12; float n = texture2D(map, p * .11 + vec2(time * .012, -time * .017)).r * .5 + texture2D(map, p * .29 - vec2(time * .029, time * .010)).r * .5;
   float a = smoothstep(1., .12, d) * smoothstep(.22, .64, n + .20 * (1. - d)) * smoothstep(-.02, .22, y) * smoothstep(.84, .46, y); if (a < .004) discard;
   float l = clamp(y * .75 + (n - .30) * 1.5, 0., 1.); vec3 c = mix(vec3(.45,.41,.59), vec3(.64,.58,.85), l); c = mix(c, mix(vec3(.62,.40,.43), vec3(.88,.55,.60), l), vK.z); gl_FragColor = lit(c, a * vK.y * .74 * fair(vW, .5, 1.35), .78);
 #include <colorspace_fragment>
@@ -189,7 +189,7 @@ export class Spells {
   }
   /** the rope that reels somebody in. Afterwards it falls apart */
   rope(sim, id, from, sec) { const A = V(), B = V(), b = this.board; this.start(t => { const e = sim.byId(id), u = sim.byId(from); if (!e || !u) return false; const k = t < sec ? 1 : 1 - (t - sec) / .3; if (k <= 0) return false; this.hand(u, A); const x = e.px + (e.x - e.px) * b.alpha, z = e.py + (e.y - e.py) * b.alpha; B.set(x, b.hAt(x, z) + 1.5, z); this.stream(A, B, 1, .06, .15, k, u.player && b.fp && !!this.tip && !!this.tip(u.x, u.y)); if (t < sec && Math.random() < .6) b.spark(x + rnd(-.4, .4), B.y + rnd(-.5, .5), z + rnd(-.4, .4), rnd(-1, 1), rnd(0, 2), rnd(-1, 1), .4, .3, [.4, .95, 1.2], 9); return true; }); }
-  hearth(x, z, life) { const b = this.board; let n = 0; this.start(t => { if (t > life + .4) return false; const y = b.hAt(x, z), k = sm(t, 0, .45) * (1 - sm(t, life - .5, life + .35)); this.campfire(x, y, z, k, .55 + .45 * k); b.glow(x, y + .9, z, 2.4, [1.2, .55, .18, .20 * k]); if ((n += .16) > 1) { n = 0; b.spark(x + rnd(-.5, .5), y + rnd(.6, 1.6), z + rnd(-.5, .5), rnd(-.4, .4), rnd(1.6, 3), rnd(-.4, .4), rnd(.7, 1.3), rnd(.12, .24), [1.6, .7, .2], -.6); } return true; }); }
+  hearth(x, z, life) { const b = this.board; let n = 0; this.start(t => { if (t > life + .4) return false; const y = b.top(x, z), k = sm(t, 0, .45) * (1 - sm(t, life - .5, life + .35)); this.campfire(x, y, z, k, .55 + .45 * k); b.glow(x, y + .9, z, 2.4, [1.2, .55, .18, .20 * k]); if ((n += .16) > 1) { n = 0; b.spark(x + rnd(-.5, .5), y + rnd(.6, 1.6), z + rnd(-.5, .5), rnd(-.4, .4), rnd(1.6, 3), rnd(-.4, .4), rnd(.7, 1.3), rnd(.12, .24), [1.6, .7, .2], -.6); } return true; }); }
   /** three small whales that swim round her as long as the rules let them (z: the zone) */
   pod(sim, id, r, life) { const b = this.board, a0 = rnd(0, 6); this.start(t => { const u = sim.byId(id); if (t > life || !u || !u.alive) return false; const p = b.pos.get(id); if (!p) return true; const k = sm(t, 0, .5) * (1 - sm(t, life - .6, life)); for (let i = 0; i < 3; i++) this.put(this.whales, p.x, p.y + 1.55 + .35 * (i - 1), p.z, 1, r * .80, a0 + i * 2 * PI / 3, 1, 0, t * 1.7, 2.1, k * .95, i * 2.1); return true; }); }
   /** one whale swims once round everybody who hears her, and climbs away */
@@ -210,7 +210,7 @@ export class Spells {
   }
   /** What it leaves, from wait to end: small knives in every direction, low over the ground, and the smoke. It rolls outwards, turns very slowly, and thins out. foe: an enemy threw it */
   smoke(x, z, r, wait, end, foe) {
-    const b = this.board, H = (X, Z) => Math.max(b.hAt(X, Z), b.fp ? -.55 / .7 - .2 : -9) /* on the river, low, but not on its bed */, N = Math.round(2.16 * r * r), P = Array.from({ length: N }, (_, i) => { const q = Math.sqrt((i + .5) / N), a = i * 2.39996 + rnd(-.25, .25); return { a, q: q * (r - .72), w: rnd(.92, 1.3) * (b.fp ? 1 : 1.12), h: rnd(.40, .54), n: rnd(0, 9), s: rnd(.05, .13) * (i & 1 ? 1 : .6) }; }), K = Array.from({ length: 16 }, (_, i) => ({ a: i * PI / 8 + rnd(-.12, .12), l: rnd(.88, 1.04), h: rnd(.25, .62), s: rnd(.9, 1.2) }));
+    const b = this.board, H = (X, Z) => Math.max(b.hAt(X, Z), b.top(X, Z) - .2) /* on the river, low, but not on its bed */, N = Math.round(2.16 * r * r), P = Array.from({ length: N }, (_, i) => { const q = Math.sqrt((i + .5) / N), a = i * 2.39996 + rnd(-.25, .25); return { a, q: q * (r - .72), w: rnd(.92, 1.3) * (b.fp ? 1 : 1.12), h: rnd(.40, .54), n: rnd(0, 9), s: rnd(.05, .13) * (i & 1 ? 1 : .6) }; }), K = Array.from({ length: 16 }, (_, i) => ({ a: i * PI / 8 + rnd(-.12, .12), l: rnd(.88, 1.04), h: rnd(.25, .62), s: rnd(.9, 1.2) }));
     this.start(t => {
       if (t > end) return false; const g = t - wait; if (g < 0) return true; const k = 1 - Math.exp(-g * 6.5), v = sm(g, 0, .22) * (1 - sm(t, end - .75, end)); for (const e of P) { const a = e.a + g * e.s, X = x + Math.cos(a) * e.q * k, Z = z + Math.sin(a) * e.q * k; this.put(this.puffs, X, H(X, Z), Z, e.w * (.45 + .55 * k), e.h, e.n, v, foe); }
       if (g < .42) { const q = 1 - (1 - clamp(g / .34, 0, 1)) ** 2, y = H(x, z), w = 1 - sm(g, .28, .42); for (const e of K) { const c = Math.cos(e.a), s = Math.sin(e.a), d = .2 + q * r * e.l, X = x + c * d, Z = z + s * d, Y = mix(y, H(X, Z), q) + .18 + e.h * 4 * q * (1 - q * .82) * .55; this.put(this.knives, X, Y, Z, e.s * (b.fp ? .46 : .75), c, s, e.h * (1 - q * 2.2), w); b.glow(X - c * .3, Y, Z - s * .3, b.fp ? .2 : .26, [.5, .34, 1, (b.fp ? .30 : .10) * w], 2, c, 0, s, 2.6); } } return true;
