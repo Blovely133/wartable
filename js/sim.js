@@ -1,10 +1,13 @@
 // The whole match as plain data: no rendering, fixed 20 ticks a second, all input arrives as commands.
-import { K, HEROES, ITEMS, MAX_LEVEL, TICK as DT, rankCap, xpNeed, xpAll, POINTS, TALENTS, EVEN, LATE, PER, BASE, SHARE, GOLD, RUN, WALLS, AWAY, SOFT, WALL, TEAM_NAME, U, tall, girth, SLAM, ROAR, SWING, HEFT, HOP, WINDS } from './data.js';
+import { K, HEROES, ITEMS, MAX_LEVEL, TICK as DT, rankCap, xpNeed, xpAll, POINTS, TALENTS, EVEN, LATE, PER, BASE, SHARE, GOLD, RUN, WALLS, AWAY, SOFT, WALL, TEAM_NAME, U, tall, girth, shell, SLAM, ROAR, SWING, HEFT, HOP, WINDS } from './data.js';
 import * as Ab from './abilities.js';
 import * as Bots from './bots.js';
+import SIZES from './sizes.js';
 export const O = { IDLE: 0, MOVE: 1, ATTACK: 2, AMOVE: 3, CAST: 4, CHANNEL: 5 };
 /** each side's fountain, and how far its water reaches. Everybody starts in it, comes back in it, and heals as long as they stand in it */
 export const HOME = [{ x: -55, y: 55 }, { x: 55, y: -55 }], SPRING = 7.3, START = 30;
+/** from sizes.js, in paces: how much room everybody takes up, and from how high a tower and a fountain shoot */
+const ROOM = SIZES.circle, SHOT = { [K.TOWER]: SIZES.shot.tower, [K.FOUNTAIN]: SIZES.shot.fountain };
 const CELL = 4, GN = 30, FN = 64, PI = Math.PI, CRIT = 1.8;          // CRIT: how much harder a critical blow is
 export const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
 export const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
@@ -18,9 +21,10 @@ export const edge = u => u.rng + .5;
 export const flight = (x, y, dx, dy, r) => { const b = x * dx + y * dy; return Math.sqrt(Math.max(0, r * r - x * x - y * y + b * b)) - b; };
 const PASS = { k: 0, h: 0, gap: 0 };
 /** Where a straight line comes closest to somebody who stands there. w: from their feet to the start of the line, d: the way it goes (length 1), H: how tall they are.
-    k: how far along the line that is, h: how high up on them, gap: how far apart the two are. The ring asks this and so does the throw, so what is marked is what gets hit. */
-export function pass(wx, wy, wz, dx, dy, dz, H) {
-  const dw = dx * wx + dy * wy + dz * wz, q = 1 - dy * dy, k = Math.max(0, clamp(q > 1e-4 ? (wy - dy * dw) / q : H / 2, H * .08, H * .94) * dy - dw), h = clamp(wy + k * dy, H * .08, H * .94); PASS.k = k; PASS.h = h; PASS.gap = Math.hypot(wx + dx * k, wy + dy * k - h, wz + dz * k); return PASS;
+    k: how far along the line that is, h: how high up on them, gap: how far apart the two are. The ring asks this and so does the throw, so what is marked is what gets hit.
+    roof: for a building, how wide it is. It ends at its tip: what flies over that is as far from it as it is above it. A head you still meet from a little above */
+export function pass(wx, wy, wz, dx, dy, dz, H, roof = 0) {
+  const dw = dx * wx + dy * wy + dz * wz, q = 1 - dy * dy, k = Math.max(0, clamp(q > 1e-4 ? (wy - dy * dw) / q : H / 2, H * .08, H * .94) * dy - dw), h = clamp(wy + k * dy, H * .08, H * .94); PASS.k = k; PASS.h = h; PASS.gap = Math.hypot(wx + dx * k, wy + dy * k - h, wz + dz * k); if (roof) PASS.gap = Math.max(PASS.gap, roof + wy + dy * k - H); return PASS;
 }
 /** where his trees walk, seen from where he looks: two before him on either side, two beside him, one behind */
 const BESIDE = [.85, -.85, 1.75, -1.75, PI];
@@ -50,7 +54,7 @@ const SKIN = .34, WX = [0, 0, 0, 0], WY = [0, 0, 0, 0], DX = [0, 0, 0, 0], DY = 
 const soft = (t, W, D) => { const s = 1 - t; W[0] = s * s * s / 6; W[1] = (3 * t * t * t - 6 * t * t + 4) / 6; W[2] = (3 * s * s * s - 6 * s * s + 4) / 6; W[3] = t * t * t / 6; D[0] = -s * s / 2; D[1] = (3 * t * t - 4 * t) / 2; D[2] = (4 * s - 3 * s * s) / 2; D[3] = t * t / 2; };
 export class Sim {
   constructor(map, { pick = -1, diff = 1, seed = 1, allBots = false, teams = null, sight = 1 } = {}) {
-    this.map = map; this.diff = diff; this.sight = sight; this.towerH = 5.6; this.s = seed >>> 0 || 1;
+    this.map = map; this.diff = diff; this.sight = sight; this.s = seed >>> 0 || 1;
     Object.assign(this, { time: 0, tick: 0, units: [], heroes: [], builds: [], projs: [], zones: [], stags: [], arcs: [], soon: [], by: null, lit: [], corpses: [], events: [], cmds: [], nextId: 1, waveT: START, wave: 0, camps: [], bossT: 150 + START, boss: null, runeT: START, runeN: 0, winner: -1, score: [0, 0], player: null, me: 0, planT: 3, blood: false });
     this.plan = [{ mode: 'lane', lane: 1 }, { mode: 'lane', lane: 1 }]; this.core = [null, null]; this.raxDown = [[false, false, false], [false, false, false]];
     this.lanes = map.lanes.map(l => l.map(p => ({ x: p[0], y: p[1] })));
@@ -59,7 +63,7 @@ export class Sim {
     for (let z = 0; z < 120; z++) for (let x = 0; x < 120; x++) this.blocked[z * 120 + x] = +map.blocked[z][x];
     this.cells = Array.from({ length: GN * GN }, () => []); this.vis = [new Uint8Array(FN * FN), new Uint8Array(FN * FN)]; this.fog = new Uint8Array(FN * FN).fill(70);
     this.gs = new Float32Array(14400); this.came = new Int32Array(14400); this.stamp = new Int32Array(14400); this.closed = new Int32Array(14400); this.pid = 0; this.hf = new Float32Array(40000); this.hi = new Int32Array(40000);
-    this.trunks = Array.from({ length: GN * GN }, () => []); for (const t of map.trees) this.cellAt(t[0], t[1], this.trunks).push({ x: t[0], y: t[1], r: .5 * t[3] });
+    this.trunks = Array.from({ length: GN * GN }, () => []); for (const t of map.trees) this.cellAt(t[0], t[1], this.trunks).push({ x: t[0], y: t[1], r: SIZES.trunk * t[3] });
     for (const b of map.buildings) this.building(b);
     this.refreshInvuln();
     map.camps.forEach(c => this.camps.push({ x: c.x, y: c.z, big: +c.big, t: 30, live: 0 }));
@@ -95,13 +99,13 @@ export class Sim {
   building(b) {
     const kd = { tower1: K.TOWER, tower2: K.TOWER, tower3: K.TOWER, rax: K.RAX, core: K.CORE, fountain: K.FOUNTAIN }[b.kind], u = this.make(kd, b.team, b.x, b.z);
     u.lane = b.lane; u.mres = .6; u.vision = 14; [u.maxhp, u.dmg, u.tier, u.armor, u.goldB, u.lastB] = WALLS[b.kind]; u.hp = u.maxhp; if (kd === K.CORE) this.core[u.team] = u; if (kd === K.FOUNTAIN) u.invuln = true;
-    u.radius = { [K.TOWER]: 1.8, [K.RAX]: 2.7, [K.CORE]: 4.1, [K.FOUNTAIN]: .1 }[kd]; const F = { [K.TOWER]: 1.75, [K.RAX]: 2.85, [K.CORE]: 4.25, [K.FOUNTAIN]: 2.9 }[kd]; for (let z = u.y + 54 | 0; z < u.y + 66; z++) for (let x = u.x + 54 | 0; x < u.x + 66; x++) if (x >= 0 && z >= 0 && x < 120 && z < 120 && Math.hypot(x - 59.5 - u.x, z - 59.5 - u.y) < F) this.blocked[z * 120 + x] = 2; u.rng = kd === K.TOWER ? 12 : 10.5; u.bat = kd === K.FOUNTAIN ? .35 : .82; u.ps = 30; u.model = { [K.TOWER]: 13, [K.RAX]: 15, [K.CORE]: 17, [K.FOUNTAIN]: 19 }[kd] + u.team;
+    const n = { [K.TOWER]: 'tower', [K.RAX]: 'rax', [K.CORE]: 'core', [K.FOUNTAIN]: 'fountain' }[kd], F = SIZES.blocked[n]; u.radius = ROOM[n]; for (let z = u.y + 54 | 0; z < u.y + 66; z++) for (let x = u.x + 54 | 0; x < u.x + 66; x++) if (x >= 0 && z >= 0 && x < 120 && z < 120 && Math.hypot(x - 59.5 - u.x, z - 59.5 - u.y) < F) this.blocked[z * 120 + x] = 2; u.rng = kd === K.TOWER ? 12 : 10.5; u.bat = kd === K.FOUNTAIN ? .35 : .82; u.ps = 30; u.model = { [K.TOWER]: 13, [K.RAX]: 15, [K.CORE]: 17, [K.FOUNTAIN]: 19 }[kd] + u.team;
     u.name = { [K.TOWER]: 'Tower', [K.RAX]: 'Barracks', [K.CORE]: 'Heart of ' + TEAM_NAME[u.team], [K.FOUNTAIN]: 'Fountain' }[kd]; u.face = u.pface = 0; this.builds.push(u);
   }
   /** how high a leap has carried someone, from 0 up to 1 and back to 0, or how high the wind holds them, in the same measure: times HOP it is paces. a: how far we are from the tick before to the latest one */
   lift(u, a = 1) { if (u.high || u.phigh) return (u.phigh + (u.high - u.phigh) * a) / HOP; const k = (this.time - DT * (1 - a) - u.leapAt) / Ab.AIR; return k > 0 && k < 1 && this.winner < 0 ? 4 * k * (1 - k) : 0; }
   /** heroes 0 to 6 are models 0 to 6. Creeps, buildings and beasts own 7 to 23, so hero 7 is model 24 */
-  hero(h, team, i) { const p = this.spawnPos(team, i), u = this.make(K.HERO, team, p.x, p.y); u.hero = h; u.slot = i; u.face = u.pface = team ? -.785 : 2.356; u.model = h < 7 ? h : h + 17; u.radius = .8; u.vision = 18; u.name = HEROES[h].name; this.recalc(u); u.hp = u.maxhp; u.mp = u.maxmp; this.heroes.push(u); return u; }
+  hero(h, team, i) { const p = this.spawnPos(team, i), u = this.make(K.HERO, team, p.x, p.y); u.hero = h; u.slot = i; u.face = u.pface = team ? -.785 : 2.356; u.model = h < 7 ? h : h + 17; u.radius = ROOM.hero; u.vision = 18; u.name = HEROES[h].name; this.recalc(u); u.hp = u.maxhp; u.mp = u.maxmp; this.heroes.push(u); return u; }
   /** in the water, spread round the altar on the two sides that lead out. on: towards the Heart, side: along the shore */
   spawnPos(team, i) { const s = team === 0 ? 1 : -1, [a, on] = [[-2.3, 3.3], [-4.9, 3.6], [2.3, 3.3], [4.9, 3.6], [0, 4.4]][i], side = a * s, q = Math.SQRT1_2 * s; return { x: HOME[team].x + (on + side) * q, y: HOME[team].y + (side - on) * q }; }
   creep(kind, team, lane, dx, dy) {
@@ -110,17 +114,17 @@ export class Sim {
     else if (kind === K.RANGED) Object.assign(u, { maxhp: 290 + 11 * m, dmg: 24 + 1.4 * m, rng: 8.3, bat: 1.05, ps: 16, goldB: 74 + 1.5 * m, xpB: 134 + 8 * m, model: 8 + team * 2, name: team ? 'Wisp Priest' : 'Acolyte' });
     else Object.assign(u, { maxhp: 780 + 12 * m, dmg: 42 + 1.5 * m, rng: 11.5, bat: 2.4, ps: 15, mres: .8, goldB: 115, xpB: 195, model: 11 + team, name: 'Catapult' });
     if (this.raxDown[1 - team][lane]) { u.maxhp *= 1.6; u.dmg *= 1.7; u.armor += 3; u.goldB *= .6; u.xpB *= .5; u.tier = 1; }
-    u.hp = u.maxhp; u.ms = 4.7; u.radius = kind === K.SIEGE ? 1 : .62; u.vision = 11;
+    u.hp = u.maxhp; u.ms = 4.7; u.radius = kind === K.SIEGE ? ROOM.catapult : ROOM.soldier; u.vision = 11;
   }
   /** A likeness of a hero that fights at her side for a while: share of her damage, a third of her health. What it does counts as hers, and nobody is paid for it */
   echo(u, side, share, life) {
     const a = PI / 2 - u.face - side * 1.35, p = this.openNear(u.x + Math.cos(a) * 1.8, u.y + Math.sin(a) * 1.8), e = this.make(K.RANGED, u.team, p.x, p.y);
-    Object.assign(e, { echo: u, side, life, model: u.model, name: u.name, maxhp: u.maxhp * .34, dmg: u.dmg * share, rng: u.rng - .5, bat: u.bat, aspd: u.aspd, ps: u.ps, ms: u.ms + .6, armor: u.armor, mres: u.mres, radius: .7, vision: 9, face: u.face, pface: u.face, think: 0 }); e.hp = e.maxhp; this.fx('echo', p.x, p.y, 1.2); return e;
+    Object.assign(e, { echo: u, side, life, model: u.model, name: u.name, maxhp: u.maxhp * .34, dmg: u.dmg * share, rng: u.rng - .5, bat: u.bat, aspd: u.aspd, ps: u.ps, ms: u.ms + .6, armor: u.armor, mres: u.mres, radius: ROOM.echo, vision: 9, face: u.face, pface: u.face, think: 0 }); e.hp = e.maxhp; this.fx('echo', p.x, p.y, 1.2); return e;
   }
   /** A young tree that woke for u and walks with them: a creep of their side for towers and for everybody who meets it. What it strikes and fells is theirs. side: its place beside them, 0 to 4 */
   sprout(u, side, dmg, hp) {
     const a = PI / 2 - u.face - BESIDE[side], p = this.openNear(u.x + Math.cos(a) * 2.4, u.y + Math.sin(a) * 2.4), e = this.make(K.MELEE, u.team, p.x, p.y);
-    Object.assign(e, { pet: u, side, life: Ab.GROVE.life, model: 60, name: 'Treeling', maxhp: hp, hp, dmg, rng: 2.1, bat: 1, ms: 5.6, armor: 1, radius: .55, vision: 10, goldB: 18, xpB: 45, face: u.face, pface: u.face, think: 0, stun: .35 }); this.fx('sprout', p.x, p.y, 1, e.id); return e;
+    Object.assign(e, { pet: u, side, life: Ab.GROVE.life, model: 60, name: 'Treeling', maxhp: hp, hp, dmg, rng: 2.1, bat: 1, ms: 5.6, armor: 1, radius: ROOM.treeling, vision: 10, goldB: 18, xpB: 45, face: u.face, pface: u.face, think: 0, stun: .35 }); this.fx('sprout', p.x, p.y, 1, e.id); return e;
   }
   /** The white stag. It begins at u and goes for one enemy after the other, n of them at most, a little harder each time */
   stag(u, dmg, n) { const g = { id: this.nextId++, src: u, team: u.team, x: u.x, y: u.y, px: u.x, py: u.y, k: 0, pk: 0, wait: Ab.GROVE.rear, n, dmg, hit: new Set(), dead: false }; if (!this.quarry(g)) return null; this.stags.push(g); this.ev('stag', g.id, u.x, u.y, u.team, u.player); return g; }
@@ -147,9 +151,9 @@ export class Sim {
   }
   neutral(kind, x, y, camp) {
     const u = this.make(kind, 2, x, y), m = this.time / 60; u.camp = camp; u.vision = 0; u.ms = 5.2; u.face = u.pface = this.rnd() * 6.283;
-    if (kind === K.BOAR) Object.assign(u, { maxhp: 330 + 12 * m, dmg: 18 + m, rng: 2, bat: 1.2, goldB: 48 + 1.5 * m, xpB: 85 + 5 * m, model: 21, radius: .75, name: 'Thicket Boar' });
-    else if (kind === K.BRUTE) Object.assign(u, { maxhp: 920 + 30 * m, dmg: 42 + 1.6 * m, rng: 2.6, bat: 1.6, armor: 4, goldB: 130 + 3 * m, xpB: 205 + 12 * m, model: 22, radius: 1, name: 'Mossback' });
-    else Object.assign(u, { maxhp: 3600 + 160 * m, dmg: 105 + 4 * m, rng: 4.2, bat: 1.7, armor: 8, mres: .35, goldB: 320, xpB: 1100, model: 23, radius: 2, hpr: 12, name: 'Old Fenmaw', face: .6, pface: .6, roar: ROAR });
+    if (kind === K.BOAR) Object.assign(u, { maxhp: 330 + 12 * m, dmg: 18 + m, rng: 2, bat: 1.2, goldB: 48 + 1.5 * m, xpB: 85 + 5 * m, model: 21, radius: ROOM.boar, name: 'Thicket Boar' });
+    else if (kind === K.BRUTE) Object.assign(u, { maxhp: 920 + 30 * m, dmg: 42 + 1.6 * m, rng: 2.6, bat: 1.6, armor: 4, goldB: 130 + 3 * m, xpB: 205 + 12 * m, model: 22, radius: ROOM.brute, name: 'Mossback' });
+    else Object.assign(u, { maxhp: 3600 + 160 * m, dmg: 105 + 4 * m, rng: 4.2, bat: 1.7, armor: 8, mres: .35, goldB: 320, xpB: 1100, model: 23, radius: ROOM.fenmaw, hpr: 12, name: 'Old Fenmaw', face: .6, pface: .6, roar: ROAR });
     u.hp = u.maxhp; return u;
   }
   // ---------------------------------------------------------------- geometry
@@ -336,7 +340,7 @@ export class Sim {
     else if (u.dashT > 0) this.dash(u);
     else if (u.canAct()) {
       if (u.beam) this.sweep(u);
-      else if (u.castt >= 0) { u.castt -= DT; if (u.castt < 0) { Ab.fire(this, u, u.cslot, u.cx, u.cy, u.ct); if (u.order === O.CAST) u.order = O.IDLE; u.cslot = -1; } }
+      else if (u.castt >= 0) { Ab.lastSeen(u); u.castt -= DT; if (u.castt < 0) { Ab.fire(this, u, u.cslot, u.cx, u.cy, u.ct); if (u.order === O.CAST) u.order = O.IDLE; u.cslot = -1; } }
       else if (u.wind >= 0) this.windup(u);
       else if (u.kind === K.HERO) {
         if (u.next.length && u.order !== O.CAST) Ab.begin(u, u.next.shift()); if (u.bot && this.winner < 0) { u.bthink -= DT; if (u.bthink <= 0) { u.bthink = .22; Bots.think(this, u); } }
@@ -420,14 +424,15 @@ export class Sim {
     if (u.kind === K.HERO) { if (u.rageT > 0) d *= 2; Ab.uncover(u); if (u.hero === 4) d *= Ab.stab(this, u, t); d += u.nextBonus; u.nextBonus = 0; if (u.crit > 0 && this.rnd() < u.crit) { d *= CRIT; crit = true; } }
     if (u.ps > 0 && u.fp && u.fpO) { this.hurl(u, t, d, crit); return; }
     if (u.ps > 0) {
-      const a = u.fp ? Math.atan2(t.y - u.y, t.x - u.x) : PI / 2 - u.face, x = u.x + Math.cos(a) * .9, y = u.y + Math.sin(a) * .9, h = this.hAt(u.x, u.y) + (u.isBuilding ? this.towerH : 1.7);
+      const a = u.fp ? Math.atan2(t.y - u.y, t.x - u.x) : PI / 2 - u.face, x = u.x + Math.cos(a) * .9, y = u.y + Math.sin(a) * .9, h = this.hAt(u.x, u.y) + (SHOT[u.kind] || 1.7);
       const vis = u.kind === K.HERO ? look(u.hero) : u.echo ? look(u.echo.hero) : u.kind === K.RANGED ? 10 + u.team : u.kind === K.SIEGE ? 12 + u.team : 14 + u.team; this.projs.push({ x, y, px: x, py: y, h, ph: h, tgt: t, src: u, team: u.team, speed: u.ps, dmg: d, attack: true, vis, dead: false }); if (!Ab.charge(this, u, u.x, u.y)) this.ev('shot', u.x, u.y, u.kind, u.hero);
     } else this.strike(u, t, d, crit);
   }
   /** From the real hand (or the point level with the hero on the line somebody looks down) towards the real aim. With a target it bends the last little way, without one it flies dead straight. Either way it knows where it is going and how far it still carries */
   hurl(u, t, d, crit) {
     const o = u.fpO, P = u.fpP, far = Math.hypot(o[0] - u.x, o[1] - u.y), k = far > 2.4 ? 2.4 / far : 1, x = u.x + (o[0] - u.x) * k, y = u.y + (o[1] - u.y) * k, g = this.hAt(u.x, u.y), h = clamp(o[2], g + .3, g + 5), q = { x, y, px: x, py: y, h, ph: h, tgt: t, src: u, team: u.team, speed: u.ps, dmg: d, crit, attack: true, own: true, vis: look(u.hero), free: !t, from: { x: u.x, y: u.y, radius: u.radius }, edge: edge(u), tx: t ? t.x : 0, ty: t ? t.y : 0, left: 0, dead: false };
-    let dx = (t ? t.x : P[0]) - x, dy = (t ? t.y : P[1]) - y, L = Math.hypot(dx, dy); if (L < .05) { L = .05; dx = Math.sin(u.face) * L; dy = Math.cos(u.face) * L; } q.dx = dx / L; q.dy = dy / L; q.dh = clamp(((t ? this.hAt(t.x, t.y) + 1.2 + t.high : P[2]) - h) / L, -20, 20); q.left = flight(x - u.x, y - u.y, q.dx, q.dy, carry(u)) * Math.min(1.3, Math.hypot(1, q.dh)); this.projs.push(q); if (!Ab.charge(this, u, x, y)) this.ev('shot', x, y, u.kind, u.hero, u.player);
+    if (t) q.up = clamp(P[2] - this.hAt(t.x, t.y), .3, tall(t) / U * .94);          // how high on them you pointed: there it goes
+    let dx = (t ? t.x : P[0]) - x, dy = (t ? t.y : P[1]) - y, L = Math.hypot(dx, dy); if (L < .05) { L = .05; dx = Math.sin(u.face) * L; dy = Math.cos(u.face) * L; } q.dx = dx / L; q.dy = dy / L; q.dh = clamp(((t ? this.hAt(t.x, t.y) + q.up + t.high : P[2]) - h) / L, -20, 20); q.left = flight(x - u.x, y - u.y, q.dx, q.dy, carry(u)) * Math.min(1.3, Math.hypot(1, q.dh)); this.projs.push(q); if (!Ab.charge(this, u, x, y)) this.ev('shot', x, y, u.kind, u.hero, u.player);
   }
   /** is a throw under the ground f paces further on? */
   low(p, f) { return p.h + p.dh * f <= this.hAt(p.x + p.dx * f, p.y + p.dy * f); }
@@ -436,12 +441,15 @@ export class Sim {
   /** One step of a straight throw: the first body, wall, tree or patch of ground it meets. Bodies outside the circle it passes by. The last step reaches out a little further, for big ones only just touch the circle and their middle is further off (L) */
   fly(p) {
     const l = Math.sqrt(1 + p.dh * p.dh), s = Math.min(p.left, p.speed * DT) / l, L = p.left <= p.speed * DT ? s + 2 : s; let best = null, bf = Infinity, gf = Infinity;          // l: how much longer the way through the air is than the way over the ground
-    for (const e of this.near(p.x + p.dx * L / 2, p.y + p.dy * L / 2, L / 2 + 3.4)) { if (e.team === p.team || !e.alive || e.kind === K.FOUNTAIN || e.wave > 0 || dist(p.from, e) - e.radius > p.edge) continue; const R = girth(e), c = pass(p.x - e.x, p.h - this.hAt(e.x, e.y) - e.high, p.y - e.y, p.dx / l, p.dh / l, p.dy / l, tall(e) / U), f = Math.max(0, (c.k - R * .7) / l); if (c.gap <= R && f <= L && f < bf) { bf = f; best = e; } }
+    for (const e of this.near(p.x + p.dx * L / 2, p.y + p.dy * L / 2, L / 2 + 3.4)) { if (e.team === p.team || !e.alive || e.kind === K.FOUNTAIN || e.wave > 0 || dist(p.from, e) - e.radius > p.edge) continue; const R = girth(e), c = pass(p.x - e.x, p.h - this.hAt(e.x, e.y) - e.high, p.y - e.y, p.dx / l, p.dh / l, p.dy / l, tall(e) / U, e.isBuilding && R), f = Math.max(0, (c.k - R * .7) / l); if (c.gap <= R && f <= L && f < bf) { bf = f; best = e; } }
     for (let i = 1; i < 5; i++) if (this.low(p, L * i / 4)) { let a = L * (i - 1) / 4; gf = L * i / 4; for (let j = 0; j < 5; j++) { const m = (a + gf) / 2; if (this.low(p, m)) gf = m; else a = m; } break; }
     gf = Math.min(gf, this.trunkOn(p.x, p.y, p.dx, p.dy, L)); const f = best && bf <= gf ? bf : Math.min(s, gf); p.x += p.dx * f; p.y += p.dy * f; p.h += p.dh * f; p.left -= s * l;
-    if (best && bf <= gf) { p.dead = true; if (best.invuln || this.beyond(p.from, best)) this.ev('clink', p.x, p.y, p.h, !best.invuln); else this.strike(p.src, best, p.dmg, p.crit, p.elem); } else if (gf <= s) { p.dead = true; this.ev('stick', p.x, p.y, p.h, p.src.hero, p.dx, p.dy, p.dh); if (p.elem >= 0) this.events.at(-1).push(p.elem); } else if (p.left <= 1e-6) p.dead = true;
+    if (best && bf <= gf) { p.dead = true; if (best.invuln || this.beyond(p.from, best)) this.ev('clink', p.x, p.y, p.h, !best.invuln); else this.strike(p.src, best, p.dmg, p.crit, p.elem, p); } else if (gf <= s) { p.dead = true; this.ev('stick', p.x, p.y, p.h, p.src.hero, p.dx, p.dy, p.dh); if (p.elem >= 0) this.events.at(-1).push(p.elem); } else if (p.left <= 1e-6) p.dead = true;
   }
-  strike(u, t, d, crit = false, elem = -1) { if (!t.alive || t.wave > 0) return; if (crit && t.isBuilding) { d /= CRIT; crit = false; } /* a wall has no weak spot */ this.damage(u.echo || u, t, d, 0, true); if (u.ls > 0 && !t.isBuilding) this.heal(u, d * u.ls); this.ev('hit', t.x, t.y, u.kind === K.HERO, crit, u.player, u.kind, u.hero, t.kind, t.player); if (elem >= 0) { this.events.at(-1).push(elem); Ab.touch(this, u, t, d, elem); } }
+  /** Where a blow meets the wall of a building, and how high above the ground: in the middle of the stone nobody would see the sparks. a: whoever struck, or what they threw */
+  met(t, a) { const dx = a.x - t.x, dy = a.y - t.y, k = shell(t) / (Math.hypot(dx, dy) || 1); return [t.x + dx * k, t.y + dy * k, clamp(a.h === undefined ? 1.7 : a.h - this.hAt(t.x, t.y), .3, tall(t) / U)]; }
+  /** p: what flew, if it was not a blade */
+  strike(u, t, d, crit = false, elem = -1, p = u) { if (!t.alive || t.wave > 0) return; if (crit && t.isBuilding) { d /= CRIT; crit = false; } /* a wall has no weak spot */ this.damage(u.echo || u, t, d, 0, true); if (u.ls > 0 && !t.isBuilding) this.heal(u, d * u.ls); this.ev('hit', t.x, t.y, u.kind === K.HERO, crit, u.player, u.kind, u.hero, t.kind, t.player, elem, ...(t.isBuilding ? this.met(t, p) : [])); if (elem >= 0) Ab.touch(this, u, t, d, elem); }
   /** who the person inside this hero means right now, if they can be struck from here */
   meant(u) { const t = u.fpT; return t && this.tick - u.fpAt <= 1 && this.canHit(u, t) && (t.team !== u.team || t.hpf <= .5 && !t.pet) && this.inRange(u, t, .5) ? t : null; }
   /** Attacks for a hero someone is standing inside: whenever the trigger asks, whether anybody is there or not. Throwers let fly at the one they point at, or straight down the line of the hand. A blade swings at whoever stands before it, or through the air, and a swing at nobody never costs a real one. */
@@ -521,9 +529,9 @@ export class Sim {
   projectiles() {
     for (const p of this.projs) {
       p.px = p.x; p.py = p.y; p.ph = p.h; if (p.free) { this.fly(p); continue; }
-      if (p.tgt) { const t = p.tgt, ty = this.hAt(t.x, t.y) + (t.isBuilding ? 2.4 : 1.2) + t.high, dx = t.x - p.x, dy = t.y - p.y, L = Math.hypot(dx, dy), s = p.speed * DT;
-        if (p.own) { if (!t.alive || Math.hypot(t.x - p.tx, t.y - p.ty) > 1.5) { p.tgt = null; p.free = true; this.fly(p); continue; } p.tx = t.x; p.ty = t.y; p.dx = dx / L; p.dy = dy / L; p.dh = (ty - p.h) / L; p.left = Math.max(0, p.left - s); }          // Whoever it was meant for has fallen, or is suddenly somewhere else: it flies on the way it was going. Nobody walks away from it
-        if (L <= s + t.radius * .5) { p.dead = true; if (p.attack) this.strike(p.src, t, p.dmg, p.crit, p.elem); else if (t.alive && t.wave <= 0) Ab.projHit(this, p, t); } else { p.h += (ty - p.h) * s / L; p.x += dx / L * s; p.y += dy / L * s; } if (!t.alive) p.dead = true; continue; }
+      if (p.tgt) { const t = p.tgt, W = p.own && t.isBuilding ? shell(t) : 0, ty = this.hAt(t.x, t.y) + (p.up ?? (t.isBuilding ? 2.4 : 1.2)) + t.high, dx = t.x - p.x, dy = t.y - p.y, L = Math.hypot(dx, dy), s = p.speed * DT;
+        if (p.own) { if (!t.alive || Math.hypot(t.x - p.tx, t.y - p.ty) > 1.5) { p.tgt = null; p.free = true; this.fly(p); continue; } p.tx = t.x; p.ty = t.y; p.dx = dx / L; p.dy = dy / L; p.dh = (ty - p.h) / Math.max(L - W, .5); p.left = Math.max(0, p.left - s); }          // Whoever it was meant for has fallen, or is suddenly somewhere else: it flies on the way it was going. Nobody walks away from it
+        if (L <= s + (W || t.radius * .5)) { p.dead = true; if (W) { const k = Math.max(0, 1 - W / L); p.x += dx * k; p.y += dy * k; p.h = ty; } if (p.attack) this.strike(p.src, t, p.dmg, p.crit, p.elem, p); else if (t.alive && t.wave <= 0) Ab.projHit(this, p, t); } else { p.h += (ty - p.h) * s / (L - W); p.x += dx / L * s; p.y += dy / L * s; } if (!t.alive) p.dead = true; continue; }
       p.x += p.dx * p.speed * DT; p.y += p.dy * p.speed * DT; p.left -= p.speed * DT; if (p.grow) p.r += p.grow * p.speed * DT; p.h = this.hAt(p.x, p.y) + 1.1; if (p.left <= 0) p.dead = true; if (p.lit >= 0) Ab.trail(this, p);
       for (const e of this.near(p.x, p.y, p.r)) { if (e.team === p.team && (!p.both || e === p.src) || e.isBuilding || p.hit.has(e.id) || p.dead && !p.pierce || e.wave > 0) continue; p.hit.add(e.id); Ab.projHit(this, p, e); if (!p.pierce) { p.dead = true; break; } }
       if (p.dead && (p.eff === 'fireball' && !p.hit.size || p.lit >= 0)) Ab.projHit(this, p, null);

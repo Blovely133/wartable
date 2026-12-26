@@ -25,7 +25,7 @@ The rules use Lab as in a colour picker: L brightness 0 to 100, C strength of co
 - Every material has three tones, dark, middle and light. The old paint decides which place gets which, so the drawing stays; only the steps are new.
 - Every fighter keeps one large part below L 22 and one above L 45. A first version of these rules was prettier and wrong: enemies could be told from the ground worse than before.
 - Colour strong enough to be noticed (C above 40) covers less than a tenth of anybody.
-Left as painted because they already are what the player wants: Solenne, Garrun, Sable, the thorn boar, Mossback, the badger knight and the hexer. New ground, woods or buildings can be painted in the
+Left as painted because they already are what the player wants: Solenne, Garrun, Sable, the thorn boar, Mossback, the badger knight, the hexer and the two catapults, which were painted in this tone from the start. New ground, woods or buildings can be painted in the
 right tone from the start. Then this must not run over them as well: write the numbers of their layers into ASIS, or, when the whole map of the ground is painted anew, take `macro` out of LAND.
 """
 import paths as _P
@@ -300,19 +300,12 @@ def acolyte(f):
 def husk(f):
     g = f.R(h=(98, 130), c=(30, 120)); f.paint(g, ('#20270e', '#5f6931', '#a3a960'), .92, .3); f.wear(g, 4, (.03, .03, .03), 3); f.paint(f.R(h=(66, 97), c=(34, 110), where=f.y > 1.0), ('#30260f', '#6a592d', '#a5925a'), .7, .4)
     v = f.R(h=(300, 345), c=(16, 90)); f.paint(v, ('#130b17', '#2f1c33', '#604464'), .92, .25); f.wear(v, 4, (.03, .09, .03), 5); e = f.R(h=(300, 340), c=(40, 140), glow=True)*f.glow; f.L -= 8*e; f.tone(e, C=.85)
-def siege(f, sun):
-    """the only one whose alpha changes: the ball was one bright lamp and becomes a dark crust with glowing cracks"""
-    b = f.glow; q = f.pos/.055; crack = np.minimum(np.abs(n3(q, 3)-.5), np.abs(n3(q*1.7+3, 4)-.5))*2; hot = smooth(.22, .03, crack); lo, hi = (hexlab('#2f2118'), hexlab('#ffb640')) if sun else (hexlab('#241a2c'), hexlab('#c98cff')); c = lo+(hi-lo)*hot[..., None]
-    f.L, f.a, f.b = f.L*(1-b)+c[..., 0]*b, f.a*(1-b)+c[..., 1]*b, f.b*(1-b)+c[..., 2]*b; f.al = np.where(b > .5, 20+235*hot, f.al)
-    if sun: f.paint(f.R(h=(55, 80), c=(18, 52), l=(15, 75)), ('#2a1d13', '#6a4b31', '#a58257'), .75, .3); f.paint(f.R(h=(78, 100), c=(38, 110)), BRASS, .8); f.paint(f.R(h=(180, 240), c=(14, 90)), ('#142a2c', '#355b5e', '#7a9a94'), .9)
-    else: f.paint(f.R(h=(290, 340), c=(4, 26), l=(8, 60)), ('#17141a', '#443b45', '#80737a'), .8, .2); f.paint(f.R(h=(290, 325), c=(30, 120)), ('#1a1026', '#47306a', '#7f669f'), .9)
-    f.wear(f.R(), 4, (.05, .05, .05), 8)
 def treeling(f):
     leaf = f.R(h=(25, 145), c=(30, 140), where=(f.y > 1.0)); f.tone(leaf, C=.58, L=.66, cap=38); f.tone(f.R(h=(98, 140), c=(24, 90), where=f.y <= 1.0), C=.7, L=.82); e = f.R(h=(110, 160), c=(40, 140), glow=True)*f.glow; c = hexlab('#e2963a'); f.a, f.b, f.L = f.a*(1-e)+c[1]*e, f.b*(1-e)+c[2]*e, f.L*(1-e)+(f.L*.35+c[0]*.60)*e
 def fenmaw(f):
     """he is what the player wants already. Only worn, lighter edges beside the glowing cracks, and drier moss"""
     lava = np.uint8(f.glow > .5); d = cv2.distanceTransform(1-lava, cv2.DIST_L2, 5)*2048/f.img.shape[0]; dark = f.R(c=(0, 14), l=(0, 34)); f.L += dark*(11*smooth(4, 9, d)*smooth(26, 11, d)+5*(n3(f.pos/.06, 3)-.4)); f.tone(f.R(h=(100, 135), c=(24, 90)), C=.75, L=.85)
-FIGURES = dict(claudia=claudia, marina=marina, gigi=gigi, wrenna=wrenna, tamaya=tamaya, maelis=maelis, rowan=rowan, zeus=zeus, cindra=cindra, acolyte=acolyte, husk=husk, siege_sun=lambda f: siege(f, True), siege_dusk=lambda f: siege(f, False), treeling=treeling, fenmaw=fenmaw)
+FIGURES = dict(claudia=claudia, marina=marina, gigi=gigi, wrenna=wrenna, tamaya=tamaya, maelis=maelis, rowan=rowan, zeus=zeus, cindra=cindra, acolyte=acolyte, husk=husk, treeling=treeling, fenmaw=fenmaw)
 LAND = dict(tiles=tiles, macro=macro, nature=nature, builds=builds)
 ASIS = dict(tiles=(), nature=(), builds=())          # layers that were painted in this tone from the start, counted from 0. The rule leaves them alone: a new Heart or tower belongs here, or it would be toned twice
 

@@ -36,6 +36,7 @@ const { b, p } = await open({ w: 480, h: 480 }), rows = await p.evaluate(async h
     scene('the second life when Old Fenmaw falls', 6, (k, S, u, foe, at) => { if (k === 20) S.damage(u, S.boss = S.neutral(6, ...at, -2), 1e6, 2); });
     scene('falling with it and rising', 8, (k, S, u) => { if (k === 20) { u.twiceT = 300; S.damage(null, u, 1e6, 2); } });
     scene('an enemy who does the same', 8, (k, S, u, foe, at) => { if (k === 20) { put(foe, at); foe.twiceT = 300; } if (k === 90) S.damage(u, foe, 1e6, 2); });
+    scene('a tower that falls three paces from you', 5, (k, S, u) => { const b = S.builds.find(b => b.team === 1 && b.kind === 7); if (k === 0) { put(u, [b.x - 3 * q, b.y + 3 * q]); u.hp = u.maxhp = 1e5; } if (k === 40) S.kill(null, b); });
     let blows = 0; const angry = (k, S, u, at) => { if (k === 20) { u.hp = u.maxhp = 1e5; S.boss = S.neutral(6, ...at, -2); blows = 0; } if (k > 20) { S.boss.target = u; blows = Math.max(blows, S.boss.sn | 0); } };
     scene('Old Fenmaw roars, and his fists come down on you', 13, (k, S, u, foe, at) => angry(k, S, u, at), true); if (blows < 2) out.at(-1).no = 'he struck ' + blows + ' times';
     scene('his fists, seen from outside the ring', 13, (k, S, u, foe, at) => { angry(k, S, u, at); if (k > 20) { S.boss.x = S.boss.px = -20 + 8 * q; S.boss.y = S.boss.py = 20 - 8 * q; const o = S.heroes.find(e => e !== u && e.team === u.team); o.stun = 9; o.hp = o.maxhp = 1e5; put(o, [S.boss.x + 2, S.boss.y]); S.boss.target = o; } }, true); if (blows < 2) out.at(-1).no = 'he struck ' + blows + ' times'; return out;
