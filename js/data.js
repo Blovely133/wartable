@@ -22,7 +22,7 @@ export const HEROES = [
       { name: 'Stoneskin', aim: SELF, range: 0, r: 0, mana: [70, 75, 80, 85], cd: [18, 16, 14, 12], v: [160, 260, 360, 460], desc: 'A shell of rock absorbs damage for 6 seconds.' },
       { name: 'Worldbreaker', aim: SELF, range: 0, r: 7.5, mana: [150, 200, 250], cd: [90, 75, 60], v: [200, 330, 460], v2: [1.6, 2.1, 2.6], desc: 'Shatter the ground around you, stunning every enemy nearby.' }] },
   { key: 'wrenna', name: 'Wrenna', title: 'the Longshot', role: 'Carry · Ranged', blurb: 'Fragile early, terrifying late. Stay at the edge of the fight.', lane: 'side', color: [.8, 1.3, .5],
-    main: 'agi', at: [19, 22, 15], up: [2, 2.9, 1.7], dmg: 23, arm: -1.5, rng: 10.5, ms: 5.7, ps: 28, build: [0, 1, 5, 13, 9, 20, 6], skills: [0, 2, 0, 1, 0, 3, 0, 2, 2, 2, 1, 3, 1, 1, 3],
+    main: 'agi', at: [19, 22, 15], up: [2, 3.1, 1.7], dmg: 27, arm: -1.5, rng: 10.5, ms: 5.7, ps: 28, build: [0, 1, 5, 13, 9, 20, 6], skills: [0, 2, 0, 1, 0, 3, 0, 2, 2, 2, 1, 3, 1, 1, 3],
     tal: [[['+20 damage', { dmg: 20 }], ['+180 health', { hp: 180 }]], [['+25% attack speed', { as: .25 }], ['-2 s Tumble cooldown', { s: 1, cd: -2 }]], [['+90 attack range', { rng: 1.5 }], ['+100 Piercing Shot damage', { s: 0, v: 100 }]], [['+20% lifesteal', { ls: .2 }], ['+40 Rain of Arrows damage', { s: 3, v: 40 }]]],
     ab: [
       { name: 'Piercing Shot', aim: DIR, range: 19, r: 1, mana: [70, 80, 90, 100], cd: [10, 9, 8, 7], v: [100, 170, 240, 310], desc: 'One arrow through everything in its path.' },
@@ -102,12 +102,12 @@ export const HEROES = [
       { name: 'Revision', aim: DIR, range: [11, 13.3, 15.7, 18], r: 3.4, mana: [70, 65, 60, 55], cd: [16, 14, 12, 10], v: [70, 125, 180, 235], v2: [1.5, 1.5, 1.5, 1.5], desc: 'Blink away, farther with every rank. The you that stayed behind bursts a moment later and slows.' },
       { name: 'Not the Ending', aim: SELF, range: 0, r: 10, mana: [180, 240, 300], cd: [110, 95, 80], v: [150, 250, 350], v2: [3, 4, 5], desc: 'For a few seconds no hero near you can fall. Then all of them are healed.' }] },
   { key: 'rowan', name: 'Rowan', title: 'the Grove Shepherd', role: 'Summoner · Traveller', blurb: 'Wherever a root grows he can be there. He never comes alone.', lane: 'side', color: [1.15, 1.2, .35],
-    main: 'all', at: [22, 18, 21], up: [2.7, 2, 2.5], dmg: 24, arm: 0, rng: 10, ms: 5.9, ps: 24, build: [0, 1, 12, 5, 13, 22, 2], skills: [2, 1, 2, 0, 2, 3, 2, 0, 0, 0, 1, 3, 1, 1, 3],
+    main: 'all', at: [19, 18, 21], up: [2.3, 2, 2.5], dmg: 24, arm: 0, rng: 10, ms: 5.9, ps: 24, build: [0, 1, 12, 5, 13, 22, 2], skills: [2, 1, 2, 0, 2, 3, 2, 0, 0, 0, 1, 3, 1, 1, 3],
     tal: [[['+20 damage', { dmg: 20 }], ['+200 health', { hp: 200 }]], [['+0.8 s Bramble Ring', { s: 0, v2: .8 }], ['+25% attack speed', { as: .25 }]], [['+150 Treeling health', { s: 2, v3: 150 }], ['-8 s Rootwalk cooldown', { s: 1, cd: -8 }]], [['+10 Treeling damage', { s: 2, v2: 10 }], ['+5 White Stag leaps', { s: 3, v2: 5 }]]],
     ab: [
       { name: 'Bramble Ring', aim: POINT, range: 11, r: 2.2, mana: [85, 95, 105, 115], cd: [13, 12, 11, 10], v: [60, 110, 160, 210], v2: [2, 2.5, 3, 3.5], desc: 'Thorns shoot up in a ring. Enemies inside are caught and cannot walk out.' },
       { name: 'Rootwalk', aim: MAP, range: 0, r: 0, mana: [50, 50, 50, 50], cd: [50, 40, 30, 20], v: [3, 3, 3, 3], desc: 'Point anywhere on the map. Three seconds later you are there, and so are the trees beside you.' },
-      { name: 'Wake the Grove', aim: SELF, range: 0, r: 0, mana: [90, 100, 110, 120], cd: [42, 38, 34, 30], v: [2, 3, 4, 5], v2: [18, 23, 28, 33], v3: [320, 410, 500, 590], desc: 'Young trees wake and fight at your side for 40 seconds. Leave them, and they march down the lane.' },
+      { name: 'Wake the Grove', aim: SELF, range: 0, r: 0, mana: [90, 100, 110, 120], cd: [42, 38, 34, 30], v: [2, 3, 4, 5], v2: [15, 19, 23, 27], v3: [260, 330, 400, 470], desc: 'Young trees wake and fight at your side for 40 seconds. Leave them, and they march down the lane.' },
       { name: 'White Stag', aim: SELF, range: 0, r: 0, mana: [175, 235, 295], cd: [90, 75, 60], v: [115, 160, 205], v2: [10, 13, 16], desc: 'A shining stag leaps from enemy to enemy across the whole map and strikes harder each time.' }] },
   // alone: no bot is ever dealt him. might: the one number for how much he hurts, by his powers and by what his bolts add. His healing, the hold of the stone hands and the life of the whirlwind do not follow it
   { key: 'bones', name: 'Bonaventure', title: 'the Fourfold Hand', role: 'Mage · Elements', blurb: 'Four elements burned him to the bone. So he had better gloves made.', lane: 'mid', alone: true, might: .8, color: [1.25, 1.05, .75],
@@ -145,12 +145,12 @@ export const ITEMS = [
   { name: "Winter's Tooth", cost: 2400, row: 1, s: { dmg: 22, hp: 220 }, d: 'blows that chill', p: 'frost', e: { slow: .2, t: 1.5 }, by: e => ['Cold bite', 'every blow', `Whoever you strike walks ${pc(e.slow)} slower for ${e.t} seconds.`] },
   { name: 'Storm Cord', cost: 2600, row: 1, s: { dmg: 20, as: .25 }, d: 'blows that leap on', p: 'storm', e: { every: 3, n: 4, gap: 6, dmg: 45, lvl: 5 }, by: (e, s, u) => ['Leaping spark', `every ${e.every}rd blow`, `It leaps on as lightning, ${e.n} enemies at most, the one you strike included: ${u ? `${e.dmg + e.lvl * u.level} damage at your level.` : `${e.dmg} damage, and ${e.lvl} more for each of your levels.`}`] },
   { name: 'Spellflint', cost: 2100, row: 2, s: { int: 14, hp: 200 }, d: 'powers load your next blow', p: 'flint', e: { dmg: 50, int: .5, t: 6, most: 3 }, by: (e, s, u) => ['Struck spark', `${e.most} at most`, `Every power loads a bolt for your next blow: ${u ? `${Math.round(e.dmg + e.int * (u.int + (u.does.has('flint') ? 0 : s.int)))} damage with your intelligence.` : `${e.dmg} damage, and ${pc(e.int)} of your intelligence.`} It keeps for ${e.t} seconds.`] },
-  { name: 'Wind-Up Frog', cost: 2200, row: 4, s: { hp: 200, ms: .25 }, d: 'jumps with you', p: 'frog', e: { far: 15, pause: 15, hurt: 3 }, by: (e, s, u, how) => ['Leap', `every ${e.pause} s`, `${how || 'Press it'}, and you are ${far(e.far)} further on. Not within ${e.hurt} seconds of being hurt by a hero.`] },
+  { name: 'Wind-Up Frog', cost: 2200, row: 4, s: { hp: 200, ms: .25 }, d: 'jumps with you', p: 'frog', e: { far: 20, pause: 15, hurt: 3 }, by: (e, s, u, how) => ['Leap', `every ${e.pause} s`, `${how || 'Press it'}, and you are ${far(e.far)} further on. Not within ${e.hurt} seconds of being hurt by a hero.`] },
   { name: 'Scorched Tome', cost: 2600, row: 2, s: { int: 16, hp: 250 }, d: 'powers that burn on', p: 'burn', e: { part: .02, t: 4, most: 100 }, by: e => ['Slow fire', 'every power', `Whoever your powers hurt burns on for ${e.t} seconds: ${+(e.part * 100).toFixed(1)}% of their health in each, ${e.most} at most.`] },
   { name: 'Urchin Shell', cost: 2100, row: 3, s: { arm: 7, hp: 300 }, d: 'thorns', p: 'thorns', e: { part: .25 }, by: e => ['Thorns', 'always', `Whoever hurts you feels ${pc(e.part)} of it. So do beasts and creeps.`] },
   { name: 'Stoic Idol', cost: 2100, row: 3, s: { hp: 350, mr: .15 }, d: 'swallows a power', p: 'idol', e: { pause: 18 }, by: e => ['Unmoved', `every ${e.pause} s`, 'Swallows the next power an enemy hero strikes you with, all of it: damage, stun and slow.'] },
   { name: 'Stubborn Candle', cost: 2600, row: 3, s: { hp: 350, hpr: 3 }, d: 'one death does not count', p: 'candle', e: { t: 2.5, part: .1, pause: 165 }, by: e => ['Last flicker', `every ${e.pause} s`, `The blow that should fell you does not. Nothing can for ${e.t} seconds, and then you get back ${pc(e.part)} of your health.`] },
-  { name: 'Owl Lantern', cost: 1000, row: 4, s: { hp: 150, mpr: 1 }, d: 'finds the hidden', p: 'owl', e: { r: 12, gold: 60 }, by: e => ['Owl eyes', 'always', `Your side sees whoever hides within ${far(e.r)} of you. ${e.gold} gold for every hero you help to fell.`] },
+  { name: 'Owl Lantern', cost: 1000, row: 4, s: { hp: 150, mpr: 1 }, d: 'shows the invisible', p: 'owl', e: { r: 12, gold: 60 }, by: e => ['Owl eyes', 'always', `Your side sees the invisible within ${far(e.r)} of you, but not through a wood. ${e.gold} gold for every hero you help to fell.`] },
   { name: 'Lifeboat Bell', cost: 1800, row: 4, s: { arm: 3, hpr: 3, mpr: 1.5 }, d: 'heals friends', p: 'bell', e: { under: .35, r: 14, heal: 120, lvl: 8, pause: 40 }, by: (e, s, u) => ['Mercy', `every ${e.pause} s`, `When you or a friend within ${far(e.r)} is hurt below ${pc(e.under)}, all of you there get ${u ? `${e.heal + e.lvl * u.level} health at your level.` : `${e.heal} health, and ${e.lvl} more for each of your levels.`}`] },
   { name: "Captain's Banner", cost: 2200, row: 4, s: { str: 8, hp: 200, arm: 3 }, d: 'your side hits harder', p: 'banner', e: { r: 14, hero: .08, soldier: .2, wall: .35 }, by: e => ['To me!', 'always', `Your side hits harder within ${far(e.r)} of you: heroes by ${pc(e.hero)}, creeps by ${pc(e.soldier)}, and creeps at walls by ${pc(e.wall)}.`] },
   { name: "Braggart's Chain", cost: 2400, row: 4, s: { str: 10, agi: 10, int: 10 }, d: 'grows', p: 'chain', e: { all: 2, most: 5, pay: 40 }, by: e => ['One more link', `${e.most} at most`, `Every hero you help to fell adds ${e.all} to each of them. Fall, and half of it breaks: ${e.pay} gold a link for whoever did it.`] },
@@ -213,11 +213,13 @@ export const GOLD = { start: 625, near: 1 / 3, fall: 100, level: 10, first: 135,
 export const COLD = { hurt: 5, wait: 10 };
 /** what ending a run of n kills brings on top, from three on: gold for the last blow, and experience to share for each level of the fallen */
 export const RUN = n => { const k = Math.min(n, 10); return n < 3 ? [0, 0] : [5 * k * (k + 1), 1.25 * k * k - 2.5 * k + 10]; };
-/** The buildings: health, damage, how deep in they stand, armour, and the gold for everybody on the side that takes one and on top for the last blow. Barracks are worth the most, for they make all soldiers on that road stronger */
-export const WALLS = { tower1: [1800, 90, 1, 12, 95, 130], tower2: [2500, 172, 2, 16, 130, 160], tower3: [2600, 172, 3, 21, 190, 220], rax: [2200, 0, 3, 15, 290, 255], core: [4500, 0, 4, 23, 0, 0], fountain: [9999, 700, 0, 10, 0, 0] };
+/** The buildings: health, damage, how deep in they stand (tier), armour, and the gold for everybody on the side that takes one and on top for the last blow. tower4: the two at the heart. sword and bow: the two barracks of a lane, each makes the enemy's soldiers of its own kind stronger when it falls */
+export const WALLS = { tower1: [1800, 90, 1, 12, 95, 130], tower2: [2500, 172, 2, 16, 130, 160], tower3: [2500, 172, 3, 16, 160, 190], tower4: [2600, 172, 4, 21, 190, 220], sword: [2200, 0, 3, 15, 165, 130], bow: [1300, 0, 3, 9, 125, 125], core: [4500, 0, 4, 23, 0, 0], fountain: [9999, 700, 0, 10, 0, 0] };
 /** how many seconds the fallen are away, by their level. It jumps where the last power grows, and late in a match it is long enough to lose a tower or two */
 const TIMES = [12, 15, 18, 21, 24, 26, 28, 30, 32, 34, 36, 44, 46, 48, 50, 52, 54, 65, 70, 75, 80, 85, 90, 95, 100];
 export const AWAY = level => CLOCK.away * TIMES[Math.min(level, TIMES.length) - 1];
+/** Soldiers once the enemy has lost the barracks of their kind in that lane, and once he has lost all six: so many times the health, so many times the blow, more armour, and the part of their gold and of their experience that is left */
+export const STRONG = { [K.MELEE]: [[1.3, 1.9, 1, .6, .45], [2.1, 3.9, 1, .55, .45]], [K.RANGED]: [[1.6, 1.8, 1, .5, .35], [2.8, 4, 1, .5, .35]] };
 /** What is left of a blow when it meets a building: catapults are made for it, soldiers who throw are not. powers: what is left of a hero's powers there */
 export const WALL = { [K.HERO]: .5, [K.MELEE]: .7, [K.RANGED]: .35, [K.SIEGE]: 2.5, powers: .3 };
 /** What is left of a soldier's blow when it meets a hero: least of all from those who throw, all of it from a catapult */
@@ -228,6 +230,23 @@ export const PACE = 60;
 export const DASH = [1, 1, 2, -1, 0, 1, -1, 2, 2, -1, 2, 1, 1];
 /** RUSH: how many paces a second those go who charge, roll or dart along the ground, by the number of the hero. LEAP: the same for a leap, and how many seconds it takes at least */
 export const RUSH = { 0: 24, 1: 20, 8: 26 }, LEAP = { speed: 24, least: .45 };
+
+/** The beasts of the woods. kind: what they are to the rules. model, size: whose figure they wear, and so many times as big (room and height go with it). hp, dmg: at the start, and more with every minute. worth: the part of a wave's gold and of its experience that each of them brings, see WAVE. The boar and the Mossback stand in for those whose own bodies are still to come */
+export const BEASTS = {
+  young: { kind: K.BOAR, model: 21, size: .8, name: 'Young Boar', hp: [330, 12], dmg: [18, 1], bat: 1.2, armor: 0, mres: 0, worth: [.117, .123] },
+  boar: { kind: K.BOAR, model: 21, size: 1.1, name: 'Thicket Boar', hp: [480, 16], dmg: [22, 1], bat: 1.2, armor: 1, mres: 0, worth: [.157, .177] },
+  mossback: { kind: K.BRUTE, model: 22, size: .9, name: 'Mossback', hp: [920, 30], dmg: [46, 1.7], bat: 1.6, armor: 4, mres: 0, worth: [.3, .36] },
+  elder: { kind: K.BRUTE, model: 22, size: 1.12, name: 'Elder Mossback', hp: [1700, 64], dmg: [62, 2.6], bat: 1.6, armor: 6, mres: .3, worth: [.656, .946] },
+};
+/** The four levels of camps, by the word the map gives them. box: paces from where the beasts stand; as long as anybody is in there no new crew comes. crews: one of them comes at a time, never the same twice running. Each beast with its place: paces towards the mouth of the clearing, paces to the side */
+export const CAMPS = {
+  small: { box: 6, crews: [[['young', -.9, 0], ['young', .7, 1.3], ['young', .7, -1.3]]] },
+  medium: { box: 6, crews: [[['boar', -1, 0], ['boar', .8, 1.6], ['boar', .8, -1.6]], [['boar', 1, 0], ['young', -.2, 1.8], ['young', -.2, -1.8], ['young', -1.4, 0]]] },
+  large: { box: 7, crews: [[['mossback', 0, 0], ['young', .9, 2.1], ['young', .9, -2.1]], [['mossback', 0, 1.4], ['mossback', 0, -1.4]]] },
+  ancient: { box: 9, crews: [[['elder', 0, 0], ['boar', 1.1, 2.4], ['boar', 1.1, -2.4]], [['elder', 0, 1.2], ['mossback', .6, -1.8]]] },
+};
+/** how near a hero may come before the beasts of a camp wake by themselves, in paces, and how many seconds they growl before they come */
+export const WAKE = 4, GROWL = .8;
 
 /** Old Fenmaw's slam. r: how far it reaches from his middle, in paces: the ring on the ground is drawn just there. warn: seconds from the ring to the blow. first and every: seconds from waking up to his first ring, and from one ring to the next. dmg, and how much more of it with every second of the match. stun: seconds. ROAR: how long he stands and roars */
 export const SLAM = { r: 6.3, warn: .9, first: .5, every: 5.4, dmg: 90, more: .08, stun: .5 }, ROAR = 1.2;
@@ -249,8 +268,8 @@ export const U = .7;
 export const CAST = ['garrun', 'wrenna', 'cindra', 'maelis', 'sable', 'solenne', 'tamaya', 'footman', 'acolyte', 'husk', 'priest', 'siege_sun', 'siege_dusk', , , , , , , , , 'boar', 'brute', 'fenmaw', 'zeus', 'claudia', 'marina', 'gigi', 'rowan', 'bones']; CAST[60] = 'treeling';
 /** buildings by their model number */
 export const BUILD = { 13: 'tower_sun', 14: 'tower_dusk', 15: 'rax_sun', 16: 'rax_dusk', 17: 'core_sun', 18: 'core_dusk', 19: 'fountain_sun', 20: 'fountain_dusk' };
-/** how tall they stand, in metres (see sizes.js). grown: soldiers whose enemy has lost the barracks of their lane are larger than the others, to every eye and every throw */
-export const TALL = SIZES.tall, grown = u => u.tier === 1 && u.isCreep ? SIZES.strong : 1;
+/** how tall they stand, in metres (see sizes.js). grown: strong soldiers are larger than the others, and beasts have a size of their own, to every eye and every throw */
+export const TALL = SIZES.tall, grown = u => (u.size || 1) * (u.tier > 0 && u.isCreep ? u.tier > 1 ? SIZES.strongest : SIZES.strong : 1);
 export const tall = u => (TALL[CAST[u.model] || BUILD[u.model]] || 2) * grown(u);
 /** How wide somebody is to a throw, in paces from their middle. Slimmer than the room they take up among others: a throw hits the body you see, not the air beside it */
 export const girth = u => u.radius * (u.isBuilding ? .95 : .68);

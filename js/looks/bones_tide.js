@@ -11,7 +11,7 @@ const SEA = [.30, .95, .88], PALE = [.70, .80, .78], DUST = [.76, .67, .53], HAZ
 const v1 = V(), v2 = V(), v3 = V();
 
 /** the ground below a place, in paces, as the decals find it: in first person every point stands on the hills, on the war table the whole thing lies level */
-const LIE = /* glsl */`uniform highp sampler2D hMap; float gh(vec2 p){ return max(texture2D(hMap, (p + 75.5) / 151.).r / .7, -.79); }\n`;
+const LIE = /* glsl */`uniform highp sampler2D hMap; uniform float worldR; float gh(vec2 p){ return max(texture2D(hMap, (p + worldR + .5) / (2. * worldR + 1.)).r / .7, -.79); }\n`;
 // ---------------------------------------------------------------- water
 /** Heavy sea in a few broad strokes: nearly black where one looks straight into it, jade where light comes through (thin), and lace of foam on it. f: where on the water, across and along the way it runs, in paces, and how near your eyes it is: there the lace is fine, for broad stripes that run past would flicker. foam: how much of it breaks there. rock: a picture of cracks (hands.js): foam tears just so. a: how much one sees of the clear water, and of the foam */
 const DEEP = /* glsl */`const vec3 SUN = vec3(-.601, .621, .501);
@@ -162,7 +162,7 @@ const stone = () => { const g = new THREE.IcosahedronGeometry(.5, 0), P = g.attr
 /** a mesh whose copies are told apart by `rows` of numbers, `slots` times four for each. fresh: they are said anew in every picture */
 function copies(board, geo, slots, rows, name, [vs, fs], order, own, opt, fresh = false) {
   const g = new THREE.InstancedBufferGeometry(); if (geo.index) g.index = geo.index; for (const k in geo.attributes) g.setAttribute(k, geo.attributes[k]); const b = new THREE.InstancedInterleavedBuffer(new Float32Array(rows), slots * 4); if (fresh) b.setUsage(THREE.DynamicDrawUsage); for (let i = 0; i < slots; i++) g.setAttribute('i' + 'ABC'[i], new THREE.InterleavedBufferAttribute(b, 4, i * 4)); g.instanceCount = rows.length / slots / 4; const s = board.spells;
-  const m = new THREE.Mesh(g, new THREE.ShaderMaterial({ name, uniforms: { clip: G.clip, time: G.time, near: s.near, map: s.map, hMap: G.hMap, lightMap: W.lightMap, ...own }, vertexShader: HEAD + vs, fragmentShader: HEAD + fs, ...opt })); m.frustumCulled = false; m.matrixAutoUpdate = false; m.renderOrder = order; m.visible = false; board.add(m); m.b = b; return m;
+  const m = new THREE.Mesh(g, new THREE.ShaderMaterial({ name, uniforms: { clip: G.clip, time: G.time, near: s.near, map: s.map, hMap: G.hMap, worldR: G.worldR, lightMap: W.lightMap, ...own }, vertexShader: HEAD + vs, fragmentShader: HEAD + fs, ...opt })); m.frustumCulled = false; m.matrixAutoUpdate = false; m.renderOrder = order; m.visible = false; board.add(m); m.b = b; return m;
 }
 const strip = (n, m) => { const P = [], I = []; for (let i = 0; i <= n; i++) for (let j = 0; j <= m; j++) { P.push(i / n, j / m * 2 - 1, 0); if (i < n && j < m) { const a = i * (m + 1) + j; I.push(a, a + m + 1, a + 1, a + 1, a + m + 1, a + m + 2); } } const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setIndex(I); return g; };
 
@@ -179,7 +179,7 @@ export const look = (L, H) => {
   const bands = copies(B, strip(34, 3), 2, rows, 'storm', BAND, 6, un, { ...clear_, side: THREE.DoubleSide }), solid = copies(B, stone(), 2, bits, 'stormbits', BITS, 0, un, {}), PB = rows.length / 8 / MANY, PS = bits.length / 8 / MANY;
   const waves = [], storms = []; let until = 0;
   /** can your side see this spot? */
-  const lit_ = (x, y) => { const m = L.me, s = L.S.sim; return !m || s.winner >= 0 || !!s.vis[m.team][clamp((y + 60) / 1.875 | 0, 0, 63) * 64 + clamp((x + 60) / 1.875 | 0, 0, 63)]; };
+  const lit_ = (x, y) => { const m = L.me, s = L.S.sim; return !m || s.winner >= 0 || s.plain({ x, y }, m.team); };
   const ground = (x, z) => B.hAt(x, z), feel = u => { if (u === L.me) { L.buzz('right', .7, 160); L.buzz('left', .7, 160); } };
   /** n drops thrown up round (x, y, z): out and up, how fast. dir, fan: mostly one way */
   const splash = (x, y, z, { n = 12, r = .4, out = 3, up = 5, size = .09, pale = .6, life = 1.3, dir = null, fan = 1 } = {}) => { let q; n = Math.ceil(n * 2 * L.much(x, z)); for (let i = 0; i < n; i++) { const a = dir ? Math.atan2(dir[1], dir[0]) + rnd(-fan, fan) : rnd(0, 6.283), s = Math.cos(a), c = Math.sin(a), R = r * Math.sqrt(Math.random()), X = x + s * R, Z = z + c * R, o = out * rnd(.3, 1.15), v = up * rnd(.4, 1.1), T = v / 6.5; drops.add(L.now + life + .1, X, y + .05, Z, L.now + rnd(0, .06), s * o, v, c * o, life, ground(X + s * o * T, Z + c * o * T), size * (.20 + .28 * (q = Math.random() ** 2.4)), clamp(pale * 1.5 - 1.6 * q + rnd(-.3, .3)), 0); } };

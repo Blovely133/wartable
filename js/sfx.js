@@ -9,7 +9,7 @@ export const MIX = {
   dagger_throw: [-10, .06, 5, .04], dagger_hit: [-9, .05, 6, .035], dagger_draw: [-22, .10, 2, .03], spark_shot: [-9, .07, 5, .05], spark_hit: [-9, .06, 5, .06], bolt_throw: [-9, .07, 5.5, .04], bolt_hit: [-8, .06, 6, .04], hit_flesh: [-14, .07, 4, .07], hit_armor: [-16, .07, 4, .06], hit_crit: [-8, .10, 6, .03],
   // creeps, beasts, war machines
   creep_sword: [-18, .10, 3.5, .07], creep_magic: [-18, .12, 3.5, .06], creep_death_a: [-15, .12, 4, .06], creep_death_b: [-15, .12, 4, .06], siege_fire: [-9, .25, 7, .05], siege_hit: [-9, .20, 7, .06], boar_attack: [-14, .22, 4, .07], brute_attack: [-11, .25, 5, .06], brute_hit: [-9, .20, 5.5, .06], brute_death: [-7, .20, 7, .05], boar_death: [-12, .15, 5, .07], boss_claw: [-7, .25, 7, .05], boss_hit: [-6, .20, 7, .05], boss_lift: [-5, .50, 11, .02], boss_roar: [-1, 2, 16, .03, 3], boss_slam: [-3, .4, 10, .04, 4], boss_death: [0, 2, 16, .02, 4],
-  tower_shot: [-9, .10, 8, .04], tower_hit: [-9, .09, 7, .05], tower_fall: [0, .5, 16, .04, 5], heart_fall: [2, 3, 40, 0, 9],
+  beat: [-17, .5, 5, .01], tower_shot: [-9, .10, 8, .04], tower_hit: [-9, .09, 7, .05], tower_fall: [0, .5, 16, .04, 5], heart_fall: [2, 3, 40, 0, 9],
   // abilities
   shockwave: [-5, .1, 7, .03], bull_rush: [-6, .1, 6, .03], stoneskin: [-8, .1, 5, .03], worldbreaker: [1, .1, 11, .02, 5], piercing_shot: [-5, .1, 8, .03], tumble: [-10, .1, 4.5, .05], quickdraw: [-10, .1, 4.5, .03], arrow_rain: [-3, .42, 8, .06], fireball: [-7, .1, 6, .04], fireball_hit: [-3, .1, 8, .04], fire_pillar: [-3, .1, 8, .03], flicker: [-7, .1, 6, .03], meteor_call: [-4, .2, 12, .02], meteor_hit: [2, .2, 15, .02, 6],
   mend: [-6, .1, 6, .02], undertow: [-6, .1, 6, .04], bubble: [-9, .1, 5, .03], monsoon: [-7, 0, 8, 0], shadowstep: [-7, .1, 5, .03], veil: [-11, .1, 4.5, .02], knife_fan: [-7, .1, 6, .04], final_cut: [-3, .1, 7, .02, 3], cloak: [-10, .3, 4, .03], backstab: [-8, .12, 5, .05], smoke_bomb: [-4, .1, 7, .03], lurk: [-13, 1, 3, .08], thorn_note: [-8, .08, 6, .03], blink_out: [-9, .08, 6, .03], blink_in: [-9, .08, 6, .03], high_c: [-4, .1, 9, .02], crescendo: [0, .1, 11, .02, 5],
@@ -33,6 +33,8 @@ const REST = [-9, .06, 5, .04], NONE = {}, MOST = 26, NEAR3D = 6, FAINT = -44, a
 /** what is fetched first when it is not your own hero's */
 const FIRST = [/^(press|touch|denied|hit_|step_|learn|war_horn)/, /^(creep|siege|tower|gold|buy|level|rune|recall|arrive|respawn|self|hero_k|ally|blink)/, /^(?!amb_)/, /./];
 
+/** The beat of a heart is no file: two soft strokes of a deep drum, the second a little lower, as js/places.js lets it swell */
+const beat = c => { const r = c.sampleRate, b = c.createBuffer(1, r * 1.3 | 0, r), d = b.getChannelData(0); for (const [at, f, k] of [[.10, 92, .8], [.68, 74, .6]]) { let p = 0; for (let i = 0, n = r * .6; i < n; i++) { const t = i / r, e = Math.min(1, t / .025) * Math.exp(-t * 9) * Math.min(1, (.6 - t) * 12); p += 6.28319 * f * (1 + .5 * Math.exp(-t * 26)) / r; d[(at * r | 0) + i] += k * e * (Math.sin(p) + .35 * Math.sin(2 * p) + .12 * Math.sin(3 * p)) * .6; } } return b; };
 export class Sfx {
   constructor() {
     Object.assign(this, { list: null, jobs: [], busy: 0, pool: {}, last: {}, live: [], late: [], idle: [[], [], []], held: new Map(), beds: {}, words: {}, said: {}, lines: [], score: {}, tuneN: '', playing: null, ear: { x: 0, y: 0, z: 0 }, size: 1, roll: 1.15, vr: false, warm: 0, talkT: 0, mouth: 0, chat: 0, dk: { v: 0, t: 0 }, who: '', mine: [], muted: false }); try { this.muted = localStorage.getItem('wartable-mute') === '1'; } catch { }
@@ -43,7 +45,7 @@ export class Sfx {
   start() {
     if (this.muted) return; if (this.ctx) { if (this.ctx.state !== 'running') this.ctx.resume(); return; } const C = window.AudioContext || window.webkitAudioContext; if (!C) return; const c = this.ctx = new C(), bus = (to, v = 1) => { const g = c.createGain(); g.gain.value = v; g.connect(to); return g; };
     // Everything meets one fast limiter, so nothing ever clips. Chrome lifts what is quiet by 3.5 dB behind it, and the bus in front takes that back.
-    const l = c.createDynamicsCompressor(); l.threshold.value = -8; l.knee.value = 6; l.ratio.value = 20; l.attack.value = .002; l.release.value = .16; l.connect(c.destination); this.out = bus(l, amp(-3.5)); this.fx = bus(this.out); this.voice = bus(this.out); this.bed = bus(this.out); this.amb = bus(this.bed); this.music = bus(this.bed); slow(c.listener); if (this.vr) this.warmUp(); this.fill();
+    const l = c.createDynamicsCompressor(); l.threshold.value = -8; l.knee.value = 6; l.ratio.value = 20; l.attack.value = .002; l.release.value = .16; l.connect(c.destination); this.out = bus(l, amp(-3.5)); this.fx = bus(this.out); this.voice = bus(this.out); this.bed = bus(this.out); this.amb = bus(this.bed); this.music = bus(this.bed); slow(c.listener); this.pool.beat = [{ b: beat(c), db: 0 }]; if (this.vr) this.warmUp(); this.fill();
   }
   mute(on) {
     this.muted = on; try { localStorage.setItem('wartable-mute', on ? '1' : '0'); } catch { } const c = this.ctx; if (!on) { this.start(); if (c) { this.out.gain.setTargetAtTime(amp(-3.5), c.currentTime, .05); this.fill(); } return; } if (!c) return;

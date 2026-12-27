@@ -14,7 +14,7 @@ const ME = HEROES.findIndex(h => h.key === 'bones'), TONE = [[1.5, .55, .14], [.
 class Flock {
   constructor(board, most, geo, slots, name, [vs, fs], order, own = {}, solid = false) {
     const g = this.g = new THREE.InstancedBufferGeometry(); g.index = geo.index; for (const k in geo.attributes) g.setAttribute(k, geo.attributes[k]); const w = this.w = slots * 4, b = this.b = new THREE.InstancedInterleavedBuffer(new Float32Array(most * w), w).setUsage(THREE.DynamicDrawUsage); for (let i = 0; i < slots; i++) g.setAttribute('i' + 'ABCD'[i], new THREE.InterleavedBufferAttribute(b, 4, i * 4)); g.instanceCount = 0;
-    const s = board.spells; this.m = new THREE.Mesh(g, new THREE.ShaderMaterial({ name, uniforms: { clip: G.clip, time: G.time, near: s.near, map: s.map, hMap: G.hMap, lightMap: W.lightMap, ...own }, vertexShader: HEAD + vs, fragmentShader: HEAD + fs, side: THREE.DoubleSide, ...(solid ? {} : { transparent: true, depthWrite: false, ...SOFT }) })); this.m.frustumCulled = false; this.m.matrixAutoUpdate = false; this.m.renderOrder = order; board.add(this.m); this.most = most; this.n = 0;
+    const s = board.spells; this.m = new THREE.Mesh(g, new THREE.ShaderMaterial({ name, uniforms: { clip: G.clip, time: G.time, near: s.near, map: s.map, hMap: G.hMap, worldR: G.worldR, lightMap: W.lightMap, ...own }, vertexShader: HEAD + vs, fragmentShader: HEAD + fs, side: THREE.DoubleSide, ...(solid ? {} : { transparent: true, depthWrite: false, ...SOFT }) })); this.m.frustumCulled = false; this.m.matrixAutoUpdate = false; this.m.renderOrder = order; board.add(this.m); this.most = most; this.n = 0;
   }
   put(...v) { if (this.n < this.most) this.b.array.set(v, this.n++ * this.w); }
   /** warm: drawn, empty, although there is nothing to show, so that it is ready when it is wanted */
@@ -78,7 +78,7 @@ void main(){ float n = texture2D(map, vec2(vT.x * .8 - time * .9 + vK.y, vT.y * 
 #include <colorspace_fragment>
 }`];
 // ---------------------------------------------------------------- the ground breaks open: dark before the clap, full of embers where the fist has burst
-const RIFT = [/* glsl */`attribute vec4 iA, iB, iC; uniform highp sampler2D hMap; varying vec2 vT; varying vec3 vW; flat varying vec4 vK; flat varying vec4 vQ; float gh(vec2 p){ return max(texture2D(hMap, (p / .7 + 75.5) / 151.).r, -.55); }
+const RIFT = [/* glsl */`attribute vec4 iA, iB, iC; uniform highp sampler2D hMap; uniform float worldR; varying vec2 vT; varying vec3 vW; flat varying vec4 vK; flat varying vec4 vQ; float gh(vec2 p){ return max(texture2D(hMap, (p / .7 + worldR + .5) / (2. * worldR + 1.)).r, -.55); }
 void main(){ // iA: the middle, and how far it reaches. iB: a line it follows and how much more it opens along it; how far it has opened. iC: how much of it there is, how hot, a number of its own
   vec4 m = modelMatrix * vec4(iA.xyz, 1.), w = modelMatrix * vec4(iA.xyz + vec3(position.x, .02, position.z) * vec3(iA.w, 1., iA.w), 1.); if (near > .5) w.y += gh(w.xz) - gh(m.xz) + .02; vT = position.xz; vW = w.xyz; vK = iC; vQ = iB; gl_Position = projectionMatrix * viewMatrix * w; if (near > .5) gl_Position.z -= .0016 * gl_Position.w; }`, /* glsl */`uniform sampler2D rock; varying vec2 vT; varying vec3 vW; flat varying vec4 vK; flat varying vec4 vQ;
 void main(){
@@ -102,7 +102,7 @@ export const look = L => {
   const palms = new Map(), last = new Map(), flying = new Map(), gaze = { x: 0, z: 1, t: -9 }; let warm = 0, blaze = null, landing = [];
   for (const f of flocks) f.m.onBeforeRender = (_, __, cam) => { const e = cam.matrixWorld.elements, l = Math.hypot(e[8], e[10]) || 1; gaze.x = -e[8] / l; gaze.z = -e[10] / l; gaze.t = L.now; };
   /** whoever looks out of these eyes is an enemy within r of the place, or a friend right in the middle of it: what would fill his view goes to its sides */
-  const caught = (team, x, y, r) => { const m = L.me; return B.fp && !!m && m.alive && Math.hypot(m.x - x, m.y - y) < (m.team !== team ? r : 2.2); };
+  const caught = (team, x, y, r) => { const m = L.me; return B.fp && !!m && m.alive && Math.hypot(m.x - x, m.y - y) < (m.team !== team ? r : 2.19); };
   /** 0 right before somebody's eyes to 1 far enough away for all of it */
   const off = (x, z, a = 2.5, b = 8) => B.fp ? sm(Math.hypot(B.eye.x - x, B.eye.z - z), a, b) : 1;
   /** for `sec` his right hand is needed for something else */

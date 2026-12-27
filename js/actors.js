@@ -167,7 +167,7 @@ void main(){
 export class Actors {
   constructor(D, scene, shadows) {
     this.bt = new THREE.DataTexture(new Float32Array(TW * ROWS * 4), TW, ROWS, THREE.RGBAFormat, THREE.FloatType); this.bt.minFilter = this.bt.magFilter = THREE.NearestFilter; this.bt.needsUpdate = true; this.D = D; this.chars = D.chars; this.shadowScene = shadows && shadows.scene; this.draws = []; this.rows = 0; this.list = [];
-    for (const n in this.chars) { const c = this.chars[n], cap = c.cap; c.sets = c.lods.map((l, i) => this.batch(c, l, cap, scene, false)); if (this.shadowScene) c.shadow = this.batch(c, c.lods[Math.min(c.lods.length - 1, 1)], cap, this.shadowScene, true); }
+    for (const n in this.chars) { const c = this.chars[n], cap = c.cap; c.sets = c.lods.map((l, i) => this.batch(c, l, cap, scene, false)); if (this.shadowScene) c.shadow = this.batch(c, c.lods[Math.min(c.lods.length - 1, cap > 10 ? 2 /* creeps come in crowds, and one point of the shadow map is wider than what their simplest body leaves out */ : 1)], cap, this.shadowScene, true); }
     const g = this.chars.sable; if (g) g.glass = [0, 1].map(i => this.batch(g, g.lods[Math.min(i, g.lods.length - 1)], 4, scene, false, true)); this.hot = 0;
   }
   batch(c, idx, cap, scene, depth, glass = false) {

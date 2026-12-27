@@ -3,7 +3,6 @@
 import { THREE } from './gfx.js';
 import { W, U } from './world.js';
 import { tall } from './data.js';
-import { BUILD } from './field.js';
 const V3 = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), QT = () => new THREE.Quaternion(), UP = V3(0, 1, 0), clamp = (v, a, b) => v < a ? a : v > b ? b : v, sm = (v, a, b) => { v = clamp((v - a) / (b - a), 0, 1); return v * v * (3 - 2 * v); }, mix = (a, b, k) => a + (b - a) * k;
 /** a turn that lays the shaft (z of the T-pose) along s and the side that strikes (y of the maul) along n */
 const frame = (s, n) => { const x = V3().crossVectors(n, s).normalize(); return QT().setFromRotationMatrix(new THREE.Matrix4().makeBasis(x, V3().crossVectors(s, x), s)); };
@@ -27,7 +26,7 @@ function plain(o, P, I, S, C, B, G) {
 /** How far along the line o + d * k somebody's drawn body begins, in metres. Only the graphics card knows where arms and cloth are just now, so their coarsest version is worked out here once more. Where the line goes past them: as far as the part of them nearest to it, or with `real` nothing */
 export function meet(field, e, o, d, real) {
   let c, m = null, yaw, x0, y0, z0, k0 = 1;
-  if (e.isBuilding) { const nm = BUILD[e.model], j = field.D.json.builds[nm], l = j.lod[1] || j.lod[0]; c = PLAIN.get(j) || plain(j, new Int16Array(field.D.bin, j.p, j.n * 4), new Uint16Array(field.D.bin, l[0], l[1]), j.s, j.c); yaw = field.turn[nm + '_' + e.x + '_' + e.y] ?? 0; x0 = e.x * U; y0 = field.hAt(e.x, e.y) * U; z0 = e.y * U; }
+  if (e.isBuilding) { const q = field.wall(e); c = PLAIN.get(q.o) || plain(q.o, q.P, q.I, q.S, q.C); yaw = q.yaw; k0 = q.k; x0 = e.x * U; y0 = field.hAt(e.x, e.y) * U; z0 = e.y * U; }
   else { const a = field.live.get(e.id); if (!a) return Infinity; const h = a.ch; c = PLAIN.get(h) || plain(h, h.at.position.data.array, h.lods.at(-1).array, h.S, h.C, h.at.aBone.data.array, h.at.aWgt.data.array); m = a.m; yaw = a.yaw; x0 = a.x; y0 = a.y; z0 = a.z; k0 = a.scale; }
   const { n, p, b, w, ix } = c; if (UV.length < n * 3) UV = new Float32Array(n * 3);
   const co = Math.cos(yaw), s = Math.sin(yaw), X = o.x - x0, Z = o.z - z0, ox = (co * X - s * Z) / k0, oy = (o.y - y0) / k0, oz = (s * X + co * Z) / k0, D = V3(co * d.x - s * d.z, d.y, s * d.x + co * d.z), E = V3().crossVectors(D, Math.abs(D.y) < .9 ? UP : V3(1, 0, 0)).normalize(), F = V3().crossVectors(D, E); let first = Infinity, by = Infinity, beside = Infinity;

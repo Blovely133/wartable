@@ -81,8 +81,9 @@ def wood(D, inside, table=False):
     T = S['trees']; kinds = D['kinds']; P = D['place'].copy(); far = np.flatnonzero(P[:, 4] < 12); far = far[far >= inside]
     if not table: P[far, 3] *= np.array([T['outside'].get(k, 1.) for k in kinds[:12]], np.float32)[P[far, 4].astype(int)]
     M = {k: [tree(k, m) for m in D['mesh'][k]] for k in kinds}; high = np.array([M[k][0]['V'][np.unique(M[k][0]['I']), 1].max() for k in kinds[:12]])
+    N = T.get('beside', dict(tower=1.25, within=10))
     for b in json.load(open(_P.SITE+'/assets/map.json'))['buildings']:
-        if b['kind'].startswith('tower'): i = np.flatnonzero(np.hypot(P[:inside, 0]-b['x'], P[:inside, 1]-b['z']) < T['beside']['within']); P[i, 3] = np.minimum(P[i, 3], T['beside']['tower']*S['tall']['tower_dusk' if b['team'] else 'tower_sun']/high[P[i, 4].astype(int)])
+        if b['kind'].startswith('tower'): i = np.flatnonzero((P[:, 4] < 12) & (np.hypot(P[:, 0]-b['x'], P[:, 1]-b['z']) < N['within'])); P[i, 3] = np.minimum(P[i, 3], N['tower']*S['tall']['tower_dusk' if b['team'] else 'tower_sun']/high[P[i, 4].astype(int)])
     for x, z, a in T['turn']:          # so that a gap in their leaves lies before a tower, and not a branch
         i = np.flatnonzero(np.hypot(P[:inside, 0]-x, P[:inside, 1]-z) < .02)
         if len(i): P[i, 2] += np.radians(a)

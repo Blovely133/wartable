@@ -1,18 +1,35 @@
 // The whole match as plain data: no rendering, fixed 20 ticks a second, all input arrives as commands.
-import { K, HEROES, ITEMS, DO, CRIT, BLESS, MAX_LEVEL, TICK as DT, rankCap, xpNeed, xpAll, POINTS, TALENTS, EVEN, LATE, PER, BASE, SAME, SOONEST, SHARE, GOLD, COLD, RUN, WALLS, AWAY, SOFT, WALL, SOLDIERS, WILD, CLOCK, grow, TEAM_NAME, U, tall, girth, shell, SLAM, ROAR, SWING, HEFT, HOP, WINDS } from './data.js';
+import { K, HEROES, ITEMS, DO, CRIT, BLESS, MAX_LEVEL, TICK as DT, rankCap, xpNeed, xpAll, POINTS, TALENTS, EVEN, LATE, PER, BASE, SAME, SOONEST, SHARE, GOLD, COLD, RUN, WALLS, AWAY, SOFT, WALL, STRONG, WAVE, BEASTS, CAMPS, WAKE, GROWL, SOLDIERS, WILD, CLOCK, grow, TEAM_NAME, U, tall, girth, shell, SLAM, ROAR, SWING, HEFT, HOP, WINDS } from './data.js';
 import * as Ab from './abilities.js';
 import * as Bots from './bots.js';
 import SIZES from './sizes.js';
 export const O = { IDLE: 0, MOVE: 1, ATTACK: 2, AMOVE: 3, CAST: 4, CHANNEL: 5 };
-/** each side's fountain, and how far its water reaches. Everybody starts in it, comes back in it, and heals as long as they stand in it */
+/** each side's fountain, and how far its water reaches. Everybody starts in it, comes back in it, and heals as long as they stand in it. Where they stand says the map, see lay() */
 export const HOME = [{ x: -55, y: 55 }, { x: 55, y: -55 }], SPRING = 7.3, START = 30;
 /** so many paces somebody may lean, sway or step about in their own room while they wait for a way home or through the roots. Further off they have gone away, and it is over */
 export const LEFT = 1.5;
+/** how far along the road from their own heart the soldiers set out, on both sides alike: beside their barracks. And how many paces they march in a second */
+export const MUSTER = 24, MARCH = 5.2;
+/** Eyes of a person: peek: so many paces away a gap between trunks is enough, body: if more than this share of the lines to somebody's body gets through (an arm and a hammer reach further than the lines do, so it is far less than the third that has to show), eye: metres above the ground, lean: paces the head may move aside, stay: seconds for which somebody stays seen.
+    Further away, far: this share of the lines has to get through, and wood: so many half paces of closed wood may lie on the way to somebody who comes into sight. Whoever is in sight already stays so for as long as more than the share keep shows */
+export const EYES = { peek: 12, body: .1, eye: 1.6, lean: .35, stay: .5, far: .3, wood: 8, keep: .2 };
+/** what stands in the way between two people: how far along (0 to 1), how far beside the line, how wide, how high its widest place is and how far it is from there to its top */
+const INWAY = new Float64Array(5 * 400);
+/** What can be seen from the middle of each patch of fog, for each map and each reach of sight: it hangs on nothing that changes in a match, so all matches on a map share it. A view: at[k]: how many of the patches in i are met within k steps of STEP paces */
+const VIEWS = new WeakMap(), STEP = .75, RAYS = 144, LINES = Uint8Array.from({ length: RAYS }, (_, i) => i), COS = Float64Array.from({ length: RAYS }, (_, i) => Math.cos(i / RAYS * 2 * Math.PI)), SIN = Float64Array.from({ length: RAYS }, (_, i) => Math.sin(i / RAYS * 2 * Math.PI));
+/** Ways out of the fight. home: seconds one stands still for the way into the fountain. tower: the same for the way to a tower, and what it takes when one, two, three or four friends have just gone to the same one (within `with` seconds). pause: seconds until the next way to a tower */
+export const WAY = { home: 3.5, tower: [3, 5, 5.5, 6, 6.5], with: 25, pause: 80 };
 /** from sizes.js, in paces: how much room everybody takes up, and from how high a tower and a fountain shoot */
 const ROOM = SIZES.circle, SHOT = { [K.TOWER]: SIZES.shot.tower, [K.FOUNTAIN]: SIZES.shot.fountain };
-const CELL = 4, GN = 30, FN = 64, PI = Math.PI, NONE = new Set();          // NONE: what somebody's things do who carries nothing that does anything
+const CELL = 4, PI = Math.PI, NONE = new Set();          // NONE: what somebody's things do who carries nothing that does anything
+/** How big the field is: N squares of one pace a side, H paces from the middle to the edge, GN cells of CELL paces, FN patches of fog. All of it follows from half in assets/map.json, and nothing else knows it */
+export const F = { N: 120, H: 60, GN: 30, FN: 64 };
+/** measures the field. Every match does it by itself; a page that wants to know before the first match may call it too */
+export function lay(map) { const N = F.N = map.half ? 2 * map.half : map.blocked.length; F.H = N / 2; F.GN = Math.ceil(N / CELL); F.FN = 2 * Math.round(N * .27); for (const b of map.buildings) if (b.kind === 'fountain') { HOME[b.team].x = b.x; HOME[b.team].y = b.z; } return F; }
 export const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
-export const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
+/** how long an arrow is, x to the right and y up. Math.hypot takes many times as long */
+export const hyp = (x, y) => Math.sqrt(x * x + y * y);
+export const dist = (a, b) => hyp(a.x - b.x, a.y - b.y);
 /** what a hero's own shot looks like: a number for the drawing. 10 to 28 are creeps, towers and abilities */
 const look = h => h < 8 ? 1 + h : 30 + h;
 /** how far a hand-aimed throw flies before it drops out of the air: as far as the hero reaches, which is measured to the body of whoever is struck */
@@ -31,20 +48,24 @@ export function pass(wx, wy, wz, dx, dy, dz, H, roof = 0) {
 /** where his trees walk, seen from where he looks: two before him on either side, two beside him, one behind */
 const BESIDE = [.85, -.85, 1.75, -1.75, PI];
 /** Which numbers of an order are places. An order may come from far away: one without them, or for a power there is none of, is nobody's order */
-const PLACES = new Map([['move', [1, 2]], ['amove', [1, 2]], ['sweep', [1, 2]], ['steer', [1, 2]], ['cast', [2, 3]], ['fp', [2, 3, 4, 5, 6, 7, 8]]]), sane = c => (PLACES.get(c[0]) || []).every(k => Number.isFinite(c[k]) || c[0] === 'fp' && c.length < 9) && (c[0] !== 'cast' && c[0] !== 'rank' || [0, 1, 2, 3].includes(c[1]));
+const PLACES = new Map([['move', [1, 2]], ['amove', [1, 2]], ['sweep', [1, 2]], ['steer', [1, 2]], ['cast', [2, 3]], ['tower', [1, 2]], ['fp', [2, 3, 4, 5, 6, 7, 8]]]), sane = c => (PLACES.get(c[0]) || []).every(k => Number.isFinite(c[k]) || c[0] === 'fp' && c.length < 9 || c[0] === 'tower' && c.length < 2) && (c[0] !== 'cast' && c[0] !== 'rank' || [0, 1, 2, 3].includes(c[1]));
 const angDiff = (a, b) => { let d = (b - a) % (2 * PI); if (d > PI) d -= 2 * PI; if (d < -PI) d += 2 * PI; return d; };
 
 export class Unit {
   constructor() {
-    Object.assign(this, { id: 0, kind: 0, team: 0, model: 0, name: '', x: 0, y: 0, px: 0, py: 0, vx: 0, vy: 0, face: 0, pface: 0, radius: .6, hp: 1, maxhp: 1, mp: 0, maxmp: 0, hpr: 0, mpr: 0, armor: 0, mres: 0, dmg: 0, rng: 2, bat: 1, ps: 0, ms: 0, vision: 12,
-      alive: true, goldB: 0, lastB: 0, xpB: 0, lane: -1, prog: 0, tier: 0, invuln: false, order: 0, ox: 0, oy: 0, target: null, cslot: -1, cx: 0, cy: 0, ct: null, path: null, pathI: 0, repath: 0, think: 0, cd: 0, wind: -1, act: -1, actLen: .6, castt: -1, phase: 0, pphase: 0, amp: 0, flash: 0,
-      stun: 0, root: 0, slowT: 0, slowP: 0, shield: 0, shieldT: 0, invis: 0, quiet: 0, haze: 0, hush: 0, bare: false, nextBonus: 0, hasteT: 0, haste: 0, asT: 0, asB: 0, rageT: 0, regenT: 0, blessT: 0, dashT: 0, dvx: 0, dvy: 0, dashHit: null, dashDmg: 0, dashStun: 0, dashFx: 'slamhit', leap: null, beam: null, fate: null, graceT: 0, graceV: 0, echo: null, pet: null, side: 0, life: 0, chanTo: null, offX: 0, offY: 0, leapAt: -9, leapT: 1, knockT: 0, dots: null, fever: 0, feverT: 0,
-      hx: 0, hy: 0, camp: -1, lastHurt: -99, lastHurtHero: -99, lastAttacker: null, deadT: 0, hero: -1, player: false, level: 1, xp: 0, points: 1, gold: 0, worth: 0, kills: 0, deaths: 0, assists: 0, cs: 0, streak: 0, respawn: 0, str: 0, agi: 0, int: 0, aspd: 0, ls: 0, crit: 0, spell: 0, cdr: 0, chan: 0,
-      bot: false, slip: 0, slipX: 0, slipY: 0, backAt: 0, blane: 1, foe: null, madT: 0, madAt: 0, retreat: false, twiceT: 0, rise: null, bthink: 0, an: 0, cn: 0, cs2: 0, sn: 0, slam: 0, slamT: 0, roar: 0, peace: 0, duck: 0, gvx: 0, gvy: 0, fp: false, fpT: null, fpAt: -9, fpP: null, fpO: null, fpW: .32, fpR: 1, free: false, bath: false,
-      elem: 0, wave: 0, storm: null, gale: null, aloft: 0, spin: 0, high: 0, phigh: 0, calm: 0, stray: false, tow: 0, wary: null, wit: 1 });          // elem: what his next bolt is made of. wave: seconds he is still water. gale: the whirlwind that carries somebody, aloft: for how long, spin: where on its circle, high: how high, calm: when it may lift them again. stray: carried off his road by wind or water, so he has to look for a way back. tow: how far the wave has taken him by now. wary, wit: what a bot has seen coming, and how well it minds it
+    // One by one, and never with Object.assign: beyond 128 fields that would leave a dictionary, slow to read and full of garbage. A field that a unit gets later in its life belongs in here too, so that all of them keep one shape
+    this.id = 0; this.kind = 0; this.team = 0; this.model = 0; this.name = ''; this.x = 0; this.y = 0; this.px = 0; this.py = 0; this.vx = 0; this.vy = 0; this.face = 0; this.pface = 0; this.radius = .6; this.hp = 1; this.maxhp = 1; this.mp = 0; this.maxmp = 0; this.hpr = 0; this.mpr = 0; this.armor = 0; this.mres = 0; this.dmg = 0;
+      this.rng = 2; this.bat = 1; this.ps = 0; this.ms = 0; this.vision = 12; this.alive = true; this.goldB = 0; this.lastB = 0; this.xpB = 0; this.lane = -1; this.prog = 0; this.tier = 0; this.arm = 0; this.invuln = false; this.order = 0; this.ox = 0; this.oy = 0; this.target = null; this.cslot = -1; this.cx = 0; this.cy = 0;
+      this.ct = null; this.path = null; this.pathI = 0; this.repath = 0; this.think = 0; this.cd = 0; this.wind = -1; this.act = -1; this.actLen = .6; this.castt = -1; this.phase = 0; this.pphase = 0; this.amp = 0; this.flash = 0; this.stun = 0; this.root = 0; this.slowT = 0; this.slowP = 0; this.shield = 0; this.shieldT = 0;
+      this.invis = 0; this.quiet = 0; this.haze = 0; this.hush = 0; this.bare = false; this.nextBonus = 0; this.hasteT = 0; this.haste = 0; this.asT = 0; this.asB = 0; this.rageT = 0; this.regenT = 0; this.blessT = 0; this.dashT = 0; this.dvx = 0; this.dvy = 0; this.dashHit = null; this.dashDmg = 0; this.dashStun = 0;
+      this.dashFx = 'slamhit'; this.leap = null; this.beam = null; this.fate = null; this.graceT = 0; this.graceV = 0; this.echo = null; this.pet = null; this.side = 0; this.life = 0; this.chanTo = null; this.offX = 0; this.offY = 0; this.chanT = 0; this.to = null; this.outAt = 0; this.leapAt = -9; this.knockT = 0; this.dots = null; this.fever = 0; this.feverT = 0;
+      this.hx = 0; this.hy = 0; this.camp = -1; this.pack = 0; this.size = 1; this.stir = 0; this.lastHurt = -99; this.lastHurtHero = -99; this.lastAttacker = null; this.deadT = 0; this.hero = -1; this.player = false; this.level = 1; this.xp = 0; this.points = 1; this.gold = 0; this.worth = 0; this.kills = 0; this.deaths = 0;
+      this.assists = 0; this.cs = 0; this.streak = 0; this.respawn = 0; this.str = 0; this.agi = 0; this.int = 0; this.aspd = 0; this.ls = 0; this.crit = 0; this.spell = 0; this.cdr = 0; this.chan = 0; this.bot = false; this.slip = 0; this.slipX = 0; this.slipY = 0; this.backAt = 0; this.blane = 1; this.foe = null; this.madT = 0;
+      this.madAt = 0; this.retreat = false; this.twiceT = 0; this.rise = null; this.bthink = 0; this.an = 0; this.cn = 0; this.cs2 = 0; this.sn = 0; this.slam = 0; this.slamT = 0; this.roar = 0; this.peace = 0; this.duck = 0; this.gvx = 0; this.gvy = 0; this.fp = false; this.fpT = null; this.fpAt = -9; this.fpP = null; this.fpO = null;
+      this.fpW = .32; this.fpR = 1; this.free = false; this.bath = false; this.slot = 0; this.back = false; this.hope = 0; this.lost = 0; this.mate = null; this.leapT = 1; this.elem = 0; this.wave = 0; this.storm = null; this.gale = null; this.aloft = 0; this.spin = 0; this.high = 0; this.phigh = 0; this.calm = 0; this.stray = false; this.tow = 0; this.wary = null; this.wit = 1;          // elem: what his next bolt is made of. wave: seconds he is still water. gale: the whirlwind that carries somebody, aloft: for how long, spin: where on its circle, high: how high, calm: when it may lift them again. stray: carried off his road by wind or water, so he has to look for a way back. tow: how far the wave has taken him by now. wary, wit: what a bot has seen coming, and how well it minds it
     // what their things do: the names of it (see DO), the times when each is ready again, bolts loaded and until when, links of the chain, blows counted, who calls the banner near and until when, seconds of chill left, the last moment they fought
-    Object.assign(this, { does: NONE, frogAt: 0, idolAt: 0, idolBy: null, candleAt: 0, bellAt: 0, sparks: 0, sparkT: 0, links: 0, nth: 0, banT: 0, frostT: 0, coldAt: 0, thornAt: 0, mends: false, mendAt: 0, foughtAt: -99, bought: null, given: null, list: null });
-    this.ranks = [0, 0, 0, 0]; this.tal = [-1, -1, -1, -1]; this.ab = null; this.cds = [0, 0, 0, 0]; this.items = []; this.next = []; this.hurtBy = new Map();
+    this.does = NONE; this.frogAt = 0; this.idolAt = 0; this.idolBy = null; this.candleAt = 0; this.bellAt = 0; this.sparks = 0; this.sparkT = 0; this.links = 0; this.nth = 0; this.banT = 0; this.frostT = 0; this.coldAt = 0; this.thornAt = 0; this.mends = false; this.mendAt = 0; this.foughtAt = -99; this.bought = null; this.given = null; this.list = null;
+    this.ranks = [0, 0, 0, 0]; this.tal = [-1, -1, -1, -1]; this.ab = null; this.cds = [0, 0, 0, 0]; this.items = []; this.next = []; this.hurtBy = new Map(); this.open = [0, 0];
   }
   get isBuilding() { return this.kind >= K.TOWER; }
   get isCreep() { return this.kind >= K.MELEE && this.kind <= K.SIEGE && !this.echo; }
@@ -60,24 +81,30 @@ export class Unit {
 /** how deep in a wall its surface lies, and the weights that smooth the squares of the map: how much each of four neighbours in a row counts for a spot between the middle two, and how fast that changes */
 const SKIN = .34, WX = [0, 0, 0, 0], WY = [0, 0, 0, 0], DX = [0, 0, 0, 0], DY = [0, 0, 0, 0];
 const soft = (t, W, D) => { const s = 1 - t; W[0] = s * s * s / 6; W[1] = (3 * t * t * t - 6 * t * t + 4) / 6; W[2] = (3 * s * s * s - 6 * s * s + 4) / 6; W[3] = t * t * t / 6; D[0] = -s * s / 2; D[1] = (3 * t * t - 4 * t) / 2; D[2] = (4 * s - 3 * s * s) / 2; D[3] = t * t / 2; };
+/** so many squares are looked at for a way round enemy towers, then the plain one will do */
+const SHY = 2000;
 export class Sim {
   constructor(map, { pick = -1, diff = 1, seed = 1, allBots = false, teams = null, sight = 1 } = {}) {
-    this.map = map; this.diff = diff; this.sight = sight; this.s = seed >>> 0 || 1;
-    Object.assign(this, { time: 0, tick: 0, units: [], heroes: [], builds: [], projs: [], zones: [], stags: [], arcs: [], soon: [], by: null, lit: [], corpses: [], events: [], cmds: [], nextId: 1, waveT: START, wave: 0, camps: [], bossT: CLOCK.boss + START, boss: null, runeT: START, runeN: 0, winner: -1, score: [0, 0], player: null, me: 0, planT: 3, blood: false, pow: null });
-    this.plan = [{ mode: 'lane', lane: 1 }, { mode: 'lane', lane: 1 }]; this.core = [null, null]; this.raxDown = [[false, false, false], [false, false, false]];
+    const { N, GN, FN } = lay(map); this.map = map; this.diff = diff; this.sight = sight; this.s = seed >>> 0 || 1;
+    Object.assign(this, { time: 0, tick: 0, units: [], heroes: [], builds: [], projs: [], zones: [], stags: [], arcs: [], soon: [], by: null, lit: [], corpses: [], events: [], cmds: [], nextId: 1, waveT: START, wave: 0, camps: [], bossT: CLOCK.boss + START, boss: null, runeT: START, runeN: 0, winner: -1, score: [0, 0], player: null, me: 0, planT: 3, blood: false, ways: [], pow: null });
+    this.plan = [{ mode: 'lane', lane: 1 }, { mode: 'lane', lane: 1 }]; this.core = [null, null]; this.raxDown = [[0, 0, 0], [0, 0, 0]];
     this.lanes = map.lanes.map(l => l.map(p => ({ x: p[0], y: p[1] })));
     this.laneLen = this.lanes.map(l => { const d = [0]; for (let i = 1; i < l.length; i++) d.push(d[i - 1] + dist(l[i], l[i - 1])); return d; });
-    this.heights = Float32Array.from(map.height); this.blocked = new Uint8Array(14400);
-    for (let z = 0; z < 120; z++) for (let x = 0; x < 120; x++) this.blocked[z * 120 + x] = +map.blocked[z][x];
-    { const B = this.blocked, S = new Uint8Array(14400), q = [Math.trunc(HOME[0].y + 60) * 120 + Math.trunc(HOME[0].x + 60)]; S[q[0]] = 1; for (const c of q) for (const d of [-1, 1, -120, 120]) { const n = c + d; if (n >= 0 && n < 14400 && !S[n] && !B[n]) { S[n] = 1; q.push(n); } } for (let i = 0; i < 14400; i++) if (!S[i]) B[i] = 1; }          // a gap among the rocks that no way leads to is closed, or a jump could end in there
-    this.cells = Array.from({ length: GN * GN }, () => []); this.vis = [new Uint8Array(FN * FN), new Uint8Array(FN * FN)]; this.fog = new Uint8Array(FN * FN).fill(70);
-    this.gs = new Float32Array(14400); this.came = new Int32Array(14400); this.stamp = new Int32Array(14400); this.closed = new Int32Array(14400); this.pid = 0; this.hf = new Float32Array(40000); this.hi = new Int32Array(40000);
+    this.heights = Float32Array.from(map.height); this.blocked = new Uint8Array(N * N);
+    for (let z = 0; z < N; z++) for (let x = 0; x < N; x++) this.blocked[z * N + x] = +map.blocked[z][x] ? 1 : 0;
+    { const B = this.blocked, S = new Uint8Array(N * N), q = [Math.trunc(HOME[0].y + F.H) * N + Math.trunc(HOME[0].x + F.H)]; S[q[0]] = 1; for (const c of q) for (const d of [-1, 1, -N, N]) { const n = c + d; if (n >= 0 && n < N * N && !S[n] && !B[n]) { S[n] = 1; q.push(n); } } for (let i = 0; i < N * N; i++) if (!S[i]) B[i] = 1; }          // a gap among the rocks that no way leads to is closed, or a jump could end in there
+    this.cells = new Array(GN * GN).fill(null); this.full = new Int32Array(GN * GN); this.fulls = 0; this.vis = [new Uint8Array(FN * FN), new Uint8Array(FN * FN)]; this.fog = new Uint8Array(FN * FN).fill(70);
+    this.gs = new Float32Array(N * N); this.came = new Int32Array(N * N); this.stamp = new Int32Array(N * N); this.closed = new Int32Array(N * N); this.pid = 0; this.shyT = -1; this.hf = new Float32Array(N * N * 2.8); this.hi = new Int32Array(N * N * 2.8);
     this.trunks = Array.from({ length: GN * GN }, () => []); for (const t of map.trees) this.cellAt(t[0], t[1], this.trunks).push({ x: t[0], y: t[1], r: SIZES.trunk * t[3] });
+    this.tall = null; if (map.cover) { const N = Math.sqrt(this.blocked.length), h = this.heights; this.hedges = Array.from({ length: GN * GN }, () => []); for (const [x, y, t] of map.hedges || []) this.cellAt(x, y, this.hedges).push({ x, y, r: t * .45, h: this.hAt(x, y) + t / U * .405, up: t / U * .45 }); /* nine tenths of the drawn bush: its outermost twigs hide nobody (tests/hide.mjs) */ this.glanced = new Int32Array(FN * FN); this.round = 0; this.tall = new Uint8Array(N * N); for (let z = 0; z < N; z++) for (let x = 0; x < N; x++) if (+map.blocked[z][x]) { const k = z * (N + 1) + x, a = h[k], b = h[k + 1], c = h[k + N + 1], d = h[k + N + 2]; this.tall[z * N + x] = Math.max(a, b, c, d) - Math.min(a, b, c, d) > 1.2 ? 2 : 1; } this.views = this.lookout(map); }          // 1 wood, 2 cliff
     for (const b of map.buildings) this.building(b);
     this.refreshInvuln();
-    map.camps.forEach(c => this.camps.push({ x: c.x, y: c.z, big: +c.big, t: 30, live: 0 }));
+    // t: seconds until the next full minute of the clock everybody reads, live: beasts that are alive, packs: the same for each of the two crews there can be, crew: which one came last, ox, oy: the way out through the mouth, saw: what each side has seen there since the last full minute (-1 nothing, 0 nobody there, 1 beasts)
+    map.camps.forEach(c => { const m = c.mouth || [0, 0], l = dist({ x: c.x, y: c.z }, { x: m[0], y: m[1] }) || 1; this.camps.push({ x: c.x, y: c.z, big: +c.big, level: CAMPS[c.level] ? c.level : +c.big ? 'large' : 'small', t: START, live: 0, packs: [0, 0], crew: -1, leash: +c.leash || 11, ox: (m[0] - c.x) / l, oy: (m[1] - c.z) / l, saw: [-1, -1] }); });
+    // dens: the caves that take turns, and where Old Fenmaw stands in each: 1.5 paces further in than the middle of its hall, for both open towards the middle of the field. den: the one he lives in, or comes back to next
+    this.dens = (map.caves || [map.boss]).map(([x, y]) => { const l = Math.hypot(x, y) || 1; return { x: x + x / l * 1.5, y: y + y / l * 1.5 }; }); this.den = this.rnd() * this.dens.length | 0;
     // 0 haste, 1 fury, 2 renewal, 3 gold for everybody on the side of whoever takes it, -1 nothing there
-    this.runes = map.runes.map(r => ({ x: r[0], y: r[1], kind: -1 }));
+    this.runes = map.runes.map(r => ({ x: r[0], y: r[1], kind: -1, gold: r[2] === 'gold', v: 0 }));          // gold: a place where only gold lies, v: how much of it for each
     const T = teams || [this.draft(pick), this.draft(-1)];
     for (let t = 0; t < 2; t++) {
       const lanes = this.assign(T[t], t);
@@ -106,24 +133,26 @@ export class Sim {
     const u = new Unit(); u.id = this.nextId++; u.kind = kind; u.team = team; u.x = u.px = u.hx = x; u.y = u.py = u.hy = y; u.face = u.pface = team === 0 ? 2.356 : -.785; u.think = this.rnd() * .3; u.bthink = this.rnd() * .3; this.units.push(u); return u;
   }
   building(b) {
-    const kd = { tower1: K.TOWER, tower2: K.TOWER, tower3: K.TOWER, rax: K.RAX, core: K.CORE, fountain: K.FOUNTAIN }[b.kind], u = this.make(kd, b.team, b.x, b.z);
-    u.lane = b.lane; u.mres = .6; u.vision = 14; [u.maxhp, u.dmg, u.tier, u.armor, u.goldB, u.lastB] = WALLS[b.kind]; u.hp = u.maxhp; if (kd === K.CORE) this.core[u.team] = u; if (kd === K.FOUNTAIN) u.invuln = true;
-    const n = { [K.TOWER]: 'tower', [K.RAX]: 'rax', [K.CORE]: 'core', [K.FOUNTAIN]: 'fountain' }[kd], F = SIZES.blocked[n]; u.radius = ROOM[n]; for (let z = u.y + 54 | 0; z < u.y + 66; z++) for (let x = u.x + 54 | 0; x < u.x + 66; x++) if (x >= 0 && z >= 0 && x < 120 && z < 120 && Math.hypot(x - 59.5 - u.x, z - 59.5 - u.y) < F) this.blocked[z * 120 + x] = 2; u.rng = kd === K.TOWER ? 12 : 10.5; u.bat = kd === K.FOUNTAIN ? .35 : .82; u.ps = 30; u.model = { [K.TOWER]: 13, [K.RAX]: 15, [K.CORE]: 17, [K.FOUNTAIN]: 19 }[kd] + u.team;
-    u.name = { [K.TOWER]: 'Tower', [K.RAX]: 'Barracks', [K.CORE]: 'Heart of ' + TEAM_NAME[u.team], [K.FOUNTAIN]: 'Fountain' }[kd]; u.face = u.pface = 0; this.builds.push(u);
+    const kd = { tower1: K.TOWER, tower2: K.TOWER, tower3: K.TOWER, tower4: K.TOWER, rax: K.RAX, core: K.CORE, fountain: K.FOUNTAIN }[b.kind], u = this.make(kd, b.team, b.x, b.z);
+    u.lane = b.lane; u.mres = .6; u.vision = 14; [u.maxhp, u.dmg, u.tier, u.armor, u.goldB, u.lastB] = WALLS[kd === K.RAX ? b.arm || 'sword' : b.kind]; if (kd === K.RAX) u.arm = b.arm === 'bow' ? 2 : b.arm ? 1 : 3; u.hp = u.maxhp; if (kd === K.CORE) this.core[u.team] = u; if (kd === K.FOUNTAIN) u.invuln = true;
+    const n = { [K.TOWER]: 'tower', [K.RAX]: 'rax', [K.CORE]: 'core', [K.FOUNTAIN]: 'fountain' }[kd], { N, H } = F, l = Math.hypot(u.x, u.y) || 1, X = u.x / l, Y = u.y / l, back = SIZES.behind[n] || 0, [by, w] = SIZES.beside[n] || [0, 0], round = [[u.x + X * back, u.y + Y * back, SIZES.blocked[n]], [u.x - Y * by, u.y + X * by, w], [u.x + Y * by, u.y - X * by, w]]; u.radius = ROOM[n]; for (let z = u.y + H - 9 | 0; z < u.y + H + 9; z++) for (let x = u.x + H - 9 | 0; x < u.x + H + 9; x++) if (x >= 0 && z >= 0 && x < N && z < N && round.some(([a, b, r]) => Math.hypot(x - H + .5 - a, z - H + .5 - b) < r)) this.blocked[z * N + x] = 2; u.rng = kd === K.TOWER ? 12 : 10.5; u.bat = kd === K.FOUNTAIN ? .35 : .82; u.ps = 30; u.model = { [K.TOWER]: 13, [K.RAX]: 15, [K.CORE]: 17, [K.FOUNTAIN]: 19 }[kd] + u.team;
+    u.name = { [K.TOWER]: b.lane < 0 ? 'Heart Tower' : 'Tower', [K.RAX]: ['', 'Sword Barracks', 'Bow Barracks', 'Barracks'][u.arm], [K.CORE]: 'Heart of ' + TEAM_NAME[u.team], [K.FOUNTAIN]: 'Fountain' }[kd]; u.face = u.pface = 0; this.builds.push(u);
   }
   /** how high a leap has carried someone, from 0 up to 1 and back to 0, or how high the wind holds them, in the same measure: times HOP it is paces. a: how far we are from the tick before to the latest one */
   lift(u, a = 1) { if (u.high || u.phigh) return (u.phigh + (u.high - u.phigh) * a) / HOP; const k = (this.time - DT * (1 - a) - u.leapAt) / u.leapT; return k > 0 && k < 1 && this.winner < 0 ? 4 * k * (1 - k) : 0; }
   /** heroes 0 to 6 are models 0 to 6. Creeps, buildings and beasts own 7 to 23, so hero 7 is model 24 */
   hero(h, team, i) { const p = this.spawnPos(team, i), u = this.make(K.HERO, team, p.x, p.y); u.hero = h; u.slot = i; u.face = u.pface = team ? -.785 : 2.356; u.model = h < 7 ? h : h + 17; u.radius = ROOM.hero; u.vision = 18; u.name = HEROES[h].name; u.bought = []; u.given = []; this.recalc(u); u.hp = u.maxhp; u.mp = u.maxmp; this.heroes.push(u); return u; }
-  /** in the water, spread round the altar on the two sides that lead out. on: towards the Heart, side: along the shore */
-  spawnPos(team, i) { const s = team === 0 ? 1 : -1, [a, on] = [[-2.3, 3.3], [-4.9, 3.6], [2.3, 3.3], [4.9, 3.6], [0, 4.4]][i], side = a * s, q = Math.SQRT1_2 * s; return { x: HOME[team].x + (on + side) * q, y: HOME[team].y + (side - on) * q }; }
+  /** the five places in the water: on the left those who go up, in the middle the one of the middle road, on the right those who go down. on: towards the Heart, a: along the shore */
+  spawnPos(team, i) { const s = team === 0 ? 1 : -1, [a, on] = [[-2.7, 3.3], [-5.1, 1.5], [0, 4.1], [2.7, 3.3], [5.1, 1.5]][i], side = a * s, q = Math.SQRT1_2 * s; return { x: HOME[team].x + (on + side) * q, y: HOME[team].y + (side - on) * q }; }
+  /** how strong the soldiers of a side set out in a lane: 0 plain, 1 once the enemy has lost the barracks of their kind there, 2 once he has none left at all */
+  might(team, lane, kind) { const D = this.raxDown[1 - team], own = kind === K.MELEE ? 1 : kind === K.RANGED ? 2 : 0; return !own ? 0 : D.every(v => v === 3) ? 2 : D[lane] & own ? 1 : 0; }
   creep(kind, team, lane, dx, dy) {
-    const start = 14.5, p = this.lanePos(lane, team, start), u = this.make(kind, team, p.x + dx, p.y + dy), m = this.time / 60; u.lane = lane; u.prog = start;
+    const p = this.lanePos(lane, team, MUSTER), u = this.make(kind, team, p.x + dx, p.y + dy), m = this.time / 60; u.lane = lane; u.prog = MUSTER;
     if (kind === K.MELEE) Object.assign(u, { ...grow(SOLDIERS[kind], m), rng: 2.1, bat: 1, armor: 2, model: 7 + team * 2, name: team ? 'Husk' : 'Footman' });
     else if (kind === K.RANGED) Object.assign(u, { ...grow(SOLDIERS[kind], m), rng: 8.3, bat: 1.05, ps: 16, model: 8 + team * 2, name: team ? 'Wisp Priest' : 'Acolyte' });
     else Object.assign(u, { ...grow(SOLDIERS[kind], m), rng: 11.5, bat: 2.4, ps: 15, mres: .8, model: 11 + team, name: 'Catapult' });
-    if (this.raxDown[1 - team][lane]) { u.maxhp *= 1.6; u.dmg *= 1.7; u.armor += 3; u.goldB *= .6; u.xpB *= .5; u.tier = 1; }
-    u.hp = u.maxhp; u.ms = 4.7; u.radius = kind === K.SIEGE ? ROOM.catapult : ROOM.soldier; u.vision = 11;
+    u.tier = this.might(team, lane, kind); if (u.tier) { const [hp, dmg, arm, g, x] = STRONG[kind][u.tier - 1]; u.maxhp *= hp; u.dmg *= dmg; u.armor += arm; u.goldB *= g; u.xpB *= x; }
+    u.hp = u.maxhp; u.ms = MARCH; u.radius = kind === K.SIEGE ? ROOM.catapult : ROOM.soldier; u.vision = 11;
   }
   /** A likeness of a hero that fights at her side for a while: share of her damage, a third of her health. What it does counts as hers, and nobody is paid for it */
   echo(u, side, share, life) {
@@ -159,61 +188,113 @@ export class Sim {
     } if (this.arcs.length) this.arcs = this.arcs.filter(g => !g.dead);
   }
   neutral(kind, x, y, camp) {
-    const u = this.make(kind, 2, x, y), m = this.time / 60; u.camp = camp; u.vision = 0; u.ms = 5.2; u.face = u.pface = this.rnd() * 6.283;
+    const u = this.make(kind, 2, x, y), m = this.time / 60; u.camp = camp; u.back = false; u.vision = 0; u.ms = 5.2; u.face = u.pface = this.rnd() * 6.283;
     if (kind === K.BOAR) Object.assign(u, { ...grow(WILD[kind], m), rng: 2, bat: 1.2, model: 21, radius: ROOM.boar, name: 'Thicket Boar' });
     else if (kind === K.BRUTE) Object.assign(u, { ...grow(WILD[kind], m), rng: 2.6, bat: 1.6, armor: 4, model: 22, radius: ROOM.brute, name: 'Mossback' });
     else Object.assign(u, { ...grow(WILD[kind], m), rng: 4.2, bat: 1.7, armor: 8, mres: .35, model: 23, radius: ROOM.fenmaw, hpr: 12, name: 'Old Fenmaw', face: .6, pface: .6, roar: ROAR });
     u.hp = u.maxhp; return u;
   }
+  /** one beast of camp i (see BEASTS). pack: which of the two crews that can be there it belongs to */
+  beast(who, x, y, i, pack) {
+    const b = BEASTS[who], u = this.neutral(b.kind, x, y, i), m = this.time / 60, [gold, xp] = WAVE(m); Object.assign(u, { pack, model: b.model, size: b.size, radius: u.radius * b.size, name: b.name, maxhp: b.hp[0] + b.hp[1] * m, dmg: b.dmg[0] + b.dmg[1] * m, bat: b.bat, armor: b.armor, mres: b.mres, goldB: gold * b.worth[0], xpB: xp * b.worth[1] }); u.hp = u.maxhp; return u;
+  }
+  /** Once a second for every camp. Beasts come on every full minute, the first ones with the first soldiers, unless anybody at all stands in their clearing just then. A crew that was led out leaves it empty, so there can be two of them, but never three */
+  wild(c, i) {
+    for (let t = 0; t < 2; t++) if (this.seen(c, t)) c.saw[t] = +(c.live > 0); if (--c.t > 0) return; c.t = 60 - Math.round(this.time - START) % 60; const { box, crews } = CAMPS[c.level], k = c.packs.indexOf(0), n = crews.length; if (k < 0 || this.near(c.x, c.y, box).some(u => !u.isBuilding && dist(u, c) <= box)) return;
+    c.crew = c.crew < 0 || n < 2 ? this.rnd() * n | 0 : (c.crew + 1 + (this.rnd() * (n - 1) | 0)) % n; c.saw[0] = c.saw[1] = -1;
+    for (const [who, on, by] of crews[c.crew]) { const p = this.openNear(c.x + c.ox * on - c.oy * by, c.y + c.oy * on + c.ox * by), u = this.beast(who, p.x, p.y, i, k); u.face = u.pface = Math.atan2(c.ox, c.oy); c.packs[k]++; c.live++; }
+  }
   // ---------------------------------------------------------------- geometry
-  hAt(X, Y) { const x = clamp(X + 60, 0, 119.99), z = clamp(Y + 60, 0, 119.99), i = x | 0, j = z | 0, fx = x - i, fz = z - j, k = j * 121 + i, h = this.heights; return (h[k] * (1 - fx) + h[k + 1] * fx) * (1 - fz) + (h[k + 121] * (1 - fx) + h[k + 122] * fx) * fz; }
-  solid(X, Y) { const x = Math.trunc(X + 60), z = Math.trunc(Y + 60); return x < 0 || z < 0 || x > 119 || z > 119 || this.blocked[z * 120 + x] > 0; }
+  hAt(X, Y) { const { N, H } = F, x = clamp(X + H, 0, N - .01), z = clamp(Y + H, 0, N - .01), i = x | 0, j = z | 0, fx = x - i, fz = z - j, k = j * (N + 1) + i, h = this.heights; return (h[k] * (1 - fx) + h[k + 1] * fx) * (1 - fz) + (h[k + N + 1] * (1 - fx) + h[k + N + 2] * fx) * fz; }
+  solid(X, Y) { const { N, H } = F, x = Math.trunc(X + H), z = Math.trunc(Y + H); return x < 0 || z < 0 || x > N - 1 || z > N - 1 || this.blocked[z * N + x] > 0; }
   clearLine(ax, ay, bx, by) {
-    const d = Math.hypot(bx - ax, by - ay); if (d < .01) return true; const n = (d / .45 | 0) + 1, sx = (bx - ax) / n, sy = (by - ay) / n, l = Math.hypot(sx, sy), ex = -sy / l * .35, ey = sx / l * .35;
+    const d = hyp(bx - ax, by - ay); if (d < .01) return true; const n = (d / .45 | 0) + 1, sx = (bx - ax) / n, sy = (by - ay) / n, l = d / n, ex = -sy / l * .35, ey = sx / l * .35;
     for (let i = 0, x = ax, y = ay; i < n; i++) { x += sx; y += sy; if (this.solid(x + ex, y + ey) || this.solid(x - ex, y - ey)) return false; } return true;
   }
-  openNear(x, y) { x = clamp(x, -56.4, 56.4); y = clamp(y, -56.4, 56.4); if (!this.solid(x, y)) return { x, y }; for (let r = 1; r < 9; r++) for (let a = 0; a < 12; a++) { const q = a * PI / 6, X = x + Math.cos(q) * r * .6, Y = y + Math.sin(q) * r * .6; if (!this.solid(X, Y)) return { x: X, y: Y }; } return { x, y }; }
-  /** A* over the 120x120 grid, then pulled tight. */
-  findPath(ax, ay, bx, by) {
-    const b = this.openNear(bx, by); if (this.clearLine(ax, ay, b.x, b.y)) return [b];
-    let s = this.solid(ax, ay) ? this.openNear(ax, ay) : { x: ax, y: ay }; const si = Math.trunc(s.y + 60) * 120 + Math.trunc(s.x + 60), ti = Math.trunc(b.y + 60) * 120 + Math.trunc(b.x + 60), tx = ti % 120, ty = ti / 120 | 0, id = ++this.pid, { gs, came, stamp, closed, blocked } = this;
+  openNear(x, y) { const E = F.H - 3.6; x = clamp(x, -E, E); y = clamp(y, -E, E); if (!this.solid(x, y)) return { x, y }; for (let r = 1; r < 24; r++) for (let a = 0; a < 12; a++) { const q = a * PI / 6, X = x + Math.cos(q) * r * .6, Y = y + Math.sin(q) * r * .6; if (!this.solid(X, Y)) return { x: X, y: Y }; } return { x, y }; }
+  /** A* over the squares of the field, then pulled tight. */
+  /** shy: the squares somebody would rather not cross (peril). First the plain way, and only if that leads through five or more of them another, greedier search, one in a step of the match, which gives up after SHY looks: no single step may be dear */
+  findPath(ax, ay, bx, by, shy = null) {
+    let easy = null, left = SHY; if (shy) { easy = this.findPath(ax, ay, bx, by); let q = { x: ax, y: ay }, k = 0; for (const p of easy) { k += this.under(shy, q.x, q.y, p.x, p.y); q = p; } if (k < 5 || this.tick === this.shyT) return easy; this.shyT = this.tick; }
+    const { N, H: M } = F, b = this.openNear(bx, by); if (!shy && this.clearLine(ax, ay, b.x, b.y)) return [b];
+    let s = this.solid(ax, ay) ? this.openNear(ax, ay) : { x: ax, y: ay }; const si = Math.trunc(s.y + M) * N + Math.trunc(s.x + M), ti = Math.trunc(b.y + M) * N + Math.trunc(b.x + M), tx = ti % N, ty = ti / N | 0, id = ++this.pid, { gs, came, stamp, closed, blocked } = this;
     // binary heap on flat arrays, and a slightly greedy estimate, so long paths never cost a frame
-    const hf = this.hf, hi = this.hi; let hn = 0; const H = i => { const dx = Math.abs(i % 120 - tx), dy = Math.abs((i / 120 | 0) - ty); return ((dx + dy) - .586 * Math.min(dx, dy)) * 1.25; };
+    const hf = this.hf, hi = this.hi; let hn = 0; const H = i => { const dx = Math.abs(i % N - tx), dy = Math.abs((i / N | 0) - ty); return ((dx + dy) - .586 * Math.min(dx, dy)) * (easy ? 2.5 : 1.25); };
     const push = (f, i) => { if (hn >= hf.length) return; let c = hn++; while (c) { const p = (c - 1) >> 1; if (hf[p] <= f) break; hf[c] = hf[p]; hi[c] = hi[p]; c = p; } hf[c] = f; hi[c] = i; };
     const pop = () => { const r = hi[0], f = hf[--hn], i = hi[hn]; let c = 0; for (;;) { let m = 2 * c + 1; if (m >= hn) break; if (m + 1 < hn && hf[m + 1] < hf[m]) m++; if (f <= hf[m]) break; hf[c] = hf[m]; hi[c] = hi[m]; c = m; } hf[c] = f; hi[c] = i; return r; };
     gs[si] = 0; stamp[si] = id; came[si] = -1; push(H(si), si); let best = si, bh = H(si);
     while (hn) {
-      const c = pop(); if (closed[c] === id) continue; closed[c] = id; if (c === ti) { best = c; break; } const h = H(c); if (h < bh) { bh = h; best = c; }
-      const cx = c % 120, cy = c / 120 | 0;
+      const c = pop(); if (closed[c] === id) continue; closed[c] = id; if (easy && !left--) return easy; if (c === ti) { best = c; break; } const h = H(c); if (h < bh) { bh = h; best = c; }
+      const cx = c % N, cy = c / N | 0;
       for (let dy = -1; dy < 2; dy++) for (let dx = -1; dx < 2; dx++) {
-        if (!dx && !dy) continue; const nx = cx + dx, ny = cy + dy; if (nx < 0 || ny < 0 || nx > 119 || ny > 119) continue; const n = ny * 120 + nx; if (blocked[n] || closed[n] === id) continue; if (dx && dy && (blocked[cy * 120 + nx] || blocked[ny * 120 + cx])) continue;
-        const g = gs[c] + (dx && dy ? 1.414 : 1); if (stamp[n] !== id || g < gs[n]) { stamp[n] = id; gs[n] = g; came[n] = c; push(g + H(n), n); }
+        if (!dx && !dy) continue; const nx = cx + dx, ny = cy + dy; if (nx < 0 || ny < 0 || nx > N - 1 || ny > N - 1) continue; const n = ny * N + nx; if (blocked[n] || closed[n] === id) continue; if (dx && dy && (blocked[cy * N + nx] || blocked[ny * N + cx])) continue;
+        const g = gs[c] + (dx && dy ? 1.414 : 1) + (shy && shy[n] ? 6 : 0); if (stamp[n] !== id || g < gs[n]) { stamp[n] = id; gs[n] = g; came[n] = c; push(g + H(n), n); }
       }
     }
-    const raw = []; for (let c = best; c >= 0; c = came[c]) raw.push({ x: c % 120 - 59.5, y: (c / 120 | 0) - 59.5 }); raw.reverse(); if (raw.length < 2) return [b];
-    const out = []; let cx = ax, cy = ay, i = 0; while (i < raw.length - 1) { let j = Math.min(i + 14, raw.length - 1); while (j > i + 1 && !this.clearLine(cx, cy, raw[j].x, raw[j].y)) j--; out.push(raw[j]); cx = raw[j].x; cy = raw[j].y; i = j; } if (best === ti) out.push(b); return out;
+    const raw = []; for (let c = best; c >= 0; c = came[c]) raw.push({ x: c % N - M + .5, y: (c / N | 0) - M + .5 }); raw.reverse(); if (raw.length < 2) return [b];
+    if (shy) { let n = 0; for (const q of raw) q.n = n += shy[(q.y + M | 0) * N + (q.x + M | 0)]; } const out = []; let cx = ax, cy = ay, i = 0; while (i < raw.length - 1) { let j = Math.min(i + 14, raw.length - 1); while (j > i + 1 && !(this.clearLine(cx, cy, raw[j].x, raw[j].y) && !(shy && this.under(shy, cx, cy, raw[j].x, raw[j].y) > raw[j].n - raw[i].n + 1))) j--; out.push(raw[j]); cx = raw[j].x; cy = raw[j].y; i = j; } if (best === ti) out.push(b); return easy && this.toll(shy, ax, ay, out) >= this.toll(shy, ax, ay, easy) ? easy : out;
   }
+  /** how many of the paces from a to b lie under the towers of the other side. shy: peril of one side */
+  under(shy, ax, ay, bx, by) { const { N, H } = F, n = hyp(bx - ax, by - ay) | 0; let k = 0; for (let i = 1; i < n; i++) k += shy[(ay + (by - ay) * i / n + H | 0) * N + (ax + (bx - ax) * i / n + H | 0)]; return k; }
+  /** what a way costs somebody who minds those towers: its length, and seven times as much under them */
+  toll(shy, x, y, P) { let c = 0; for (const p of P) { c += hyp(p.x - x, p.y - y) + 6 * this.under(shy, x, y, p.x, p.y); x = p.x; y = p.y; } return c; }
   laneAt(l, d) { const L = this.laneLen[l], P = this.lanes[l]; d = clamp(d, 0, L.at(-1)); for (let i = 1; i < L.length; i++) if (d <= L[i]) { const t = (d - L[i - 1]) / Math.max(L[i] - L[i - 1], .001); return { x: P[i - 1].x + (P[i].x - P[i - 1].x) * t, y: P[i - 1].y + (P[i].y - P[i - 1].y) * t }; } return P.at(-1); }
   laneProg(l, team, x, y) {
     const L = this.laneLen[l], P = this.lanes[l]; let best = 1e9, out = 0; for (let i = 1; i < P.length; i++) { const ax = P[i - 1].x, ay = P[i - 1].y, dx = P[i].x - ax, dy = P[i].y - ay, q = dx * dx + dy * dy, t = clamp(((x - ax) * dx + (y - ay) * dy) / q, 0, 1), d = (x - ax - dx * t) ** 2 + (y - ay - dy * t) ** 2; if (d < best) { best = d; out = L[i - 1] + Math.sqrt(q) * t; } } return team === 0 ? out : L.at(-1) - out;
   }
   lanePos(l, team, d) { return this.laneAt(l, team === 0 ? d : this.laneLen[l].at(-1) - d); }
-  /** A living tower, the fountain and whoever carries an owl see everything within 12 paces, cloaked or not, and their whole side sees it with them */
+  /** Within 12 paces of a living tower, of the fountain and of whoever carries an owl nobody of theirs is invisible to that side. Woods hide them all the same */
   watched(u) { for (const b of this.builds) if (b.alive && b.team !== u.team && (b.kind === K.TOWER || b.kind === K.FOUNTAIN) && dist(b, u) < Ab.NIGHT.see) return true; for (const h of this.heroes) if (h.team !== u.team && h.alive && h.does.has('owl') && dist(h, u) < DO.owl.r) return true; return false; }
-  seen(u, team) { if (u.team === team || u.isBuilding) return true; if (u.invis > 0 && !u.bare) return false; return this.vis[team][clamp((u.y + 60) / 120 * FN | 0, 0, FN - 1) * FN + clamp((u.x + 60) / 120 * FN | 0, 0, FN - 1)] > 0; }
+  seen(u, team) { if (u.team === team || u.isBuilding) return true; if (u.invis > 0 && !u.bare) return false; return this.plain(u, team) || u.open !== undefined && u.open[team] > this.time; }
+  /** does the patch of ground somebody stands on lie in sight of that side? */
+  plain(u, team) { const { N, H, FN } = F; return this.vis[team][clamp((u.y + H) / N * FN | 0, 0, FN - 1) * FN + clamp((u.x + H) / N * FN | 0, 0, FN - 1)] > 0; }
+  /** Woods hide people, but never from somebody's own eyes: whoever a living person sees stays seen, for their whole side */
+  eyes() { for (const p of this.heroes) if (!p.bot && p.alive) { const r = p.vision * this.sight; for (const e of this.near(p.x, p.y, r)) if (e.team !== p.team && !e.isBuilding) { const d = dist(p, e); if (d < r && (this.plain(e, p.team) || this.clear(p, e, d) || (d < EYES.peek ? this.shows(p, e, d, EYES.body) > EYES.body : e.open[p.team] > this.time ? this.shows(p, e, d, EYES.keep) > EYES.keep : this.clear(p, e, d, EYES.wood) && this.shows(p, e, d, EYES.far) > EYES.far))) e.open[p.team] = this.time + EYES.stay; } } }
+  /** does the straight line between two people, d paces long, cross no closed wood, and no cliff for whoever stands below it? most: so many half paces of it do not matter */
+  clear(p, e, d, most = 0) { const { N, H } = F, T = this.tall, n = Math.ceil(d * 2), dx = (e.x - p.x) / n, dy = (e.y - p.y) / n, down = this.hAt(p.x, p.y) - this.hAt(e.x, e.y) > 1.5; for (let i = 1; i < n; i++) { const v = T[(p.y + dy * i + H | 0) * N + (p.x + dx * i + H | 0)]; if (v && !(down && v > 1) && most-- < 1) return false; } return true; }
+  /** how much of somebody d paces away a person sees between trunks and tall bushes and over the ground, 0 to 1: seven lines across the body and six above each other, from the eye and from both sides of it, and the best place counts. A trunk hides half as wide as it stops you, a bush is a dome. enough: it stops counting once more than this shows */
+  shows(p, e, d, enough = 1) {
+    if (d < 1) return 1; const ux = (e.x - p.x) / d, uy = (e.y - p.y) / d, w = girth(e), h0 = this.hAt(p.x, p.y) + EYES.eye / U, he = this.hAt(e.x, e.y) - h0, t = tall(e) / U, n = Math.ceil(d), o = INWAY; let c5 = 0, low = -1e9; for (let i = 1; i < n; i++) low = Math.max(low, (this.hAt(p.x + ux * d * i / n, p.y + uy * d * i / n) - h0) * n / i);          // low: the ground hides whatever is lower than this, seen from the eye
+    const m = w + EYES.lean + 1.2, at = v => clamp((v + F.H) / CELL | 0, 0, F.GN - 1), x0 = at(Math.min(p.x, e.x) - m), x1 = at(Math.max(p.x, e.x) + m), y1 = at(Math.max(p.y, e.y) + m); for (let y = at(Math.min(p.y, e.y) - m); y <= y1; y++) for (let x = x0; x <= x1; x++) for (let G = 0; G < 2; G++) for (const q of (G ? this.hedges : this.trunks)[y * F.GN + x]) { const k = ((q.x - p.x) * ux + (q.y - p.y) * uy) / d, c = (q.y - p.y) * ux - (q.x - p.x) * uy; if (k > .02 && k < 1 && Math.abs(c) < q.r + w + EYES.lean && c5 < 1996) { o[c5] = k; o[c5 + 1] = c; o[c5 + 2] = G ? q.r : q.r * .5; o[c5 + 3] = G ? q.h - h0 : 1e9; o[c5 + 4] = G ? q.up : 0; c5 += 5; } }
+    let best = 0; for (let l = 0; l < 3; l++) { const a = l === 0 ? 0 : l === 1 ? -EYES.lean : EYES.lean; let f = 0; for (let i = -3; i < 4; i++) { const b = w * i / 3.5; let top = low; for (let q = 0; q < c5 && top < 1e8; q += 5) { const r = o[q + 2], c = a + (b - a) * o[q] - o[q + 1], z = r * r - c * c; if (z > 0) top = Math.max(top, (o[q + 3] + o[q + 4] * Math.sqrt(z) / r) / o[q]); } f += clamp(6 - Math.ceil((top - he) / t * 6 - .5), 0, 6); } if (f > best) best = f; if (best > enough * 42) break; } return best / 42;          // top: the highest thing in the way of this line, as high as it looks beside the body
+  }
   vision() {
-    if (this.lit.length) this.lit = this.lit.filter(q => q.until > this.time); for (let t = 0; t < 2; t++) { const g = this.vis[t]; g.fill(0); for (const u of this.units) if (u.team === t && u.alive) this.light(g, u.x, u.y, u.vision); for (const u of this.heroes) if (u.storm && u.team === t) this.light(g, u.storm.x, u.storm.y, WINDS.see); for (const q of this.lit) if (q.team === t) this.light(g, q.x, q.y, q.r); }
+    this.round++;
+    if (this.lit.length) this.lit = this.lit.filter(q => q.until > this.time); for (let t = 0; t < 2; t++) { const g = this.vis[t]; g.fill(0); for (const u of this.units) if (u.team === t && u.alive) this[this.tall ? 'glance' : 'light'](g, u.x, u.y, u.vision, t); for (const u of this.heroes) if (u.storm && u.team === t) this.light(g, u.storm.x, u.storm.y, WINDS.see); for (const q of this.lit) if (q.team === t) this.light(g, q.x, q.y, q.r); }
+  }
+  /** the same as light, but a closed wood ends the sight, and a cliff for whoever stands below it. side: soldiers who stand together look only once */
+  glance(g, x, y, r, side) { const { N, H, FN } = F, s = FN / N, c = clamp((y + H) * s | 0, 0, FN - 1) * FN + clamp((x + H) * s | 0, 0, FN - 1), k = Math.max(1, (r * this.sight - .5) / STEP | 0), key = (this.round * 2 + side) * 1024 + k; if (this.glanced[c] >= key) return; this.glanced[c] = key; const V = this.views[c] || this.look(c), n = V.at[Math.min(k, V.at.length - 1)]; for (let i = 0; i < n; i++) g[V.i[i]] = 255; }
+  /** the views of this map (VIEWS), and in list the patches to be worked out ahead of time: along the roads first, then all the others one can stand on. twin: one half of the field is the image of the other, so one view gives two */
+  lookout(map) {
+    const by = VIEWS.get(map) || VIEWS.set(map, {}).get(map); if (by[this.sight]) return by[this.sight]; const { N, H, FN } = F, s = FN / N, L = new Set(), T = this.tall, h = this.heights, twin = T.every((v, i) => v === T[T.length - 1 - i]) && h.every((v, i) => Math.abs(v - h[h.length - 1 - i]) < .05), put = (x, y) => { const a = (x + H) * s | 0, b = (y + H) * s | 0; if (a >= 0 && b >= 0 && a < FN && b < FN && !this.tall[clamp(y + H | 0, 0, N - 1) * N + clamp(x + H | 0, 0, N - 1)] && !(twin && L.has(FN * FN - 1 - b * FN - a))) L.add(b * FN + a); };
+    for (let l = 0; l < 3; l++) for (let d = 0; d < this.laneLen[l].at(-1); d += 1.5) { const p = this.laneAt(l, d); for (let y = -6; y < 7; y += 2) for (let x = -6; x < 7; x += 2) put(p.x + x, p.y + y); } for (let b = 0; b < FN; b++) for (let a = 0; a < FN; a++) put((a + .5) / s - H, (b + .5) / s - H); const V = by[this.sight] = []; V.list = Uint16Array.from(L); V.next = 0; V.twin = twin; return V;
+  }
+  /** what can be seen from the middle of patch c. on: the m lines that have not ended yet, met: which patches this look has met already, out: the same in their order, n of them */
+  look(c) {
+    if (this.views.twin && 2 * c >= F.FN * F.FN) { this.look(F.FN * F.FN - 1 - c); return this.views[c]; }          // always from the same one of the two, or a match would depend on who has stood here in the one before
+    const { N, H, FN } = F, s = FN / N, T = this.tall, R = Math.ceil(18 * this.sight / STEP), at = new Uint16Array(R + 1), end = new Float32Array(RAYS).fill(1e9), lip = new Float32Array(RAYS), on = LINES.slice(), W = this.looked ||= { n: 0, at: new Int32Array(FN * FN), out: new Uint16Array(FN * FN) }, met = W.at, out = W.out, key = ++W.n, shut = (x, y) => T[clamp(y + H | 0, 0, N - 1) * N + clamp(x + H | 0, 0, N - 1)];
+    let X = (c % FN + .5) / s - H, Y = ((c / FN | 0) + .5) / s - H; if (shut(X, Y)) for (let k = 0; k < 16; k++) { const a = k * PI / 4, d = k < 8 ? .8 : 1.6, x = X + Math.cos(a) * d, y = Y + Math.sin(a) * d; if (!shut(x, y)) { X = x; Y = y; break; } } const h = this.hAt(X, Y);
+    let n = 0; for (let k = 0, m = RAYS; k <= R; k++) { const t = k * STEP; for (let j = 0; j < m; j++) {
+      const i = on[j]; if (t > end[i]) { on[j--] = on[--m]; continue; } const x = X + COS[i] * t + H, y = Y + SIN[i] * t + H; if (x < 0 || y < 0 || x >= N || y >= N) { end[i] = 0; continue; } const v = t > 1.2 ? T[(y | 0) * N + (x | 0)] : 0;
+      if (v === 1) end[i] = Math.min(end[i], (lip[i] || t) + 1.7); else if (v === 2) { if (!lip[i]) lip[i] = t; } else if (lip[i]) { if (h - this.hAt(x - H, y - H) > 1.5) lip[i] = 0; else end[i] = Math.min(end[i], lip[i] + 1.7); } if (t > end[i] || lip[i] && t > lip[i] + 1.7) continue; const a = x * s, b = y * s, A = a | 0, B = b | 0, q = B * FN + A; if (met[q] === key || k > 1 && (a - A < .17 || a - A > .83 || b - B < .17 || b - B > .83)) continue; met[q] = key; out[n++] = q;          // only where a line comes near the middle of a patch, or a corner would open all of it
+    } at[k] = n; } const i = out.slice(0, n), last = FN * FN - 1; if (this.views.twin) this.views[last - c] = { at, i: i.map(q => last - q) }; return this.views[c] = { at, i };
   }
   /** marks everything within r of a spot as seen */
-  light(g, x, y, r) { const s = FN / 120, cx = (x + 60) * s, cz = (y + 60) * s; r = r * s * this.sight; const z1 = Math.min(FN - 1, cz + r | 0); for (let z = Math.max(0, cz - r | 0); z <= z1; z++) { const dz = z + .5 - cz; let w = r * r - dz * dz; if (w <= 0) continue; w = Math.sqrt(w); const a = Math.max(0, cx - w + .5 | 0), b = Math.min(FN - 1, cx + w - .5 | 0); if (b >= a) g.fill(255, z * FN + a, z * FN + b + 1); } }
+  light(g, x, y, r) { const { N, H, FN } = F, s = FN / N, cx = (x + H) * s, cz = (y + H) * s; r = r * s * this.sight; const z1 = Math.min(FN - 1, cz + r | 0); for (let z = Math.max(0, cz - r | 0); z <= z1; z++) { const dz = z + .5 - cz; let w = r * r - dz * dz; if (w <= 0) continue; w = Math.sqrt(w); const a = Math.max(0, cx - w + .5 | 0), b = Math.min(FN - 1, cx + w - .5 | 0); if (b >= a) g.fill(255, z * FN + a, z * FN + b + 1); } }
   /** opens a patch of fog for one team, from this moment on, for t seconds */
   reveal(team, x, y, r, t) { this.lit.push({ team, x, y, r, until: this.time + t }); this.light(this.vis[team], x, y, r); }
-  fogStep() { const g = this.vis[this.me], f = this.fog; for (let i = 0; i < f.length; i++) { const a = f[i], b = g[i] ? 255 : 70; if (a !== b) f[i] = clamp(a + clamp(b - a, -28, 46), 0, 255); } }
-  near(x, y, r) {
-    const out = [], q = r + 2, x0 = clamp((x - q + 60) / CELL | 0, 0, GN - 1), x1 = clamp((x + q + 60) / CELL | 0, 0, GN - 1), z0 = clamp((y - q + 60) / CELL | 0, 0, GN - 1), z1 = clamp((y + q + 60) / CELL | 0, 0, GN - 1);
-    for (let z = z0; z <= z1; z++) for (let c = x0; c <= x1; c++) for (const u of this.cells[z * GN + c]) if (u.alive && Math.hypot(u.x - x, u.y - y) <= r + u.radius) out.push(u); return out;
+  /** the fog over the war table and the maps follows what my side sees, softly. Four patches are looked at in one go (70 is 0x46, 255 is 0x46 + 0xB9), and only where something still changes one by one */
+  fogStep() {
+    const g = this.vis[this.me], f = this.fog, four = (f.length | f.byteOffset | g.byteOffset) & 3 ? null : new Int32Array(f.buffer, f.byteOffset, f.length >> 2), G = four && new Int32Array(g.buffer, g.byteOffset, f.length >> 2);
+    for (let j = 0; j < f.length; j += 4) { if (four && four[j >> 2] === ((G[j >> 2] & 0xB9B9B9B9) + 0x46464646 | 0)) continue; for (let i = j; i < j + 4 && i < f.length; i++) { const a = f[i], b = g[i] ? 255 : 70; if (a !== b) f[i] = clamp(a + clamp(b - a, -28, 46), 0, 255); } }
   }
-  cellAt(x, y, grid = this.cells) { return grid[clamp((y + 60) / CELL | 0, 0, GN - 1) * GN + clamp((x + 60) / CELL | 0, 0, GN - 1)]; }
+  near(x, y, r) {
+    const { H, GN } = F, out = [], q = r + 2, x0 = clamp((x - q + H) / CELL | 0, 0, GN - 1), x1 = clamp((x + q + H) / CELL | 0, 0, GN - 1), z0 = clamp((y - q + H) / CELL | 0, 0, GN - 1), z1 = clamp((y + q + H) / CELL | 0, 0, GN - 1);
+    for (let z = z0; z <= z1; z++) for (let c = x0; c <= x1; c++) for (let u = this.cells[z * GN + c]; u; u = u.mate) { const dx = u.x - x, dy = u.y - y, m = r + u.radius; if (u.alive && dx * dx + dy * dy <= m * m) out.push(u); } return out;
+  }
+  /** the helper grid, new for every tick: who stands in which cell. cells holds the first one of each cell or null, the others hang behind by mate. full: the numbers of the cells with somebody in them, fulls of them */
+  gather(who = this.units) { const { H, GN } = F, C = this.cells, full = this.full; for (let i = 0; i < this.fulls; i++) C[full[i]] = null; this.fulls = 0; for (let i = who.length - 1; i >= 0; i--) { const u = who[i]; u.mate = null; if (!u.alive) continue; const k = clamp((u.y + H) / CELL | 0, 0, GN - 1) * GN + clamp((u.x + H) / CELL | 0, 0, GN - 1); if (C[k]) u.mate = C[k]; else full[this.fulls++] = k; C[k] = u; } }
+  cellAt(x, y, grid = this.cells) { const { H, GN } = F; return grid[clamp((y + H) / CELL | 0, 0, GN - 1) * GN + clamp((x + H) / CELL | 0, 0, GN - 1)]; }
   cellOf(u) { return this.cellAt(u.x, u.y); }
   /** how far along a level line the first tree trunk stands, or Infinity */
   trunkOn(x, y, dx, dy, len) {
@@ -328,7 +409,7 @@ export class Sim {
   fade(e) { e.alive = false; e.hp = 0; this.fx(e.pet ? 'wither' : 'echoend', e.x, e.y, 1.2, e.id); }
   kill(src, t) {
     if (t.echo) { this.fade(t); return; } const twice = t.twiceT > 0, back = twice && (t.aloft > 0 ? Ab.ground(this, t.x, t.y) : this.openNear(t.x, t.y));
-    Object.assign(t, { alive: false, hp: 0, deadT: 0, target: null, order: 0, wind: -1, castt: -1, chan: 0, chanTo: null, dashT: 0, leap: null, beam: null, fate: null, graceT: 0, sparks: 0, frostT: 0, banT: 0, mends: false, knockT: 0, dots: null, ct: null, slam: 0, roar: 0, aloft: 0, gale: null }); t.next.length = 0; const foe = t.team < 2 ? 1 - t.team : src ? src.team : 0; if (t.kind !== K.HERO) this.corpses.push(t);
+    if (t.to) this.ways = this.ways.filter(w => w.who !== t.id); Object.assign(t, { alive: false, hp: 0, deadT: 0, target: null, order: 0, wind: -1, castt: -1, chan: 0, chanTo: null, to: null, dashT: 0, leap: null, beam: null, fate: null, graceT: 0, sparks: 0, frostT: 0, banT: 0, mends: false, knockT: 0, dots: null, ct: null, slam: 0, roar: 0, aloft: 0, gale: null }); t.next.length = 0; const foe = t.team < 2 ? 1 - t.team : src ? src.team : 0; if (t.kind !== K.HERO) this.corpses.push(t);
     if (twice) {          // it counts for nothing and nobody is paid
       Object.assign(t, { twiceT: 0, respawn: 5, rise: back, invis: 0, shield: 0, stun: 0, root: 0, rageT: 0, blessT: 0, fever: 0, feverT: 0 }); t.hurtBy.clear(); this.reveal(t.team, t.x, t.y, 12, 5); this.ev('twice', t.x, t.y, t.id);
     } else if (t.kind === K.HERO) {
@@ -345,43 +426,52 @@ export class Sim {
       t.lost = Math.min(t.gold, own * GOLD.lose); t.gold -= t.lost; t.worth -= t.lost; for (const h of sh) this.giveXp(h, (SHARE.base + SHARE.part * xpAll(t) + taught * t.level) / sh.length, t);
       t.streak = 0; t.hurtBy.clear(); Object.assign(t, { invis: 0, quiet: 0, haze: 0, hush: 0, bare: false, shield: 0, stun: 0, root: 0, rageT: 0, blessT: 0, fever: 0, feverT: 0 }); this.ev('hero_death', t.x, t.y, t.id, killer ? killer.id : -1, foe, src ? src.id : -1, one, t.lost | 0);
     } else if (t.isBuilding) {
-      this.ev('fall', t.x, t.y, t.kind, t.team, t.lane, t.goldB); if (t.kind === K.RAX) this.raxDown[t.team][t.lane] = true; if (t.kind === K.CORE) { this.winner = foe; this.ev('win', foe); }
+      this.ev('fall', t.x, t.y, t.kind, t.team, t.lane, t.goldB, t.tier, t.arm); if (t.kind === K.RAX) { this.raxDown[t.team][t.lane] |= t.arm; if (this.raxDown[t.team].every(v => v === 3)) this.ev('bare', t.team); } if (t.kind === K.CORE) { this.winner = foe; this.ev('win', foe); }
       for (const h of this.heroes) if (h.team === foe) this.giveGold(h, t.goldB + (h === src ? t.lastB : 0), t); this.unblock(t); this.refreshInvuln();
     } else {
       const deny = !!src && src.team === t.team, own = !deny && src && src.kind === K.HERO ? src : null, sh = this.around(t, foe, own); if (own) { own.cs++; this.giveGold(own, t.goldB, t); } if (deny && src.kind === K.HERO) this.ev('deny', t.x, t.y);
       if (!deny && !t.pet && t.kind !== K.BOSS) { const by = sh.filter(h => h !== own); for (const h of by) this.giveGold(h, t.goldB * GOLD.near / by.length, t, true); }
       for (const h of sh) this.giveXp(h, t.xpB * (deny ? .5 : 1) / sh.length, t);
-      if (t.kind === K.BOSS) { this.boss = null; this.bossT = CLOCK.again; const w = this.heir(src, t, foe); if (w) w.twiceT = 300; for (const h of this.heroes) if (h.team === foe) { this.giveGold(h, WILD[t.kind].all[0], t); h.blessT = 120; this.giveXp(h, WILD[t.kind].all[1], t); } this.ev('boss', t.x, t.y, foe, w ? w.id : -1); }
-      else if (t.camp >= 0) { const c = this.camps[t.camp]; if (--c.live <= 0) c.t = CLOCK.camp; }
+      if (t.kind === K.BOSS) { this.boss = null; this.bossT = CLOCK.again; this.den = (this.den + 1) % this.dens.length; const w = this.heir(src, t, foe); if (w) w.twiceT = 300; for (const h of this.heroes) if (h.team === foe) { this.giveGold(h, WILD[t.kind].all[0], t); h.blessT = 120; this.giveXp(h, WILD[t.kind].all[1], t); } this.ev('boss', t.x, t.y, foe, w ? w.id : -1); }
+      else if (t.camp >= 0) { const c = this.camps[t.camp]; c.live = Math.max(0, c.live - 1); c.packs[t.pack] = Math.max(0, c.packs[t.pack] - 1); }
       this.ev('die', t.x, t.y, t.kind, t.team);
     }
   }
   /** who gets the second life from Old Fenmaw: the player if he stands close by, or else whoever struck last, or else the nearest of that side */
-  heir(src, t, foe) { const near = this.heroes.filter(h => h.alive && h.team === foe && dist(h, t) < 17).sort((a, b) => dist(a, t) - dist(b, t)); return near.find(h => h.player) || (src && src.kind === K.HERO && src.alive ? src : near[0]); }
-  unblock(b) { for (let z = b.y + 56 | 0; z < b.y + 65; z++) for (let x = b.x + 56 | 0; x < b.x + 65; x++) if (x > 2 && z > 2 && x < 117 && z < 117 && Math.hypot(x - 59.5 - b.x, z - 59.5 - b.y) < b.radius + .6) this.blocked[z * 120 + x] = 0; }
+  heir(src, t, foe) { const near = this.heroes.filter(h => h.alive && h.team === foe && dist(h, t) < 13).sort((a, b) => dist(a, t) - dist(b, t)); return near.find(h => h.player) || (src && src.kind === K.HERO && src.alive ? src : near[0]); }
+  unblock(b) { const { N, H } = F; for (let z = b.y + H - 4 | 0; z < b.y + H + 5; z++) for (let x = b.x + H - 4 | 0; x < b.x + H + 5; x++) if (x > 2 && z > 2 && x < N - 3 && z < N - 3 && Math.hypot(x - H + .5 - b.x, z - H + .5 - b.y) < Math.max(b.radius + .6, b.kind === K.RAX ? SIZES.blocked.rax + .01 : 0)) this.blocked[z * N + x] = 0; }
+  /** peril: for each side the squares that a standing tower or the fountain of the other side reaches. Bots walk round them */
+  shun() { const { N, H } = F; this.peril = [new Uint8Array(N * N), new Uint8Array(N * N)]; for (const b of this.builds) if (b.alive && (b.kind === K.TOWER || b.kind === K.FOUNTAIN)) { const g = this.peril[1 - b.team], r = b.rng + 3, X = b.x + H, Y = b.y + H; for (let y = Math.max(0, Y - r | 0); y < Math.min(N, Y + r + 1); y++) for (let x = Math.max(0, X - r | 0); x < Math.min(N, X + r + 1); x++) if (hyp(x + .5 - X, y + .5 - Y) < r) g[y * N + x] = 1; } }
+  /** Which buildings can be hurt: a tower once the one before it in its lane is gone, barracks once all towers of their lane are, the towers at the heart once both barracks of any lane are, and the heart itself last of all */
   refreshInvuln() {
-    for (let t = 0; t < 2; t++) { const B = this.builds.filter(b => b.team === t && b.alive), up = (k, l, tier) => B.some(b => b.kind === k && b.lane === l && b.tier === tier), open = [0, 1, 2].some(l => !up(K.RAX, l, 3)), t3 = B.some(b => b.kind === K.TOWER && b.tier === 3);
-      for (const b of B) { if (b.kind === K.TOWER) { if (b.tier === 2) b.invuln = up(K.TOWER, b.lane, 1); else if (b.tier === 3) b.invuln = !open; } else if (b.kind === K.RAX) b.invuln = up(K.TOWER, b.lane, 2); else if (b.kind === K.CORE) b.invuln = t3 || !open; } }
+    this.shun();
+    for (let t = 0; t < 2; t++) { const B = this.builds.filter(b => b.team === t && b.alive), up = (k, l, deep = 9) => B.some(b => b.kind === k && b.lane === l && b.tier < deep), open = [0, 1, 2].some(l => !up(K.RAX, l)), guard = up(K.TOWER, -1);          // guard: one of the two at the heart
+      for (const b of B) { if (b.kind === K.TOWER) b.invuln = b.lane < 0 ? !open : up(K.TOWER, b.lane, b.tier); else if (b.kind === K.RAX) b.invuln = up(K.TOWER, b.lane); else if (b.kind === K.CORE) b.invuln = guard || !open; } }
   }
   // ---------------------------------------------------------------- the tick
   step() {
-    this.tick++; if (this.winner < 0) this.time += DT; for (const c of this.cells) c.length = 0;
-    for (const u of this.units) { u.px = u.x; u.py = u.y; u.pface = u.face; u.pphase = u.phase; u.phigh = u.high; if (u.alive) this.cellOf(u).push(u); }
+    this.tick++; if (this.winner < 0) this.time += DT;
+    for (const u of this.units) { u.px = u.x; u.py = u.y; u.pface = u.face; u.pphase = u.phase; u.phigh = u.high; } this.gather();
     for (const c of this.cmds) this.command(c); this.cmds.length = 0;
     if (this.winner < 0) { this.spawns(); if (this.planT <= 0) { Bots.strategy(this); this.planT = 2.5; } this.planT -= DT; }
-    if (this.tick % 5 === 0) this.vision(); if (this.tick % 2 === 0) this.fogStep(); for (const u of this.heroes) if (u.storm) Ab.blow(this, u);
+    if (this.tall && this.tick % 5) for (let i = 0, V = this.views; i < 2 && V.next < V.list.length; V.next++) if (!V[V.list[V.next]]) { this.look(V.list[V.next]); i++; } if (this.tick % 5 === 0) this.vision(); if (this.tick % 2 === 0) { this.fogStep(); if (this.tall) this.eyes(); } for (const u of this.heroes) if (u.storm) Ab.blow(this, u);
     for (const u of this.heroes) if (u.fp && u.alive) this.aside(u);
     for (let j = 0, n = this.units.length; j < n; j++) { const u = this.units[this.tick & 1 ? n - 1 - j : j]; if (u.alive) this.unit(u); else if (u.kind === K.HERO) this.deadHero(u); }
-    this.projectiles(); this.zoneTick(); this.hunt(); this.hops(); this.due(); this.units = this.units.filter(u => u.alive || u.kind === K.HERO || u.isBuilding);
+    this.projectiles(); this.zoneTick(); this.hunt(); this.hops(); this.due(); if (this.units.some(u => !u.alive && u.kind !== K.HERO && !u.isBuilding)) this.units = this.units.filter(u => u.alive || u.kind === K.HERO || u.isBuilding);
     for (const c of this.corpses) { c.deadT += DT; if (c.high || c.phigh) Ab.sink(this, c); } this.corpses = this.corpses.filter(c => c.deadT <= (c.isBuilding ? 2.2 : .9));
   }
-  deadHero(u) { u.deadT += DT; if (u.high) Ab.sink(this, u); if (this.winner < 0) u.respawn -= DT; if (u.bot && this.tick % 20 === 0) Bots.shop(this, u); if (u.respawn <= 0 && this.winner < 0) { const p = u.rise || this.spawnPos(u.team, u.slot), up = !!u.rise; u.rise = null; Object.assign(u, { alive: true, x: p.x, y: p.y, px: p.x, py: p.y, hp: u.maxhp, mp: u.maxmp, retreat: false, path: null, act: -1, slowT: 0, high: 0, phigh: 0 }); this.ev('respawn', u.x, u.y, u.id, up); } }
+  deadHero(u) { u.deadT += DT; if (u.high) Ab.sink(this, u); if (this.winner < 0) u.respawn -= DT; if (u.bot && this.tick % 20 === 0) Bots.shop(this, u); if (u.respawn <= 0 && this.winner < 0) { const p = u.rise || this.spawnPos(u.team, u.slot), up = !!u.rise; u.rise = null; if (!up) u.face = u.pface = Math.atan2(-p.x, -p.y); Object.assign(u, { alive: true, x: p.x, y: p.y, px: p.x, py: p.y, hp: u.maxhp, mp: u.maxmp, retreat: false, path: null, act: -1, slowT: 0, high: 0, phigh: 0 }); this.ev('respawn', u.x, u.y, u.id, up); } }
   spawns() {
     this.waveT -= DT; if (this.waveT <= 0) { this.waveT += CLOCK.wave; this.wave++; for (let t = 0; t < 2; t++) for (let l = 0; l < 3; l++) { for (let i = 0; i < 3; i++) this.creep(K.MELEE, t, l, this.rr(-1.4, 1.4), this.rr(-1.4, 1.4)); this.creep(K.RANGED, t, l, this.rr(-1, 1), this.rr(-1, 1)); if (this.wave % CLOCK.siege === 0) this.creep(K.SIEGE, t, l, 0, 0); } this.ev('wave', this.wave); }
     if (this.tick % 20) return; if (this.time > START) for (const h of this.heroes) this.giveXp(h, SHARE.drip); for (const h of this.heroes) h.gold += h.team === 0 ? GOLD.drip : GOLD.drip + [-.5, 0, .7][this.diff];
-    this.camps.forEach((c, i) => { if (c.live > 0) return; c.t--; if (c.t > 0) return; if (c.big) { this.neutral(K.BRUTE, c.x, c.y, i); this.neutral(K.BOAR, c.x + 1.9, c.y + 1.1, i); c.live = 2; } else { for (let k = 0; k < 3; k++) this.neutral(K.BOAR, c.x + Math.cos(k * 2.1) * 1.4, c.y + Math.sin(k * 2.1) * 1.4, i); c.live = 3; } });
-    if (!this.boss) { this.bossT--; if (this.bossT <= 0) { this.boss = this.neutral(K.BOSS, this.map.boss[0], this.map.boss[1], -2); this.ev('boss_up'); } }
-    this.runeT--; if (this.runeT <= 0) { const n = this.runeN++, w = this.rnd() * 2 | 0; this.runeT = n ? 90 : 60; this.runes.forEach((r, i) => { r.kind = !n || n > 1 && i !== w ? 3 : this.rnd() * 3 | 0; }); this.ev('runes', n); }
+    this.camps.forEach((c, i) => this.wild(c, i));
+    if (!this.boss) { this.bossT--; if (this.bossT <= 0) { const d = this.dens[this.den], b = this.boss = this.neutral(K.BOSS, d.x, d.y, -2); b.face = b.pface = Math.atan2(-d.x, -d.y); this.ev('boss_up', d.x, d.y); } }
+    this.runeT--; if (this.runeT <= 0) this.strew();
+  }
+  /** New runes: gold when the battle begins and then every fourth minute, the river's every second one. The first two times there is a renewal on both places of the river, later one rune by chance on one of them */
+  strew() {
+    const n = this.runeN++, gold = n % 2 === 0, river = n > 0, R = this.runes.filter(r => !r.gold), w = this.rnd() * R.length | 0, k = this.rnd() * 3 | 0; this.runeT = 120 - Math.round(this.time - START) % 120;
+    if (gold) for (const r of this.runes) if (r.gold) { r.kind = 3; r.v = 40 + 3 * n; } if (river) R.forEach((r, i) => { r.kind = n < 3 ? 2 : i === w ? k : -1; }); this.ev('runes', n, +gold, +river);
   }
   unit(u) {
     u.cd = u.cd > 0 ? Math.round((u.cd - DT) * 1e6) / 1e6 : 0; /* below zero for the one tick in which it runs out: that much comes off the next wait, or small gains of speed would be lost to whole ticks */ u.stun = Math.max(0, u.stun - DT); u.root = Math.max(0, u.root - DT); u.slowT = Math.max(0, u.slowT - DT); if (u.frostT > 0) u.frostT = Math.max(0, u.frostT - DT);
@@ -405,7 +495,7 @@ export class Sim {
       }
       else if (u.team === 2) this.neutralAi(u); else if (u.echo) this.echoAi(u); else if (u.pet) this.petAi(u); else this.creepAi(u);
     } else u.wind = -1;
-    const sp = Math.hypot(u.vx, u.vy), mv = Math.min(1, sp / Math.max(u.ms, .1)), d = DT * 6; u.amp += clamp(mv - u.amp, -d, d); u.phase += sp * DT * (u.kind === K.BOSS ? 1 : 2.1);
+    const sp = hyp(u.vx, u.vy), mv = Math.min(1, sp / Math.max(u.ms, .1)), d = DT * 6; u.amp += clamp(mv - u.amp, -d, d); u.phase += sp * DT * (u.kind === K.BOSS ? 1 : 2.1);
   }
   heroTick(u) {
     for (let i = 0; i < 4; i++) u.cds[i] = Math.max(0, u.cds[i] - DT); u.mp = Math.min(u.maxmp, u.mp + u.mpr * DT); u.shieldT -= DT; if (u.shieldT <= 0) u.shield = 0;
@@ -417,10 +507,10 @@ export class Sim {
     if (u.graceT > 0) { u.graceT -= DT; if (u.graceT <= 0) { u.graceT = 0; this.heal(u, u.graceV); this.ev('heal', u.x, u.y, u.graceV | 0); this.fx('graceend', u.x, u.y, 1.6); } }
     if (u.regenT > 0) { u.regenT -= DT; u.hp = Math.min(u.maxhp, u.hp + u.maxhp * .05 * DT); u.mp = Math.min(u.maxmp, u.mp + u.maxmp * .05 * DT); }
     u.bath = dist(u, HOME[u.team]) < SPRING + .5; if (u.bath) { u.hp = Math.min(u.maxhp, u.hp + u.maxhp * .14 * DT); u.mp = Math.min(u.maxmp, u.mp + u.maxmp * .16 * DT); }
-    for (const r of this.runes) if (r.kind >= 0 && dist(u, r) < 1.8) { if (r.kind === 0) { u.hasteT = 14; u.haste = .55; } else if (r.kind === 1) u.rageT = 16; else if (r.kind === 2) u.regenT = 14; this.ev('rune', u.x, u.y, r.kind, u.player, u.id); if (r.kind === 3) for (const h of this.heroes) if (h.team === u.team) this.giveGold(h, 40, u); r.kind = -1; }
+    for (const r of this.runes) if (r.kind >= 0 && dist(u, r) < 1.8) { if (r.kind === 0) { u.hasteT = 14; u.haste = .55; } else if (r.kind === 1) u.rageT = 16; else if (r.kind === 2) u.regenT = 14; this.ev('rune', u.x, u.y, r.kind, u.player, u.id, r.v); if (r.kind === 3) for (const h of this.heroes) if (h.team === u.team) this.giveGold(h, r.v, u); r.kind = -1; }
   }
   dash(u) {
-    u.dashT -= DT; const nx = u.x + u.dvx * DT, ny = u.y + u.dvy * DT; if (this.solid(nx, ny)) u.dashT = 0; else { u.x = nx; u.y = ny; } u.vx = u.dvx * .4; u.vy = u.dvy * .4;
+    u.dashT -= DT; const nx = u.x + u.dvx * DT, ny = u.y + u.dvy * DT; if (this.solid(nx, ny) || this.solid((u.x + nx) / 2, (u.y + ny) / 2)) u.dashT = 0; else { u.x = nx; u.y = ny; } u.vx = u.dvx * .4; u.vy = u.dvy * .4;
     if (u.dashDmg > 0) for (const e of this.near(u.x, u.y, SAME.dash.r)) if (e.team !== u.team && !e.isBuilding && !u.dashHit.has(e.id)) { u.dashHit.add(e.id); if (this.spared(u, e)) continue; this.damage(u, e, u.dashDmg, 1); if (u.dashStun > 0) this.stunUnit(e, u.dashStun); this.fx(u.dashFx, e.x, e.y, 1.6); }
     if (u.wave > 0) Ab.wash(this, u); if (u.dashT <= 0) { u.dashDmg = 0; if (u.leap) Ab.land(this, u); }          // an order given on the way still stands
   }
@@ -454,29 +544,31 @@ export class Sim {
   /** Once a tick for every ring: whoever was carried over the thorns belongs on the other side from now on, everybody else is held. Nobody can walk so far in one tick that it looks like a blink */
   thorns(z) { for (const e of this.near(z.x, z.y, z.r + 1)) { if (e.team === z.src.team || e.isBuilding || e.kind === K.BOSS || e.idolBy === z) continue; const d = dist(e, z), fly = e.dashT > 0 || e.knockT > 0 || e.aloft > 0, was = z.held.has(e.id), now = fly ? d <= z.r : was ? d < z.r + .4 : d < z.r - .3; if (now && !was) z.held.add(e.id); else if (was && !now) z.held.delete(e.id); if (!fly) this.fence(e, e); } for (const id of z.held) { const e = this.byId(id); if (!e || !e.alive || dist(e, z) > z.r + .4) z.held.delete(id); } }
   /** breaks off a recall, or the way through the roots */
-  stay(u) { u.chan = 0; u.chanTo = null; if (u.order === O.CHANNEL) u.order = O.IDLE; this.ev('recall_stop', u.id); }
-  stunUnit(e, t) { if (e.isBuilding || e.wave > 0) return; if (e.kind === K.BOSS) t *= .4; e.stun = Math.max(e.stun, t); e.wind = -1; e.castt = -1; e.roar = 0; if (e.slam > 0) e.slam = e.slamT = 0; if (e.chan > 0) this.stay(e); }          // stunned under the ring, he strikes nobody and has to lift his fists anew
+  stay(u, why = 0) { if (u.to) this.ways = this.ways.filter(w => w.who !== u.id); u.chan = 0; u.chanTo = u.to = null; if (u.order === O.CHANNEL) u.order = O.IDLE; this.ev('recall_stop', u.id, why); }
+  stunUnit(e, t) { if (e.isBuilding || e.wave > 0) return; if (e.kind === K.BOSS) t *= .4; e.stun = Math.max(e.stun, t); e.wind = -1; e.castt = -1; e.roar = 0; if (e.slam > 0) e.slam = e.slamT = 0; if (e.chan > 0) this.stay(e, 1); }          // stunned under the ring, he strikes nobody and has to lift his fists anew
   slowUnit(e, p, t) { if (e.isBuilding || e.wave > 0) return; if (e.slowT <= 0 || p >= e.slowP) e.slowP = p; e.slowT = Math.max(e.slowT, t); }
   // ---------------------------------------------------------------- movement and attacks
   turn(u, a) { const d = angDiff(u.face, PI / 2 - a), m = DT * 13; u.face += clamp(d, -m, m); }
   moveDir(u, tx, ty, stop = .12) {
-    const dx = tx - u.x, dy = ty - u.y, L = Math.hypot(dx, dy); if (L <= stop) return true; const a = Math.atan2(dy, dx); if (u.root > 0) { this.turn(u, a); return false; }
+    const dx = tx - u.x, dy = ty - u.y, L = hyp(dx, dy); if (L <= stop) return true; const a = Math.atan2(dy, dx); if (u.root > 0) { this.turn(u, a); return false; }
     const sp = u.speed(), ux = dx / L, uy = dy / L; let px = 0, py = 0;
-    for (const o of this.cellOf(u)) { if (o === u || !o.alive || o.isBuilding || o.pet === u) continue; const vx = u.x - o.x, vy = u.y - o.y, m = u.radius + o.radius, q = Math.hypot(vx, vy); if (q < m && q > .001) { const s = -uy * vx + ux * vy >= 0 ? .55 : -.55, k = o.vx === 0 && o.vy === 0 ? 1 : .2, f = (m - q) / m * 1.3 / q; px += vx * f - uy * s * k; py += vy * f + ux * s * k; } }
-    let vx = ux + px, vy = uy + py; const vl = Math.hypot(vx, vy); if (vl > 1) { vx /= vl; vy /= vl; } vx *= sp * DT; vy *= sp * DT; if (Math.hypot(vx, vy) > L) { vx = dx; vy = dy; } let nx = u.x + vx, ny = u.y + vy;
+    for (let o = this.cellOf(u); o; o = o.mate) { if (o === u || !o.alive || o.isBuilding || o.pet === u) continue; const vx = u.x - o.x, vy = u.y - o.y, m = u.radius + o.radius, q = hyp(vx, vy); if (q < m && q > .001) { const s = -uy * vx + ux * vy >= 0 ? .55 : -.55, k = o.vx === 0 && o.vy === 0 ? 1 : .2, f = (m - q) / m * 1.3 / q; px += vx * f - uy * s * k; py += vy * f + ux * s * k; } }
+    let vx = ux + px, vy = uy + py; const vl = hyp(vx, vy); if (vl > 1) { vx /= vl; vy /= vl; } vx *= sp * DT; vy *= sp * DT; if (hyp(vx, vy) > L) { vx = dx; vy = dy; } let nx = u.x + vx, ny = u.y + vy;
     if (this.solid(nx, ny) && !this.solid(u.x, u.y)) { if (!this.solid(nx, u.y)) ny = u.y; else if (!this.solid(u.x, ny)) nx = u.x; else { nx = u.x; ny = u.y; } }
-    u.vx = (nx - u.x) / DT; u.vy = (ny - u.y) / DT; u.x = nx; u.y = ny; this.turn(u, a); return Math.hypot(nx - tx, ny - ty) <= stop;
+    u.vx = (nx - u.x) / DT; u.vy = (ny - u.y) / DT; u.x = nx; u.y = ny; this.turn(u, a); return hyp(nx - tx, ny - ty) <= stop;
   }
   walkTo(u, x, y, stop = .3) {
-    u.repath -= DT; const e = u.path && u.path.at(-1); if (!e || u.repath <= 0 && Math.hypot(e.x - x, e.y - y) > 1 || u.repath <= -1.5) { u.path = this.findPath(u.x, u.y, x, y); u.pathI = 0; u.repath = .35; }
-    const P = u.path; while (u.pathI < P.length - 1 && dist(u, P[u.pathI]) < .7) u.pathI++; const last = u.pathI >= P.length - 1, q = P[Math.min(u.pathI, P.length - 1)], ok = this.moveDir(u, q.x, q.y, last ? stop : .3); if (ok && last) { u.path = null; return true; } return false;
+    u.repath -= DT; const e = u.path && u.path.at(-1), b = u.bot && e && e.gx !== undefined; if (!e || u.repath <= 0 && hyp((b ? e.gx : e.x) - x, (b ? e.gy : e.y) - y) > 1 || u.repath <= -1.5) { const P = this.findPath(u.x, u.y, x, y, u.bot ? this.peril[u.team] : null); if (!b || !this.onward(u, P)) { u.path = P; u.pathI = 0; } if (u.bot) { const q = u.path.at(-1); q.gx = x; q.gy = y; } u.repath = .35; }
+    const P = u.path; while (u.pathI < P.length - 1) { const d = dist(u, P[u.pathI]), q = P[u.pathI + 1]; if (d > .15 && (d > .7 || !this.clearLine(u.x, u.y, q.x, q.y))) break; u.pathI++; } const last = u.pathI >= P.length - 1, q = P[Math.min(u.pathI, P.length - 1)], ok = this.moveDir(u, q.x, q.y, last ? stop : .1); if (ok && last) { u.path = null; return true; } return false;
   }
+  /** a bot on its way whose new way P begins the other way round goes on as before, unless P is a good deal shorter: between two ways of about the same length nobody turns round again and again */
+  onward(u, P) { const O = u.path, i = u.pathI, a = O.at(-1), b = P.at(-1), q = O[i], p = P[0], g = this.peril[u.team]; return P.length > 1 && i < O.length && hyp(a.x - b.x, a.y - b.y) < 1.5 && (q.x - u.x) * (p.x - u.x) + (q.y - u.y) * (p.y - u.y) < 0 && this.clearLine(u.x, u.y, q.x, q.y) && this.toll(g, u.x, u.y, O.slice(i)) < 1.25 * this.toll(g, u.x, u.y, P); }
   /** near enough for an attack. Whoever reaches further than a tower still has to come as near as it can answer, see beyond() */
   inRange(u, t, e = 0) { return dist(u, t) <= u.rng + t.radius + e && !(u.kind === K.HERO && this.beyond(u, t)); }
   canHit(u, t) { return !!t && t.alive && !t.invuln && t.wave <= 0 && (u.kind === K.FOUNTAIN || (u.team < 2 ? this.seen(t, u.team) : t.invis <= 0)); }
   attack(u, t, chase = true) {
     if (this.inRange(u, t)) { this.turn(u, Math.atan2(t.y - u.y, t.x - u.x)); if (u.cd <= 0) { const at = u.attackTime(); u.target = t; u.wind = (HEFT[u.kind] || SWING) * Math.min(1, at); u.an++; u.act = 0; u.actLen = clamp(at * .85, .3, .75); u.cd = at + Math.min(0, u.cd); if (!u.ps) this.ev('swing', u.x, u.y, u.kind, u.pet ? 60 : u.hero, u.player); } }
-    else if (chase) { if (u.kind === K.HERO || u.echo || u.pet) this.walkTo(u, t.x, t.y); else this.moveDir(u, t.x, t.y); }
+    else if (chase) { if (u.kind === K.HERO || u.echo || u.pet || u.team === 2) this.walkTo(u, t.x, t.y); else this.moveDir(u, t.x, t.y); }
   }
   windup(u) {
     u.wind -= DT; let t = u.target; if (!t || !t.alive) { if (u.fp && (!u.ps || u.fpP)) { u.free = true; t = u.target = null; } else { u.wind = -1; return; } } if (!u.fp) this.turn(u, Math.atan2(t.y - u.y, t.x - u.x)); if (u.wind >= 0) return; u.wind = -1;
@@ -520,8 +612,8 @@ export class Sim {
   }
   /** How deep a spot lies in what nobody can walk through: next to nothing in the open, SKIN on its surface, 1 inside. The map knows only squares. Here they are smoothed into round woods and straight walls, so whoever walks along them glides on and never catches on a corner. Buildings (2) count for more, or your eyes would get into their walls. G: the depth, and the way further in */
   wall(x, y, G) {
-    const X = x + 59.5, Y = y + 59.5, i = Math.floor(X), j = Math.floor(Y), B = this.blocked; soft(X - i, WX, DX); soft(Y - j, WY, DY); G[0] = G[1] = G[2] = 0;
-    for (let b = 0; b < 4; b++) for (let a = 0; a < 4; a++) { const p = i + a - 1, q = j + b - 1, v = p < 0 || q < 0 || p > 119 || q > 119 ? 1 : B[q * 120 + p]; if (!v) continue; const w = v > 1 ? 1.5 : 1; G[0] += w * WX[a] * WY[b]; G[1] += w * DX[a] * WY[b]; G[2] += w * WX[a] * DY[b]; } return G[0];
+    const { N, H } = F, X = x + (H - .5), Y = y + (H - .5), i = Math.floor(X), j = Math.floor(Y), B = this.blocked; soft(X - i, WX, DX); soft(Y - j, WY, DY); G[0] = G[1] = G[2] = 0;
+    for (let b = 0; b < 4; b++) for (let a = 0; a < 4; a++) { const p = i + a - 1, q = j + b - 1, v = p < 0 || q < 0 || p > N - 1 || q > N - 1 ? 1 : B[q * N + p]; if (!v) continue; const w = v > 1 ? 1.5 : 1; G[0] += w * WX[a] * WY[b]; G[1] += w * DX[a] * WY[b]; G[2] += w * WX[a] * DY[b]; } return G[0];
   }
   /** back to the surface of whatever P has got into. false: too deep to find the way out in one go */
   surface(P, G, n) { for (let i = 0; i < n; i++) { if (this.wall(P.x, P.y, G) <= SKIN) return true; const g = Math.hypot(G[1], G[2]); if (g < .02) return false; const k = Math.min((G[0] - SKIN) / g + .002, .3) / g; P.x -= G[1] * k; P.y -= G[2] * k; } return this.wall(P.x, P.y, G) <= SKIN + .02; }
@@ -537,19 +629,20 @@ export class Sim {
   along(u, P, G, vx, vy, dt) {
     const V = Math.hypot(vx, vy), fx = vx / V, fy = vy / V, g = Math.hypot(G[1], G[2]) || 1, tx = -G[2] / g, ty = G[1] / g, s = fx * tx + fy * ty, a = Math.abs(s), e = s < 0 ? -1 : 1; if (fx * u.slipX + fy * u.slipY < .97) { u.slip = 0; u.slipX = fx; u.slipY = fy; }
     const was = Math.sign(u.slip), done = Math.abs(u.slip) > 1; let side = 0, want = 0; const free = q => this.wall(P.x + tx * q * .8 - fx * .15, P.y + ty * q * .8 - fy * .15, G) <= SKIN && this.wall(P.x + tx * q * 1.6 + fx * .9, P.y + ty * q * 1.6 + fy * .9, G) <= SKIN;
-    if (a > .38) { side = e; want = Math.min(1, 1.7 * a); } else for (const q of !was ? [e, -e] : done ? [was] : [was, -was]) if (free(q)) { side = q; want = .65; break; }
+    if (a > .38) { side = e; want = Math.min(1, 1.7 * a); } else { const far = q => this.wall(P.x + tx * q * .8 - fx * .15, P.y + ty * q * .8 - fy * .15, G) <= SKIN && this.wall(P.x + tx * q * 1.6 - fx * .15, P.y + ty * q * 1.6 - fy * .15, G) <= SKIN && this.wall(P.x + tx * q * 2.7 + fx * .9, P.y + ty * q * 2.7 + fy * .9, G) <= SKIN, T = !was ? [e, -e] : done ? [was] : [was, -was]; for (const q of T) if (free(q)) { side = q; want = .65; break; } if (!side) for (const q of T) if (far(q)) { side = q; want = .65; break; } }
     if (!side) { side = e; want = 1.7 * a; } if (was && side !== was) { if (done) { P.x = u.x; P.y = u.y; return; } u.slip = 2 * side; } else if (!was) u.slip = side;
     const w = want * V * dt - ((P.x - u.x) * tx + (P.y - u.y) * ty) * side; if (w <= 0) return; const Q = { x: P.x + tx * side * w, y: P.y + ty * side * w }; if (!this.surface(Q, G, 4)) return; const X = Q.x - u.x, Y = Q.y - u.y, k = Math.min(1, V * dt / (Math.hypot(X, Y) || 1)); P.x = u.x + X * k; P.y = u.y + Y * k;
   }
   /** Moves that hero every frame, sliding round trees, walls and enemies. Speeds in board units a second. Whoever walks into a wood at a slant keeps most of their speed along it: you often walk backwards here, and see nothing of what is behind you */
   glide(u, vx, vy, dt, push = 1, own = Math.hypot(vx, vy)) {
+    const far = Math.hypot(vx, vy) * dt; if (far > .35) { const n = Math.ceil(far / .3); for (let i = 0; i < n; i++) this.glide(u, vx, vy, dt / n, push, own); return; }          // a long picture is walked in short steps, or somebody leaning on a thin wall would come out behind it
     if (!u.alive || !u.canAct() || u.root > 0) { u.gvx = u.gvy = 0; return; } const L = Math.hypot(vx, vy), busy = u.wind >= 0 || u.castt >= 0 || u.beam, cap = u.speed() * (busy ? .6 : 1); if (L > cap && push === 1) { vx *= cap / L; vy *= cap / L; } if (u.chan <= 0) u.offX = u.offY = 0; else { u.offX += vx * dt; u.offY += vy * dt; if (own > .6 || Math.hypot(u.offX, u.offY) > LEFT) this.stay(u); }          // own: how much of it is walking. In a headset you may look round, lean and take a small step while you wait. off: how far your own steps have taken you since it began. Whoever is pushed or shoved has not gone away
     let x = u.x + vx * dt, y = u.y + vy * dt; for (const o of this.near(u.x, u.y, 1.6)) { if (o.team === u.team || o.isBuilding || Ab.unseen(o)) continue; const dx = x - o.x, dy = y - o.y, m = (u.radius + o.radius) * 1.05, q = Math.hypot(dx, dy); if (q < m && q > .001) { const k = Math.min(m - q, 3.4 * dt) / q; x += dx * k; y += dy * k; } }
-    x = clamp(x, -56.9, 56.9); y = clamp(y, -56.9, 56.9); const G = [0, 0, 0]; if (this.wall(x, y, G) <= SKIN) u.slip = 0; else {
-      const P = { x, y }, was = this.wall(u.x, u.y, [0, 0, 0]), out = this.surface(P, G, 5); if (out) { if (own > .6) this.along(u, P, G, vx, vy, dt); }
+    const E = F.H - 3.1; x = clamp(x, -E, E); y = clamp(y, -E, E); const G = [0, 0, 0]; if (this.wall(x, y, G) <= SKIN) u.slip = 0; else {
+      const P = { x, y }, was = this.wall(u.x, u.y, [0, 0, 0]), out = this.surface(P, G, 5); if (out) { if (own > .6 && was <= SKIN + .02) this.along(u, P, G, vx, vy, dt); }
       else if (this.wall(P.x, P.y, G) >= was) { const o = was <= SKIN + .02 ? u : this.openNear(u.x, u.y), q = Math.hypot(o.x - u.x, o.y - u.y) || 1, k = Math.min(1, 6 * dt / q); P.x = u.x + (o.x - u.x) * k; P.y = u.y + (o.y - u.y) * k; } x = P.x; y = P.y;
     }
-    if (this.zones.length) ({ x, y } = this.fence(u, { x, y })); x = clamp(x, -56.9, 56.9); y = clamp(y, -56.9, 56.9); const k = 1 / Math.max(dt, .001); u.gvx = (x - u.x) * k; u.gvy = (y - u.y) * k; u.x = x; u.y = y;
+    if (this.zones.length) ({ x, y } = this.fence(u, { x, y })); x = clamp(x, -E, E); y = clamp(y, -E, E); const k = 1 / Math.max(dt, .001); u.gvx = (x - u.x) * k; u.gvy = (y - u.y) * k; u.x = x; u.y = y;
   }
   orders(u) {
     if (u.fp && this.hands(u) !== false) return;
@@ -558,20 +651,25 @@ export class Sim {
       case O.ATTACK: if (!this.canHit(u, u.target) || u.target.team === u.team && (u.target.hpf > .5 || u.target.pet || u.target.kind === K.HERO)) { u.order = O.IDLE; u.target = null; } else this.attack(u, u.target); break;
       case O.AMOVE: u.think -= DT; if (u.think <= 0) { u.think = .25; u.target = this.acquire(u, u.rng + 2.5); } if (u.target && this.canHit(u, u.target)) this.attack(u, u.target); else if (this.walkTo(u, u.ox, u.oy)) u.order = O.IDLE; break;
       case O.CAST: Ab.approach(this, u); break;
-      case O.CHANNEL: if (u.chan <= 0) { u.order = O.IDLE; break; } u.chan -= DT; if (u.chan <= 0 && u.chanTo) { const w = u.chanTo; u.chanTo = null; u.chan = 0; u.order = O.IDLE; Ab.arrive(this, u, w); break; } if (u.chan <= 0) { let p = this.spawnPos(u.team, u.slot); const b = u.out && this.front(u); if (b) { const h = HOME[u.team], L = dist(b, h); p = this.openNear(b.x + (h.x - b.x) / L * 5, b.y + (h.y - b.y) / L * 5); u.outAt = this.time + 60; } this.ev('blink', u.x, u.y); u.x = u.px = p.x; u.y = u.py = p.y; this.ev('blink', u.x, u.y); u.order = O.IDLE; this.ev('recalled', u.id, b ? b.lane : -1); } break;
+      case O.CHANNEL: { const b = u.to && this.byId(u.to.id); if (u.chan > 0 && !u.chanTo && (u.root > 0 || b && !b.alive)) this.stay(u, u.root > 0 ? 1 : 2); if (u.chan <= 0) { u.order = O.IDLE; break; } u.chan -= DT; if (u.chan <= 0 && u.chanTo) { const w = u.chanTo; u.chanTo = null; u.chan = 0; u.order = O.IDLE; Ab.arrive(this, u, w); break; } if (u.chan <= 0) { const p = u.to || this.spawnPos(u.team, u.slot); if (b) u.outAt = this.time + WAY.pause; u.face = u.pface = b ? p.face : Math.atan2(-p.x, -p.y); this.ev('blink', u.x, u.y); u.x = u.px = p.x; u.y = u.py = p.y; this.ev('blink', u.x, u.y); u.chan = 0; u.to = null; u.order = O.IDLE; this.ev('recalled', u.id, b ? b.lane : -1, b ? b.id : -1); } break; }
       default: u.think -= DT; if (u.think <= 0 && u.invis <= 0 && !u.bot) { u.think = .3; u.target = this.acquire(u, u.rng); } if (u.target && u.invis <= 0 && this.canHit(u, u.target) && u.target.team !== u.team && this.inRange(u, u.target)) this.attack(u, u.target, false);
     }
   }
-  acquire(u, r) { let best = null, bs = 1e9; for (const e of this.near(u.x, u.y, r)) { if (e.team === u.team || e.kind === K.FOUNTAIN || !this.canHit(u, e) || e.team === 2 && (u.isCreep || u.echo)) continue; let s = dist(e, u) - e.radius; if (e.team === 2) s += 6; if (e.isBuilding) s += 3; else if (e.kind === K.HERO) s += u.isCreep ? 2 : -2; if (s < bs) { bs = s; best = e; } } return best; }
+  acquire(u, r) { let best = null, bs = 1e9; for (const e of this.near(u.x, u.y, r)) { if (e.team === u.team || e.kind === K.FOUNTAIN || !this.canHit(u, e) || e.team === 2 && (u.echo || u.pet || u.isCreep && (e.kind === K.BOSS || hyp(e.x - e.hx, e.y - e.hy) < 5))) continue; let s = dist(e, u) - e.radius; if (e.team === 2 && !u.isCreep) s += 6; if (e.isBuilding) s += 3; else if (e.kind === K.HERO) s += u.isCreep ? 2 : -2; if (s < bs) { bs = s; best = e; } } return best; }
   creepAi(u) {
     if (u.foe) { if (this.time < u.madT && this.canHit(u, u.foe)) { this.attack(u, u.foe); return; } u.foe = u.target = null; u.think = 0; }
     u.think -= DT; if (u.think <= 0) { u.think = .3; if (!this.canHit(u, u.target) || dist(u, u.target) > 9 || !this.inRange(u, u.target)) u.target = this.acquire(u, Math.max(7, u.rng)); u.prog = this.laneProg(u.lane, u.team, u.x, u.y); }
     if (u.target && this.canHit(u, u.target)) { this.attack(u, u.target); return; } const L = this.laneLen[u.lane].at(-1), p = this.lanePos(u.lane, u.team, Math.min(L, u.prog + 4)); if (u.stray && dist(u, p) > 7) this.walkTo(u, p.x, p.y, .5); else this.moveDir(u, p.x, p.y, .5); u.prog = Math.min(L, u.prog + u.speed() * DT);
   }
   neutralAi(u) {
-    if (u.kind === K.BOSS && this.fenmaw(u)) return; if (u.target) { if (!this.canHit(u, u.target) || Math.hypot(u.x - u.hx, u.y - u.hy) > (u.kind === K.BOSS ? 8 : 11)) u.target = null; else { this.attack(u, u.target); return; } }
-    if (Math.hypot(u.x - u.hx, u.y - u.hy) > .6) { if (u.stray) this.walkTo(u, u.hx, u.hy); else this.moveDir(u, u.hx, u.hy); u.hp = Math.min(u.maxhp, u.hp + u.maxhp * .25 * DT); }
+    if (u.kind === K.BOSS && this.fenmaw(u)) return; if (u.stir > 0) { u.stir -= DT; if (u.target) { this.turn(u, Math.atan2(u.target.y - u.y, u.target.x - u.x)); return; } }
+    if (!u.target && !u.back && u.camp >= 0 && (this.tick + u.id) % 5 === 0) for (const h of this.heroes) if (h.alive && dist(h, u) < WAKE && this.canHit(u, h)) { for (const o of this.near(u.x, u.y, 8)) if (o.team === 2 && o.camp === u.camp && !o.target && !o.back) { o.target = h; o.stir = GROWL + (o === u ? 0 : this.rnd() * .4); } this.ev('growl', u.x, u.y, u.kind, u.id); return; }          // somebody walks in on them
+    const far = hyp(u.x - u.hx, u.y - u.hy), c = this.camps[u.camp], leash = u.kind === K.BOSS ? 8 : c ? c.leash : 11; if (u.back) { if (far <= .6) u.back = false; else u.target = null; }
+    if (u.target) { if (!this.canHit(u, u.target) || far > (u.kind !== K.BOSS && hyp(u.target.x - u.hx, u.target.y - u.hy) < 14.5 ? Math.max(leash, 16) : leash)) {          /* whoever shoots at them from between the trees round their clearing is reached */ u.target = u.kind === K.BOSS ? this.prey(u, leash) : null; u.back = !u.target && u.kind !== K.BOSS; } else { if (leash > 11 && (this.tick + u.id) % 10 === 0) { let s = dist(u, u.target) - .5; for (const e of this.near(u.x, u.y, 5)) if (e.team < 2 && !e.isBuilding && this.canHit(u, e) && dist(u, e) < s) { s = dist(u, e); u.target = e; } } this.attack(u, u.target); return; } }
+    if (far > .6) { this.walkTo(u, u.hx, u.hy, .5); u.hp = Math.min(u.maxhp, u.hp + u.maxhp * .25 * DT); }
   }
+  /** Whom he was after has got away or fallen: the nearest one he can still reach without leaving his hall, or null */
+  prey(u, leash) { let best = null, bd = 1e9; for (const e of this.near(u.hx, u.hy, leash + u.rng)) { const d = dist(e, u); if (e.team === 2 || e.isBuilding || d >= bd || e === u.target && dist(u, { x: u.hx, y: u.hy }) > leash || !this.canHit(u, e) || !this.clearLine(u.x, u.y, e.x, e.y)) continue; bd = d; best = e; } return best; }
   /** What only Old Fenmaw does: he stands and roars when he comes up and when somebody breaks his peace, and between two blows he lifts both fists over his head. From then on everybody sees the ring they will come down on, and whoever is out of it in time is spared. True while he is busy with either */
   fenmaw(u) {
     if (u.slam > 0) { if ((u.slam -= DT) > 1e-6) return true; u.slam = 0; this.fx('slam', u.x, u.y, SLAM.r); for (const e of this.slamAt(u)) { this.damage(u, e, SLAM.dmg + this.time * SLAM.more, 1); this.stunUnit(e, SLAM.stun); } return true; }
@@ -597,19 +695,32 @@ export class Sim {
       for (const e of this.near(p.x, p.y, p.r)) { if (e.team === p.team && (!p.both || e === p.src) || e.isBuilding || p.hit.has(e.id) || p.dead && !p.pierce || e.wave > 0) continue; p.hit.add(e.id); Ab.projHit(this, p, e); if (!p.pierce) { p.dead = true; break; } }
       if (p.dead && (p.eff === 'fireball' && !p.hit.size || p.lit >= 0)) Ab.projHit(this, p, null);
     }
-    this.projs = this.projs.filter(p => !p.dead);
+    if (this.projs.some(p => p.dead)) this.projs = this.projs.filter(p => !p.dead);
   }
   zoneTick() { for (const z of this.zones) { if (z.held) this.thorns(z); if (z.follow) { z.x = z.follow.x; z.y = z.follow.y; if (!z.follow.alive && (z.follow === z.src || z.eff === 'foretell')) { z.dead = true; continue; } } z.t += DT; z.next -= DT; if (z.next <= 0) { z.next += z.every; this.pow = z; Ab.zoneHit(this, z); this.pow = null; } if (z.t >= z.life) z.dead = true; } this.zones = this.zones.filter(z => !z.dead); }
   // ---------------------------------------------------------------- player commands
   command(c) {
     const u = this.player; if (!u || this.winner >= 0 || !sane(c)) return; if (c[0] === 'buy') this.ev('ui', this.buy(u, c[1]) ? 'buy' : 'error', c[1]); else if (c[0] === 'sell') this.ev('ui', this.sell(u, c[1], c[2]) ? 'gold' : 'error'); else if (c[0] === 'rank') this.ev('ui', this.rankUp(u, c[1]) ? 'level' : 'error'); else if (c[0] === 'gift') this.ev('ui', this.gift(u, c[1]) ? 'level' : 'error');
-    if (!u.alive) { if (c[0] === 'recall') this.buyback(u); return; } if (['move', 'attack', 'amove', 'stop', 'recall'].includes(c[0])) { u.next.length = 0; if (u.chan > 0 && c[0] !== 'recall') this.stay(u); }          // a new order replaces what was still waiting. An ability only does once it is accepted
-    if (c[0] === 'fp') { u.fpT = this.byId(c[1]); u.fpAt = this.tick; u.fpR = c.length > 9 ? c[9] : 1; if (c.length > 8) { u.fpP = [c[2], c[3], c[4]]; u.fpO = [c[5], c[6], c[7]]; u.fpW = c[8]; } } else if (c[0] === 'move') this.setMove(u, c[1], c[2]); else if (c[0] === 'amove') { const p = this.openNear(c[1], c[2]); Object.assign(u, { order: O.AMOVE, ox: p.x, oy: p.y, path: null, wind: -1 }); } else if (c[0] === 'attack') { const t = this.byId(c[1]); if (t) Object.assign(u, { order: O.ATTACK, target: t, path: null }); } else if (c[0] === 'stop') Object.assign(u, { order: 0, target: null, wind: -1 }); else if (c[0] === 'cast') this.ev('cast_try', c[1], Ab.request(this, u, c[1], c[2], c[3], this.byId(c[4]))); else if (c[0] === 'recall') this.startRecall(u); else if (c[0] === 'use') this.use(u, c[1], c[2], c[3], c[4]); else if (c[0] === 'sweep' && u.beam) { u.beam.x = c[1]; u.beam.y = c[2]; } else if (c[0] === 'steer' && u.storm && isFinite(c[1] + c[2])) { u.storm.tx = c[1]; u.storm.ty = c[2]; }
+    if (!u.alive) { if (c[0] === 'recall') this.buyback(u); return; } if (['move', 'attack', 'amove', 'stop', 'recall', 'tower'].includes(c[0])) { u.next.length = 0; if (u.chan > 0 && c[0] !== 'recall' && c[0] !== 'tower') this.stay(u); }          // a new order replaces what was still waiting. An ability only does once it is accepted
+    if (c[0] === 'fp') { u.fpT = this.byId(c[1]); u.fpAt = this.tick; u.fpR = c.length > 9 ? c[9] : 1; if (c.length > 8) { u.fpP = [c[2], c[3], c[4]]; u.fpO = [c[5], c[6], c[7]]; u.fpW = c[8]; } } else if (c[0] === 'move') this.setMove(u, c[1], c[2]); else if (c[0] === 'amove') { const p = this.openNear(c[1], c[2]); Object.assign(u, { order: O.AMOVE, ox: p.x, oy: p.y, path: null, wind: -1 }); } else if (c[0] === 'attack') { const t = this.byId(c[1]); if (t) Object.assign(u, { order: O.ATTACK, target: t, path: null }); } else if (c[0] === 'stop') Object.assign(u, { order: 0, target: null, wind: -1 }); else if (c[0] === 'cast') this.ev('cast_try', c[1], Ab.request(this, u, c[1], c[2], c[3], this.byId(c[4]))); else if (c[0] === 'recall') this.startRecall(u); else if (c[0] === 'tower') this.toTower(u, c[1], c[2]); else if (c[0] === 'use') this.use(u, c[1], c[2], c[3], c[4]); else if (c[0] === 'sweep' && u.beam) { u.beam.x = c[1]; u.beam.y = c[2]; } else if (c[0] === 'steer' && u.storm && isFinite(c[1] + c[2])) { u.storm.tx = c[1]; u.storm.ty = c[2]; }
   }
   setMove(u, x, y) { const p = this.openNear(x, y); Object.assign(u, { order: O.MOVE, ox: p.x, oy: p.y, path: null, repath: 0, target: null }); if (u.wind >= 0) { u.wind = -1; u.cd = 0; u.act = -1; } }
-  /** the tower furthest out on a hero's own road, or on another road once those have fallen */
-  front(u) { let b = null, s = 99; for (const t of this.builds) { const k = (t.lane === u.blane ? 0 : 10) + t.tier; if (t.kind === K.TOWER && t.alive && t.team === u.team && t.tier < 3 && k < s) { s = k; b = t; } } return b; }
-  /** On the field: home into the fountain. In the fountain: out to your front tower, once a minute */
-  startRecall(u) { if (u.chan > 0 && !u.chanTo) return; const out = dist(u, HOME[u.team]) < SPRING + .5, no = !out ? 0 : !this.front(u) ? -1 : Math.max(0, Math.ceil((u.outAt || 0) - this.time)); if (no) { this.ev('out_no', u.id, no); return; } u.out = out; if (u.beam) this.unbeam(u); Object.assign(u, { order: O.CHANNEL, chan: 3.5, chanTo: null, offX: 0, offY: 0, target: null, wind: -1, fpAt: -9 }); this.ev('recall', u.x, u.y, u.id); }
+  /** the tower furthest out on a hero's own road, on another road once those have fallen, and at last one at the Heart */
+  front(u) { let b = null, s = 99; for (const t of this.builds) { const k = (t.lane < 0 ? 20 : t.lane === u.blane ? 0 : 10) + t.tier; if (t.kind === K.TOWER && t.alive && t.team === u.team && k < s) { s = k; b = t; } } return b; }
+  /** On the field: home into the fountain, from anywhere and as often as you like. In the fountain: out to your front tower. A second press while you wait changes nothing */
+  startRecall(u) { if (dist(u, HOME[u.team]) < SPRING + .5) this.toTower(u); else if (!(u.order === O.CHANNEL && u.chan > 0 && !u.chanTo && !u.to)) this.stand(u, WAY.home, null); }
+  /** To the one of your own standing towers that is nearest to x, y, or without a spot to the front one of your own road. false: there is none left, or the last time was too short ago */
+  toTower(u, x, y) {
+    let t = null, bd = 1e9; if (x === undefined) t = this.front(u); else for (const b of this.builds) { const d = Math.hypot(b.x - x, b.y - y); if (b.kind === K.TOWER && b.alive && b.team === u.team && d < bd) { bd = d; t = b; } }
+    const no = !t ? -1 : Math.max(0, Math.ceil(u.outAt - this.time)); if (no) { this.ev('out_no', u.id, no); return false; } if (u.order === O.CHANNEL && u.chan > 0 && u.to && u.to.id === t.id) return true;
+    this.ways = this.ways.filter(w => w.who !== u.id && this.time - w.at < WAY.with); const n = this.ways.filter(w => w.id === t.id).length; this.stand(u, WAY.tower[Math.min(n, 4)], this.behind(t, u.slot)); this.ways.push({ who: u.id, id: t.id, at: this.time }); return true;
+  }
+  /** stands still for T seconds. to: where a way to a tower lets out, null for the fountain */
+  stand(u, T, to) { if (u.beam) this.unbeam(u); if (u.to) this.stay(u); Object.assign(u, { order: O.CHANNEL, chan: T, chanT: T, chanTo: null, offX: 0, offY: 0, to, target: null, wind: -1, fpAt: -9 }); this.ev('recall', u.x, u.y, u.id, T, to ? to.x : null, to ? to.y : null); }
+  /** where whoever goes to a tower comes out: on the road, 5 paces nearer to home than it stands, up to five side by side (i), looking towards the enemy. Behind a tower at the heart it is away from the middle of the field */
+  behind(t, i) {
+    let x, y, dx, dy; if (t.lane < 0) { const l = Math.hypot(t.x, t.y); dx = -t.x / l; dy = -t.y / l; x = t.x - dx * 5; y = t.y - dy * 5; } else { const d = this.laneProg(t.lane, t.team, t.x, t.y), p = this.lanePos(t.lane, t.team, d - 5), q = this.lanePos(t.lane, t.team, d + 5), l = dist(p, q) || 1; dx = (q.x - p.x) / l; dy = (q.y - p.y) / l; x = p.x; y = p.y; }
+    const s = [0, 1.8, -1.8, 3.4, -3.4][i % 5], p = this.openNear(x - dy * s, y + dx * s); return { x: p.x, y: p.y, id: t.id, face: Math.atan2(dx, dy) };
+  }
   byId(i) { return i < 0 ? null : this.units.find(u => u.id === i) || null; }
 }

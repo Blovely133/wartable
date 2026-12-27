@@ -7,8 +7,8 @@
  *  Below stands plain JSON, without remarks inside, because Python reads it too. Metres, unless it says paces (1 pace = .7 m). Names of figures and buildings are those of CAST and BUILD in data.js.
  *    tall      how high everybody stands in the game, size and all: what a throw meets, where the bar floats. A hero's is measured on the figure and comes from its recipe
  *    size      a figure is drawn so many times as big as it was packed
- *    strong    soldiers whose enemy has lost the barracks of that lane are so many times as big as the others
- *    circle    paces: how near the middle of somebody you can come. blocked: paces: the cells round a building nobody walks on
+ *    strong    soldiers whose enemy has lost the barracks of their kind in that lane are so many times as big as the others. strongest: once he has lost all six
+ *    circle    paces: how near the middle of somebody you can come. blocked: paces: the cells round a building nobody walks on. beside: on both sides of its middle, so many paces away, lies another such circle, so large. behind: its circle lies so many paces behind its middle (a pool is free, its statue is not)
  *    wall      how far the wall of a building stands from its middle: there a throw ends and there the sparks fly
  *    shot      paces above the ground: where a tower and a fountain shoot from, which is where their crystals hang
  *    trunk     paces: a trunk stops a throw that comes nearer to its middle, times the size of the tree (in map.json)
@@ -19,14 +19,14 @@ export default {
   "tall": {
     "garrun": 1.96, "wrenna": 1.77, "cindra": 2.03, "maelis": 1.89, "sable": 1.67, "solenne": 2.0, "tamaya": 1.89, "zeus": 1.93, "claudia": 1.84, "marina": 1.81, "gigi": 1.73, "rowan": 2.18, "bones": 2.16,
     "footman": 1.55, "acolyte": 1.64, "husk": 1.45, "priest": 1.75, "siege_sun": 1.63, "siege_dusk": 1.75, "boar": 1.79, "brute": 2.77, "fenmaw": 4.5, "treeling": 1.7,
-    "tower_sun": 4.5, "tower_dusk": 4.8, "rax_sun": 3.8, "rax_dusk": 4.0, "core_sun": 6.5, "core_dusk": 7.6, "fountain_sun": 4.24, "fountain_dusk": 4.2
+    "tower_sun": 4.5, "tower_dusk": 4.8, "rax_sun": 3.8, "rax_dusk": 4.0, "core_sun": 8.3, "core_dusk": 8.3, "fountain_sun": 6.5, "fountain_dusk": 6.5
   },
   "size": { "husk": 1.16, "treeling": 1.16, "fenmaw": 1.09 },
-  "strong": 1.2,
-  "circle": { "hero": 0.8, "echo": 0.7, "soldier": 0.62, "catapult": 1, "treeling": 0.55, "boar": 0.75, "brute": 1, "fenmaw": 2, "tower": 1.8, "rax": 2.7, "core": 4.1, "fountain": 0.1 },
-  "blocked": { "tower": 1.75, "rax": 2.85, "core": 4.25, "fountain": 2.9 },
-  "wall": { "tower_sun": 0.95, "tower_dusk": 0.75, "rax_sun": 1.7, "rax_dusk": 1.75, "core_sun": 1.9, "core_dusk": 1.9, "fountain_sun": 2.2, "fountain_dusk": 2.2 },
-  "shot": { "tower": 5.7, "fountain": 4.85 },
+  "strong": 1.2, "strongest": 1.4,
+  "circle": { "hero": 0.8, "echo": 0.7, "soldier": 0.62, "catapult": 1, "treeling": 0.55, "boar": 0.75, "brute": 1, "fenmaw": 2, "tower": 1.8, "rax": 2.7, "core": 4.6, "fountain": 0.1 },
+  "blocked": { "tower": 1.75, "rax": 3.6, "core": 4.55, "fountain": 2.9 }, "beside": { "core": [2.2, 3.35] }, "behind": { "fountain": 4.2 },
+  "wall": { "tower_sun": 0.72, "tower_dusk": 0.89, "rax_sun": 1.45, "rax_dusk": 1.82, "core_sun": 2.4, "core_dusk": 1.6, "fountain_sun": 2.2, "fountain_dusk": 2.2 },
+  "shot": { "tower": 6.2, "fountain": 8 },
   "trunk": 0.33,
   "bar": { "tower": 0.75 },
   "builds": {
@@ -55,10 +55,10 @@ export default {
   },
   "trees": {
     "crown": 0.65, "free": 2.2,
-    "begin": { "oak1": 2.466, "oak2": 2.973, "oak3": 2.408, "oak4": 2.69, "fir1": 2.187, "fir2": 2.054, "fir3": 2.502, "twist1": 2.54, "twist2": 2.651, "twist3": 2.945, "dead1": 2.25, "dead2": 2.23 },
-    "outside": { "oak1": 1.357, "oak2": 1.462, "oak3": 1.316, "oak4": 1.404, "fir1": 1.341, "fir2": 1.299, "fir3": 1.396, "twist1": 1.374, "twist2": 1.387, "twist3": 1.449, "dead1": 1.294, "dead2": 1.303 },
+    "begin": { "oak1": 2.466, "oak2": 2.973, "oak3": 2.408, "oak4": 2.69, "fir1": 2.12, "fir2": 2.054, "fir3": 2.33, "twist1": 2.54, "twist2": 2.651, "twist3": 2.945, "dead1": 2.25, "dead2": 2.23 },
+    "outside": {},
     "beside": { "tower": 1.25, "within": 10 },
-    "turn": [[-6.97, 53.63, 150], [-10.21, 1.83, 210], [13.57, -3.26, 180], [-20.91, -52.83, 90], [24.57, -15.35, 240]]
+    "turn": []
   },
   "table": {
     "house": 1.28, "heart": 1, "tree": 0.7, "low": 0.78, "rock": 0.62, "lamp": 0.8,

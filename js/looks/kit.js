@@ -6,6 +6,7 @@ import { TICK } from '../data.js';
 import { SEG, line } from '../bolts.js';
 import { HEAD } from '../spells.js';
 import { STAND } from '../grove.js';
+import { HEARTS } from '../land.js';
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), rnd = (a, b) => a + Math.random() * (b - a), clamp = (v, a = 0, b = 1) => v < a ? a : v > b ? b : v, sm = (v, a = 0, b = 1) => { v = clamp((v - a) / (b - a)); return v * v * (3 - 2 * v); }, PI2 = 6.28318, GONE = 'gl_Position = vec4(2., 2., 2., 1.); return;';
 const v1 = V(), v2 = V(), C = [0, 0, 0, 0], SKIN = new Float32Array(SEG * 3 + 3), LIMB = [1, 2, 3, 3, 7, 8, 11, 12, 14, 15, 18, 19];
 
@@ -14,7 +15,7 @@ export class Crowd {
   constructor(board, n, geo, slots, name, [vs, fs], order, own = {}, solid = false) { /* vs, fs: with HEAD in front of them. own: more uniforms */
     const g = new THREE.InstancedBufferGeometry(); g.index = geo.index; for (const k in geo.attributes) g.setAttribute(k, geo.attributes[k]); const w = this.w = slots * 4, b = this.b = new THREE.InstancedInterleavedBuffer(new Float32Array(n * w).fill(-99), w).setUsage(THREE.DynamicDrawUsage);
     for (let i = 0; i < slots; i++) g.setAttribute('i' + 'ABCDE'[i], new THREE.InterleavedBufferAttribute(b, 4, i * 4)); g.instanceCount = n; const s = board.spells; this.now = { value: 0 };
-    this.m = new THREE.Mesh(g, new THREE.ShaderMaterial({ name, uniforms: { clip: G.clip, time: G.time, now: this.now, near: s.near, map: s.map, hMap: G.hMap, lightMap: W.lightMap, ...own }, vertexShader: HEAD + 'uniform float now;\n' + vs, fragmentShader: HEAD + fs, side: THREE.DoubleSide, ...(solid ? {} : { transparent: true, depthWrite: false, ...SOFT }) }));
+    this.m = new THREE.Mesh(g, new THREE.ShaderMaterial({ name, uniforms: { clip: G.clip, time: G.time, now: this.now, near: s.near, map: s.map, hMap: G.hMap, worldR: G.worldR, lightMap: W.lightMap, ...own }, vertexShader: HEAD + 'uniform float now;\n' + vs, fragmentShader: HEAD + fs, side: THREE.DoubleSide, ...(solid ? {} : { transparent: true, depthWrite: false, ...SOFT }) }));
     this.m.frustumCulled = false; this.m.matrixAutoUpdate = false; this.m.renderOrder = order; board.add(this.m); this.n = n; this.k = 0; this.until = 0;
   }
   /** end: when it is over */
@@ -51,9 +52,9 @@ const DUST = [/* glsl */`attribute vec4 iA, iB, iC, iD; varying vec2 vT; varying
 void main(){ // iA: where, and when. iB: how fast it rolls and rises, and how long it lasts. iC: its colour, and how wide it gets. iD: a number of its own, how dense it is, how wide it begins, how much of that is height
   float t = now - iA.w, k = t / iB.w; if (k <= 0. || k >= 1.) { ${GONE} } float e = (1. - exp(-3.2 * k)) / .959, r = mix(iD.z, iC.w, e); vec3 p = iA.xyz + vec3(iB.x * iB.w * .30 * e, iB.y * t, iB.z * iB.w * .30 * e); p.y += r * iD.w * .55;
   float s = length(modelMatrix[0].xyz); vec3 o = (modelMatrix * vec4(p, 1.)).xyz, f = normalize(cameraPosition - o), x = normalize(cross(vec3(0., 1., 0.), f)), y = cross(f, x); vT = uv * 2. - 1.; vec3 q = x * vT.x * r + y * vT.y * r * mix(iD.w, 1., smoothstep(.2, .85, abs(f.y)));
-  vP = iA.xyz + q * .6; vW = o + q * s; vS = iD.x; vC = vec4(iC.rgb, iD.y * smoothstep(0., .08, k) * pow(1. - k, 1.4)); gl_Position = projectionMatrix * viewMatrix * vec4(vW, 1.); }`, /* glsl */`uniform highp sampler2D hMap; varying vec2 vT; varying vec3 vW; varying vec3 vP; flat varying vec4 vC; flat varying float vS;
+  vP = iA.xyz + q * .6; vW = o + q * s; vS = iD.x; vC = vec4(iC.rgb, iD.y * smoothstep(0., .08, k) * pow(1. - k, 1.4)); gl_Position = projectionMatrix * viewMatrix * vec4(vW, 1.); }`, /* glsl */`uniform highp sampler2D hMap; uniform float worldR; varying vec2 vT; varying vec3 vW; varying vec3 vP; flat varying vec4 vC; flat varying float vS;
 void main(){
-  float d = length(vT), y = near > .5 ? (vW.y - max(texture2D(hMap, (vW.xz / .7 + 75.5) / 151.).r, -.55)) / .7 : 1., n = texture2D(map, vP.xz * .17 + vP.y * vec2(.11, -.15) + vS + vec2(time * .02, 0.)).r;
+  float d = length(vT), y = near > .5 ? (vW.y - max(texture2D(hMap, (vW.xz / .7 + worldR + .5) / (2. * worldR + 1.)).r, -.55)) / .7 : 1., n = texture2D(map, vP.xz * .17 + vP.y * vec2(.11, -.15) + vS + vec2(time * .02, 0.)).r;
   float a = smoothstep(1., .2, d) * smoothstep(.24, .66, n + .28 * (1. - d)) * smoothstep(-.02, .28, y) * vC.a * fair(vW, .7, 1.9); if (a < .004) discard; gl_FragColor = lit(vC.rgb * (.62 + .5 * n + .22 * vT.y), a, .92);
 #include <colorspace_fragment>
 }`];
@@ -119,7 +120,7 @@ export class Kit {
   /** the ground there, or the river's water: where something begins that bursts, burns or rolls away there */
   ground(x, z, out = V()) { return out.set(x, this.board.top(x, z), z); }
   /** the colour of what breaks off the ground there: spray in the river, pale stone in the two bases, earth elsewhere */
-  soil(x, z) { return this.board.hAt(x, z) < -.7 ? [.72, .88, .95] : Math.min(Math.hypot(x + 50, z - 50), Math.hypot(x - 50, z + 50)) < 17 ? [.78, .73, .66] : x - z < 0 ? [.74, .56, .36] : [.52, .42, .48]; }
+  soil(x, z) { return this.board.hAt(x, z) < -.7 ? [.72, .88, .95] : Math.min(Math.hypot(x - HEARTS[0].x, z - HEARTS[0].y), Math.hypot(x - HEARTS[1].x, z - HEARTS[1].y)) < 36.5 ? [.78, .73, .66] : x - z < 0 ? [.74, .56, .36] : [.52, .42, .48]; }
   /** how much of a thing is worth drawing at (x, z): all of it near you, less the further off, two thirds on the war table. chips, dust and forks count with it by themselves, so ten heroes may cast at once */
   much(x, z) { const m = this.me; return !this.board.fp ? .65 : m ? 1 - .65 * sm(Math.hypot(m.x - x, m.y - z), 14, 40) : 1; }
   // ---------------------------------------------------------------- time
