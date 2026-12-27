@@ -3,9 +3,11 @@ scene: a list of (model, x, z, turn, scale, tint, side)"""
 import math, numpy as np, cv2
 from embreex import rtcore_scene as rtcs
 from embreex.mesh_construction import TriangleMesh
-KEY = np.array([-.60, .62, .50]); KEY /= np.linalg.norm(KEY); KEYC, SKYC, GNDC = np.array([1.62, 1.30, .92]), np.array([.52, .60, .84]), np.array([.32, .27, .27]); A = lambda *a: np.array(a, float)
+A = lambda *a: np.array(a, float); KEY = A(-.60, .62, .50); KEY /= np.linalg.norm(KEY); KEYC, SKYC, GNDC = A(1.82, 1.55, 1.18), A(.4, .48, .61), A(.255, .23, .22)          # W in js/world.js
 SM = lambda a, b, v: (lambda t: t*t*(3-2*t))(np.clip((v-a)/(b-a), 0, 1))
-PAL = np.array([[(.46, .72, .17), (.33, .62, .19), (.66, .74, .17), (.24, .52, .22)], [(.40, .060, .115), (.21, .085, .255), (.47, .125, .075), (.135, .105, .255)]]); FIR = np.array([(.135, .315, .130), (.125, .165, .320)]); HANG = np.array([(.30, .42, .16), (.20, .27, .25)])
+# PALETTE in js/gfx.js: leaves, by side and tint; needles; what hangs; moss
+PAL = np.array([[(.196, .292, .086), (.13, .244, .092), (.335, .305, .092), (.102, .21, .1), (.41, .255, .06)], [(.31, .068, .06), (.15, .108, .158), (.215, .126, .092), (.122, .112, .165), (.275, .245, .33)]])
+FIR = np.array([[(.074, .158, .07), (.07, .152, .086), (.104, .172, .066), (.084, .172, .078), (.084, .172, .078)], [(.106, .122, .166), (.122, .116, .16), (.094, .124, .158), (.122, .132, .18), (.122, .132, .18)]]); HANG = np.array([(.215, .285, .135), (.18, .21, .21)]); MOSS = np.array([(.085, .119, .034), (.066, .075, .1)])
 class Paint:
     def __init__(s, L):
         lin = np.where(L[..., :3] > .04045, ((L[..., :3]+.055)/1.055)**2.4, L[..., :3]/12.92); s.lv = [np.concatenate([lin, L[..., 3:]], -1).astype(np.float32)]
@@ -21,11 +23,16 @@ class Paint:
         for q in np.unique(lod):
             i = np.nonzero(lod == q)[0]; T = s.lv[q]; n = T.shape[1]; x, y = uv[i, 0]*n-.5, uv[i, 1]*n-.5; a, b = np.floor(x).astype(int), np.floor(y).astype(int); f, g = (x-a)[:, None], (y-b)[:, None]; l = L[i]; g_ = lambda dx, dy: T[l, (b+dy) % n, (a+dx) % n]; o[i] = (g_(0, 0)*(1-f)+g_(1, 0)*f)*(1-g)+(g_(0, 1)*(1-f)+g_(1, 1)*f)*g
         return o
-def leafy(v, p): v = v[:, None]; return p*(A(.06, .10, .17)*(1-SM(.0, .52, v))+.62*SM(.0, .52, v)+.62*SM(.46, .95, v))+A(.055, .045, 0)*SM(.55, .95, v)
-def shade(T, L, N, ao, w, side, tint, V, sh=1., hang=None):
-    c = T[:, :3].astype(float); blade = (L == 6) & (c[:, 1] > c[:, 2]*1.8) & (c[:, 1] > c[:, 0]) & (side == 1); c[blade] = c[blade][:, 1:2]*A(.30, .20, .62); v = np.sqrt(np.clip(c[:, 0], 0, 1)); d = side.astype(int); p = PAL[d, tint.astype(int) % 4]; p = p if hang is None else np.where(hang[:, None], HANG[d], p); leaf = np.isin(L, (3, 4, 8)); fir = np.isin(L, (5, 9)); c[leaf] = leafy(v[leaf], p[leaf]); f = FIR[d]*(.85+.15*(tint % 4))[:, None]; c[fir] = leafy(v[fir]*1.02, f[fir]); k = L == 7; c[k] *= np.where(d[k, None] == 0, A(1.12, 1.0, .80), A(.64, .56, .86)); solid = np.isin(L, (0, 1, 2, 7)); m = SM(.35, .75, w+(T[:, 3]-.5)*.55)*solid; moss = np.where(d[:, None] == 0, A(.100, .150, .032), A(.065, .080, .150))*(.25+1.7*v[:, None]); c = c+(moss-c)*(m*.9)[:, None]
-    nl = N@KEY; soft = leaf | fir; dl = np.where(soft, SM(-.55, 1., nl), np.maximum(nl*.9+.1, 0)); o = c*((GNDC+(SKYC-GNDC)*(N[:, 1:2]*.5+.5))*(.30+.85*ao)[:, None]+KEYC*(dl*sh*(.22+.78*ao))[:, None]); s = np.maximum(-V@KEY, 0)**3*.5*ao*soft; o += c*KEYC*s[:, None]; g = (L == 6) & (T[:, 1] > T[:, 0]*1.5) & (d == 1); o[g] += c[g]*1.1; return o
-def finish(c): c = np.maximum(c, 0); c = c*(1+c*.10)/(1+c*.42)*1.12; k = np.minimum(c, 1); c = c+(k*k*(3-2*k)+(c-k)-c)*.34; l = (c@A(.3, .59, .11))[:, None]; return np.maximum(l+(c-l)*1.10, 0)
+def leafy(v, p): v = v[:, None]; return p*(A(.06, .10, .17)*.75*(1-SM(.08, .58, v))+.62*SM(.08, .58, v)+.36*SM(.50, .95, v))+A(.055, .045, 0)*.5*SM(.55, .95, v)
+def lit(c, N, V, ao, sun, soft):
+    """lit() in js/field.js. V: from the thing to the eye, soft: 1 for leaves"""
+    nl = N@KEY; o = c*((GNDC+(SKYC-GNDC)*(N[:, 1:2]*.5+.5))*np.where(soft, .22+.93*ao, .30+.85*ao)[:, None]+KEYC*(np.where(soft, SM(-.42, 1., nl), np.maximum(nl*.9+.1, 0))*sun*(.22+.78*ao))[:, None]); return o+c*KEYC*(np.maximum(-V@KEY, 0)**3*.5*ao*soft)[:, None]
+def shade(T, L, N, ao, w, side, tint, V, sh=1., hang=None, U=None):
+    """NATURE in js/field.js. sh: the sun on the ground where the plant stands"""
+    d = side.astype(int); q = tint.astype(int) % 5; c = T[:, :3].astype(float); v = np.sqrt(np.clip(c[:, 0], 0, 1)); wood = np.isin(L, (0, 1, 2, 7)); leaf = np.isin(L, (3, 4, 8, 5, 9)); fir = np.isin(L, (5, 9)); p = np.where(fir[:, None], FIR[d, q], PAL[d, q]); p = p if hang is None else np.where(hang[:, None], HANG[d], p); c[leaf] = leafy(v[leaf], p[leaf])
+    dk = d[:, None] == 1; r7 = (L == 7)[:, None]; c[wood] = (c*np.where(r7, np.where(dk, A(.66, .64, .74), A(.95, .92, .85)), np.where(dk, np.where((L == 2)[:, None], A(.62, .68, .8), A(.96, .97, .84)), 1.)))[wood]; m = SM(.35, .75, w+(T[:, 3]-.5)*.55)*wood*.9; c = c+(MOSS[d]*(.25+1.7*v[:, None])-c)*m[:, None]; g = (L == 6) & (d == 1) & (T[:, 1] > T[:, 0]*1.5); blade = (L == 6) & (d == 1) & ((U[:, 0] % 1 > .5) & (U[:, 1] % 1 > .5) if U is not None else ~g); c[blade] = c[blade][:, 1:2]*A(.30, .20, .62); g &= ~blade
+    o = lit(c, N, V, ao, np.where(wood, .25+.75*(.30+.70*sh), .55+.45*(.30+.70*sh))*np.ones(len(c)), ~wood); o[g] += c[g]*1.4; return o
+def finish(c): c = np.maximum(c, 0); c = c*(1+c*.10)/(1+c*.42)*1.12; l = (c@A(.3, .59, .11))[:, None]; k = np.minimum(l, 1); m = c.max(-1, keepdims=True); q = 1-np.minimum(c.min(-1, keepdims=True), m)/(m+.001); a = 1.38+(1-1.38)*q*q; return np.maximum((l+(c-l)*(a+(1.32-a)*SM(1.05, 1.45, m)))*(1+(k*(3-2*k)-1)*.36), 0)          # FINISH in js/gfx.js
 def picture(scene, paint, eye, look, w, h, fov=60, ss=2, sky=((.10, .12, .20), (.33, .38, .45)), ground=((.20, .26, .10), (.17, .14, .20)), lod=0.):
     """fov: from top to bottom. The ground is flat and bare. Returns the picture and how many layers of leaves the eye met on average"""
     X = [[] for _ in range(9)]
@@ -43,6 +50,6 @@ def picture(scene, paint, eye, look, w, h, fov=60, ss=2, sky=((.10, .12, .20), (
         if not len(live): break
         i = np.asarray(k['primID'])[hit]; uu, vv = np.asarray(k['u'])[hit][:, None], np.asarray(k['v'])[hit][:, None]; d = d[hit]; b = lambda X: X[i, 0]*(1-uu-vv)+X[i, 1]*uu+X[i, 2]*vv if X.ndim == 3 else (X[i, 0]*(1-uu[:, 0]-vv[:, 0])+X[i, 1]*uu[:, 0]+X[i, 2]*vv[:, 0]); pos = o[live]+Dn[live]*d[:, None]; under = pos[:, 1] < 0; dist = np.linalg.norm(pos-A(*eye), axis=1); fn = np.cross(P[i, 1]-P[i, 0], P[i, 2]-P[i, 0]); fn /= np.maximum(np.linalg.norm(fn, axis=1, keepdims=True), 1e-9); face = np.abs((fn*Dn[live]).sum(1)); back = (fn*Dn[live]).sum(1) > 0; T = paint.at(L[i], b(U), np.log2(np.maximum(dens[i]*dist/F/np.sqrt(np.maximum(face, .12)), 1e-3))+lod); cut = CUT[i]; met += cut.sum(); ok = (~cut | (T[:, 3] > .5)) & ~under & (cut | ~back)
         n_ = b(N); n_ /= np.maximum(np.linalg.norm(n_, axis=1, keepdims=True), 1e-9); j = np.nonzero(ok)[0]
-        if len(j): c = shade(T[j], L[i][j], n_[j], b(AO)[j]*np.where(back[j] & cut[j], .72, 1), np.maximum(b(MO)[j], 0), SI[i][j], TI[i][j], -Dn[live][j], 1., b(MO)[j] < -.5); col[live[j]] = c
+        if len(j): c = shade(T[j], L[i][j], n_[j], b(AO)[j]*np.where(back[j] & cut[j], .72, 1), np.maximum(b(MO)[j], 0), SI[i][j], TI[i][j], -Dn[live][j], 1., b(MO)[j] < -.5, b(U)[j]); col[live[j]] = c
         go = ~ok & ~under; o[live] = pos+Dn[live]*1e-4; live = live[go]
     c = finish(col); c = c.reshape(H, W, 3); c = cv2.resize(c.astype(np.float32), (w, h), interpolation=cv2.INTER_AREA); c = np.where(c > .0031308, 1.055*np.maximum(c, 1e-9)**(1/2.4)-.055, c*12.92); return np.uint8(np.clip(c, 0, 1)*255+.5), met/n

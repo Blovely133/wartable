@@ -1,6 +1,6 @@
 // What each ability does. Numbers come from data.js.
 import { K, AIM, SAME, HEROES, DO, TICK, TALENTS, DASH, RUSH, LEAP, BOLT, FIST, SURGE, CLAP, WINDS } from './data.js';
-import { O, HOME, dist } from './sim.js';
+import { O, HOME, F, dist } from './sim.js';
 const PI = Math.PI;
 /** a power as this very hero has it by now, see powers() */
 export const info = (u, s) => u.ab[s];
@@ -88,7 +88,7 @@ export function leapSpot(sim, u, ax, ay, keep, give) {
 /** the end of a leap: called when the dash behind it runs out */
 export function land(sim, u) { const { v, slow, r } = u.leap; u.leap = null; sim.fx('leapland', u.x, u.y, r); area(sim, u, u.x, u.y, r, v, 0, SAME.leap.slow, slow); }
 /** the place l paces behind somebody. Where a wood or a wall fills it, the nearest one round them from which a blade gets through */
-const back = (sim, t, l) => { for (const q of [0, .5, -.5, 1, -1, 1.5, -1.5]) { const x = t.x - Math.sin(t.face + q) * l, y = t.y - Math.cos(t.face + q) * l; if (!sim.solid(x, y) && sim.clearLine(t.x, t.y, x, y)) return { x, y }; } return { x: t.x - Math.sin(t.face) * l, y: t.y - Math.cos(t.face) * l }; };
+const back = (sim, t, l) => { for (const q of [0, .5, -.5, 1, -1, 1.5, -1.5, 2, -2, 2.6, -2.6, 3.14]) { const x = t.x - Math.sin(t.face + q) * l, y = t.y - Math.cos(t.face + q) * l; if (!sim.solid(x, y) && sim.clearLine(t.x, t.y, x, y)) return { x, y }; } return { x: t.x - Math.sin(t.face) * l, y: t.y - Math.cos(t.face) * l }; };
 export const blink = (sim, u, x, y) => { sim.ev('blink', u.x, u.y, u.id, 0); const p = ground(sim, x, y); u.x = u.px = p.x; u.y = u.py = p.y; sim.ev('blink', u.x, u.y, u.id, 1); };
 
 // ---------------------------------------------------------------- Sable's night
@@ -151,7 +151,7 @@ function gust(sim, u, o, dmg, n, hit) {
   const h = sim.hAt(o.x, o.y) + 1.2 + o.high; sim.projs.push({ x: o.x, y: o.y, px: o.x, py: o.y, h, ph: h, tgt: t, src: u, team: u.team, speed: BOLT.gust, dmg, n: n - 1, hit, from: o.id, eff: 'gust', vis: 33, elem: 3, attack: false, dead: false });
 }
 /** behind the fist the ground catches fire, one patch after the other. lit: how far from its start the next one is */
-export function trail(sim, p) { const far = info(p.src, 0).range - p.left; sim.by = p.src; for (; p.lit <= far; p.lit += FIST.gap) { const x = p.x - p.dx * (far - p.lit), y = p.y - p.dy * (far - p.lit); if (Math.abs(x) < 58 && Math.abs(y) < 58) zone(sim, p.src, 'scorch', x, y, p.r, 0, .1, FIST.burn, p.v2).hot = p.hot; } feed(sim, p.src, 'fire', p.x, p.y, p.r); sim.by = null; }
+export function trail(sim, p) { const far = info(p.src, 0).range - p.left; sim.by = p.src; for (; p.lit <= far; p.lit += FIST.gap) { const x = p.x - p.dx * (far - p.lit), y = p.y - p.dy * (far - p.lit); if (Math.abs(x) < F.H - 2 && Math.abs(y) < F.H - 2) zone(sim, p.src, 'scorch', x, y, p.r, 0, .1, FIST.burn, p.v2).hot = p.hot; } feed(sim, p.src, 'fire', p.x, p.y, p.r); sim.by = null; }
 /** how far the wave gets before the first wall, and how long that takes, in whole ticks. Whoever else runs along the ground, or leaps, asks with their own speed and their own shortest time */
 export function run(sim, u, dx, dy, far, speed = SURGE.speed, least = SURGE.least) { for (let d = far; d > 0; d -= .6) { const n = Math.max(Math.round(least / TICK), Math.round(d / speed / TICK)); let i = 1; while (i <= 2 * n && !sim.solid(u.x + dx * d * i / n / 2, u.y + dy * d * i / n / 2)) i++; if (i > 2 * n) return { d, sec: n * TICK }; } return { d: 0, sec: least }; }
 /** Every tick of High Water. Enemies in its way are hurt once and go where it goes, unless a wall stops them; friends are healed once */
@@ -160,18 +160,18 @@ export function wash(sim, u) {
   for (const e of sim.near(u.x, u.y, a.r)) {
     if (e === u || e.isBuilding || e.wave > 0 || sim.spared(u, e, u.dashHit)) continue; const first = !u.dashHit.has(e.id); if (first) { u.dashHit.add(e.id); e.tow = 0; sim.fx('washed', e.x, e.y, 1, e.id); }
     if (e.team === u.team) { if (first) { sim.heal(e, val(u, 1, 'v2') * amp); sim.ev('heal', e.x, e.y, val(u, 1, 'v2') * amp | 0); } continue; } if (first) sim.damage(u, e, val(u, 1) * amp, 1); if (!e.alive) continue;
-    sim.slowUnit(e, SURGE.slow, SURGE.slowT); if (e.kind === K.BOSS || e.aloft > 0 || person(e) && e.tow + step > SURGE.tow + .01) continue; if (e.chan > 0) sim.stay(e); fling(e, 0, 0, 2 * TICK - .01); e.path = null; e.stray = true; if (!sim.solid(e.x + dx, e.y + dy) && !sim.solid(e.x + dx / 2, e.y + dy / 2)) { e.x += dx; e.y += dy; e.tow += step; }
+    sim.slowUnit(e, SURGE.slow, SURGE.slowT); if (e.kind === K.BOSS || e.aloft > 0 || person(e) && e.tow + step > SURGE.tow + .01) continue; if (e.chan > 0) sim.stay(e, 1); fling(e, 0, 0, 2 * TICK - .01); e.path = null; e.stray = true; if (!sim.solid(e.x + dx, e.y + dy) && !sim.solid(e.x + dx / 2, e.y + dy / 2)) { e.x += dx; e.y += dy; e.tow += step; }
   } sim.by = null;
 }
 /** pushed straight towards the middle, or as far as there is room */
 function shove(sim, e, z) { const d = dist(e, z), far = d - CLAP.left; if (far <= 0) { fling(e, 0, 0, CLAP.shove - .01); return; } const dx = (z.x - e.x) / d, dy = (z.y - e.y) / d; let k = 0; while (k < far && !sim.solid(e.x + dx * Math.min(far, k + .4), e.y + dy * Math.min(far, k + .4))) k = Math.min(far, k + .4); fling(e, dx * k / CLAP.shove, dy * k / CLAP.shove, CLAP.shove - .01); }
 
 /** nowhere for u to end a jump: too deep among the trees or too close to a wall to stand there, or off the field. They would be pushed away from it at once, and not come to a stand where the mark was */
-const tight = (sim, x, y) => Math.abs(x) > 56.9 || Math.abs(y) > 56.9 || sim.wall(x, y, [0, 0, 0]) > .36;
+const tight = (sim, x, y) => Math.abs(x) > F.H - 3.1 || Math.abs(y) > F.H - 3.1 || sim.wall(x, y, [0, 0, 0]) > .36;
 /** Open ground somebody can also walk away from: single free spots between trees do not count */
-export function ground(sim, x, y) { x = Math.max(-56.4, Math.min(56.4, x)); y = Math.max(-56.4, Math.min(56.4, y)); for (let r = 0; r < 14; r++) for (let i = 0; i < (r ? 12 : 1); i++) { const q = i * PI / 6, X = x + Math.cos(q) * r * .6, Y = y + Math.sin(q) * r * .6; if (!sim.solid(X, Y) && !(sim.solid(X - 1, Y) && sim.solid(X + 1, Y) && sim.solid(X, Y - 1) && sim.solid(X, Y + 1))) return { x: X, y: Y }; } return sim.openNear(x, y); }
+export function ground(sim, x, y) { const E = F.H - 3.6; x = Math.max(-E, Math.min(E, x)); y = Math.max(-E, Math.min(E, y)); for (let r = 0; r < 14; r++) for (let i = 0; i < (r ? 12 : 1); i++) { const q = i * PI / 6, X = x + Math.cos(q) * r * .6, Y = y + Math.sin(q) * r * .6; if (!sim.solid(X, Y) && !(sim.solid(X - 1, Y) && sim.solid(X + 1, Y) && sim.solid(X, Y - 1) && sim.solid(X, Y + 1))) return { x: X, y: Y }; } return sim.openNear(x, y); }
 /** the whirlwind stays on the map and away from their fountain, so nobody is caught in there */
-function keep(u, q) { const h = HOME[1 - u.team], d = Math.hypot(q.x - h.x, q.y - h.y); if (d < WINDS.shy) { const k = WINDS.shy / (d || 1); q.x = h.x + (d ? q.x - h.x : -h.x / 55) * k; q.y = h.y + (d ? q.y - h.y : -h.y / 55) * k; } q.x = Math.max(-57, Math.min(57, q.x)); q.y = Math.max(-57, Math.min(57, q.y)); }
+function keep(u, q) { const E = F.H - 3, h = HOME[1 - u.team], d = Math.hypot(q.x - h.x, q.y - h.y), R = WINDS.shy; if (d < R) { const k = R / (d || 1), on = v => Math.sqrt(R * R - (E - Math.abs(v)) ** 2); q.x = h.x + (d ? q.x - h.x : -h.x / F.H) * k; q.y = h.y + (d ? q.y - h.y : -h.y / F.H) * k; if (Math.abs(q.x) > E) q.y = h.y + Math.sign(q.y - h.y || -h.y) * on(h.x); else if (Math.abs(q.y) > E) q.x = h.x + Math.sign(q.x - h.x || -h.x) * on(h.y); } q.x = Math.max(-E, Math.min(E, q.x)); q.y = Math.max(-E, Math.min(E, q.y)); }
 /** does a person play this one? Whoever does must never be moved about by the wind: it holds them where they are, and it slows them where it would pull others in */
 const person = e => e.fp || e.player && !e.bot;
 /** his whirlwind takes in what comes near its middle, each element once */
@@ -193,12 +193,12 @@ export function blow(sim, u) {
   } sim.by = null;
 }
 /** up they go. Whatever they were doing is over, and nobody stays hidden in there */
-function hoist(sim, u, s, e) { const sec = WINDS.up + WINDS.down; uncover(e); if (e.chan > 0) sim.stay(e); Object.assign(e, { aloft: sec + TICK, gale: { src: u, s, x: s.x, y: s.y, r: dist(e, s), n: 0 }, spin: Math.atan2(e.y - s.y, e.x - s.x), wind: -1, castt: -1, dashDmg: 0, leap: null, roar: 0, path: null, stray: true }); sim.fx('lifted', e.x, e.y, sec, e.id); }
+function hoist(sim, u, s, e) { const sec = WINDS.up + WINDS.down; uncover(e); if (e.chan > 0) sim.stay(e, 1); Object.assign(e, { aloft: sec + TICK, gale: { src: u, s, x: s.x, y: s.y, r: dist(e, s), n: 0 }, spin: Math.atan2(e.y - s.y, e.x - s.x), wind: -1, castt: -1, dashDmg: 0, leap: null, roar: 0, path: null, stray: true }); sim.fx('lifted', e.x, e.y, sec, e.id); }
 /** Every tick in the air: round the middle of the wind that holds them, then out of it and down, always on ground they can leave again. A person in a headset is only held where they stand */
 export function whirl(sim, e) {
   const W = WINDS, g = e.gale, s = g.s, held = person(e); uncover(e);
   if (!g.n && (s.t <= 0 || e.aloft <= W.down + 1e-6)) { e.aloft = Math.min(e.aloft, W.down); g.n = g.left = Math.max(1, Math.round(e.aloft / TICK)); g.high = e.high; g.stone = s.stone; g.dmg = s.fall * (s.fire ? W.fire : 1); const q = e.spin + .9, p = ground(sim, g.x + Math.cos(q) * W.far, g.y + Math.sin(q) * W.far); e.dvx = (p.x - e.x) / g.n; e.dvy = (p.y - e.y) / g.n; }
-  e.aloft -= TICK; if (!g.n) { g.x = s.x; g.y = s.y; e.spin += W.spin * TICK; if (held) return; g.r += Math.max(-.12, Math.min(.12, W.ring - g.r)); e.x = Math.max(-58, Math.min(58, s.x + Math.cos(e.spin) * g.r)); e.y = Math.max(-58, Math.min(58, s.y + Math.sin(e.spin) * g.r)); e.high = Math.min(W.high, e.high + W.high * TICK / .3); return; }
+  e.aloft -= TICK; if (!g.n) { g.x = s.x; g.y = s.y; e.spin += W.spin * TICK; if (held) return; g.r += Math.max(-.12, Math.min(.12, W.ring - g.r)); const E = F.H - 2; e.x = Math.max(-E, Math.min(E, s.x + Math.cos(e.spin) * g.r)); e.y = Math.max(-E, Math.min(E, s.y + Math.sin(e.spin) * g.r)); e.high = Math.min(W.high, e.high + W.high * TICK / .3); return; }
   g.left--; if (!held) { e.x += e.dvx; e.y += e.dvy; const k = 1 - g.left / g.n; e.high = g.high * (1 - k * k); } if (g.left > 0) return;
   e.aloft = 0; e.high = 0; e.gale = null; e.calm = sim.time + W.calm; e.path = null; sim.by = g.src; sim.fx('dropped', e.x, e.y, 1.6, e.id, +!!g.stone); if (g.stone) sim.stunUnit(e, W.stone); sim.damage(g.src, e, g.dmg, 1); sim.by = null;
 }
@@ -256,7 +256,7 @@ function cast(sim, u, s, ax, ay, t) {
     case 'gigi2': { const fx = u.x, fy = u.y; blink(sim, u, u.x + dx * hop, u.y + dy * hop); zone(sim, u, 'afterimage', fx, fy, a.r, SAME.afterimage.first, 9, SAME.afterimage.life, v, val(u, s, 'v2')); break; }
     case 'gigi3': sim.fx('grace', u.x, u.y, a.r); for (const h of sim.heroes) if (h.alive && h.team === u.team && dist(h, u) <= a.r) sim.hold(h, val(u, s, 'v2'), v * amp); break;
     case 'rowan0': zone(sim, u, 'bramble', ax, ay, a.r, .3, 99, .3 + val(u, s, 'v2'), v); break;
-    case 'rowan1': u.mp += val(u, s, 'mana'); u.cds[s] = 0; Object.assign(u, { order: O.CHANNEL, chan: GROVE.walk, chanTo: { x: ax, y: ay }, target: null, wind: -1, fpAt: -9 }); sim.ev('rootwalk', u.id, u.x, u.y, ax, ay, GROVE.walk); break;
+    case 'rowan1': u.mp += val(u, s, 'mana'); u.cds[s] = 0; Object.assign(u, { order: O.CHANNEL, chan: GROVE.walk, chanT: GROVE.walk, chanTo: { x: ax, y: ay }, target: null, wind: -1, fpAt: -9 }); sim.ev('rootwalk', u.id, u.x, u.y, ax, ay, GROVE.walk); break;
     // the ones beside him are as good as new, and as many wake as are missing. Those he sent away go on until their time is up
     case 'rowan2': { const old = grove(sim, u, GROVE.stray), free = [0, 1, 2, 3, 4].filter(i => !old.some(p => p.side === i)); for (const p of old) { p.maxhp = p.hp = val(u, s, 'v3'); p.dmg = val(u, s, 'v2'); p.life = GROVE.life; sim.fx('sprout', p.x, p.y, 1, p.id); } for (let i = old.length; i < v; i++) sim.sprout(u, free.shift() ?? i, val(u, s, 'v2'), val(u, s, 'v3')); sim.fx('grove', u.x, u.y, 4); break; }
     case 'rowan3': sim.stag(u, v * amp, val(u, s, 'v2')); break;

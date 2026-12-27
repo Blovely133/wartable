@@ -1,8 +1,9 @@
 // Shared look: mesh loading, textures and the shaders every piece on the board uses.
 import * as THREE from '../vendor/three.module.min.js';
-export const G = { clip: { value: new THREE.Vector4(0, .8, 0, .85) }, boardInv: { value: new THREE.Matrix4() }, fogMap: { value: null }, keyDir: { value: new THREE.Vector3(-.52, .76, .39).normalize() }, time: { value: 0 }, heroSpot: { value: new THREE.Vector4() }, flatView: { value: 0 }, camRight: { value: new THREE.Vector3(1, 0, 0) }, camUp: { value: new THREE.Vector3(0, 1, 0) }, hMap: { value: null }, hOn: { value: 0 } };
+import { LAY } from './land.js';
+export const G = { clip: { value: new THREE.Vector4(0, .8, 0, .85) }, boardInv: { value: new THREE.Matrix4() }, fogMap: { value: null }, keyDir: { value: new THREE.Vector3(-.52, .76, .39).normalize() }, time: { value: 0 }, heroSpot: { value: new THREE.Vector4() }, flatView: { value: 0 }, camRight: { value: new THREE.Vector3(1, 0, 0) }, camUp: { value: new THREE.Vector3(0, 1, 0) }, hMap: { value: null }, hOn: { value: 0 }, ...LAY };
 const COMMON = /* glsl */`
-uniform vec4 clip; uniform mat4 boardInv; uniform sampler2D fogMap; uniform vec3 keyDir; uniform float time; uniform vec4 heroSpot; uniform float flatView; uniform vec3 camRight; uniform vec3 camUp;
+uniform vec4 clip; uniform mat4 boardInv; uniform sampler2D fogMap; uniform vec3 keyDir; uniform float time; uniform vec4 heroSpot; uniform float flatView, worldR, fieldR; uniform vec3 camRight; uniform vec3 camUp;
 float tableFade(vec3 w, float soft){ return clip.w <= 0. ? 1. : 1. - smoothstep(clip.w - soft, clip.w, distance(w.xz, clip.xz)); }
 vec3 litBy(vec3 n){ float k = dot(n, keyDir) * .5 + .5; return mix(vec3(.23,.225,.25), vec3(.44,.49,.56), n.y * .5 + .5) + vec3(1.12,1.02,.86) * k * k; }
 float glowOf(vec3 c){ return smoothstep(.95, 1.5, max(c.r, max(c.g, c.b))); }
@@ -16,8 +17,8 @@ const END = '\n#include <colorspace_fragment>\n';
 /** how bright light is squeezed into what a screen can show, on the field and on the table. Contrast works on brightness alone, so it does not make colours louder; what is almost grey gets a little more colour, what is loud already gets none, and only what shines (magic, eyes, lamps) is given all of it */
 export const FINISH = /* glsl */`vec3 finish(vec3 c){ c = max(c, 0.); c = c * (1. + c * .10) / (1. + c * .42) * 1.12; float l = dot(c, vec3(.3,.59,.11)), k = min(l, 1.), m = max(c.r, max(c.g, c.b)), q = 1. - min(c.r, min(c.g, c.b)) / (m + .001); return max(mix(vec3(l), c, mix(mix(1.38, 1., q * q), 1.32, smoothstep(1.05, 1.45, m))) * mix(1., k * (3. - 2. * k), .36), 0.); }
 `;
-/** the colours of leaves (l: which leaf, s: whose side, t: one of four tones) and of moss. Olive and brown by day, grey violet and dark red at dusk: a wood that shouts takes the eye off the people in front of it */
-export const PALETTE = /* glsl */`vec3 pal(float l, float s, float t){ return abs(l - 5.) < .5 || l > 8.5 ? (s < .5 ? (t < .5 ? vec3(.074,.158,.07) : t < 1.5 ? vec3(.07,.152,.086) : t < 2.5 ? vec3(.104,.172,.066) : vec3(.084,.172,.078)) : (t < .5 ? vec3(.106,.122,.166) : t < 1.5 ? vec3(.122,.116,.16) : t < 2.5 ? vec3(.094,.124,.158) : vec3(.122,.132,.18))) : s < .5 ? (t < .5 ? vec3(.196,.292,.086) : t < 1.5 ? vec3(.13,.244,.092) : t < 2.5 ? vec3(.335,.305,.092) : vec3(.102,.21,.1)) : (t < .5 ? vec3(.31,.068,.06) : t < 1.5 ? vec3(.15,.108,.158) : t < 2.5 ? vec3(.215,.126,.092) : vec3(.122,.112,.165)); }
+/** the colours of leaves (l: which leaf, s: whose side, t: one of four tones, 4 is the gold of the trees at the mouth of a camp) and of moss. Olive and brown by day, grey violet and dark red at dusk: a wood that shouts takes the eye off the people in front of it */
+export const PALETTE = /* glsl */`vec3 pal(float l, float s, float t){ return abs(l - 5.) < .5 || l > 8.5 ? (s < .5 ? (t < .5 ? vec3(.074,.158,.07) : t < 1.5 ? vec3(.07,.152,.086) : t < 2.5 ? vec3(.104,.172,.066) : vec3(.084,.172,.078)) : (t < .5 ? vec3(.106,.122,.166) : t < 1.5 ? vec3(.122,.116,.16) : t < 2.5 ? vec3(.094,.124,.158) : vec3(.122,.132,.18))) : s < .5 ? (t < .5 ? vec3(.196,.292,.086) : t < 1.5 ? vec3(.13,.244,.092) : t < 2.5 ? vec3(.335,.305,.092) : t < 3.5 ? vec3(.102,.21,.1) : vec3(.41,.255,.06)) : (t < .5 ? vec3(.31,.068,.06) : t < 1.5 ? vec3(.126,.110,.146) : t < 2.5 ? vec3(.215,.126,.092) : t < 3.5 ? vec3(.110,.112,.158) : vec3(.275,.245,.33)); }
 vec3 moss(float s, float v){ return (s < .5 ? vec3(.085,.119,.034) : s > 1.5 ? vec3(.053,.078,.052) : vec3(.066,.075,.1)) * (.25 + 1.7 * v); }
 `;
 export function tableMat(name, vs, fs, uniforms = {}, opt = {}) { return new THREE.ShaderMaterial({ name, uniforms: { ...G, ...uniforms }, vertexShader: COMMON + (opt.piece === false ? '' : PIECE) + vs, fragmentShader: COMMON + fs.replace(/}\s*$/, END + '}'), ...opt.params }); }
@@ -65,8 +66,8 @@ export const textMat = atlas => tableMat('text', `attribute vec4 iPos; attribute
 /** Flat marks on the ground. kinds: 0 shadow, 1 ring, 2 area with sweep, 3 arrow lane, 4 burst, 5 dashed range, 6 storm, 9 the rear of somebody: prog is the angle it opens to */
 /** What is laid on the ground lies on the river, not on its bed: a finger's breadth above the water (WATER in field.js), in metres */
 export const SEA = -.55;
-/** The same for the graphics card: how high the ground is at p, or the water, whichever is higher. For whatever has the field's heights as hMap. Board.top says it to the processor */
-export const LAID = `uniform highp sampler2D hMap; float top(vec2 p){ return max(texture2D(hMap, (p / .7 + 75.5) / 151.).r, ${SEA}); }`;
+/** The same for the graphics card (whoever uses it has to know `worldR`): how high the ground is at p, or the water, whichever is higher. For whatever has the field's heights as hMap. Board.top says it to the processor */
+export const LAID = `uniform highp sampler2D hMap; float top(vec2 p){ return max(texture2D(hMap, (p / .7 + worldR + .5) / (2. * worldR + 1.)).r, ${SEA}); }`;
 /** The marks. In first person every point of one lies on the ground or on the water by itself, just as far above it as Board.decal says */
 export const decalMat = () => tableMat('decal', LAID + `attribute vec4 iAct; attribute vec4 iC; varying vec2 vU; flat varying vec4 vQ; flat varying vec4 vC; uniform float hOn; void main(){ vQ = iAct; vC = iC; vU = uv; mat4 M = modelMatrix * instanceMatrix; vC.a *= tableFade(M[3].xyz, .04); vec4 w = M * vec4(position, 1.); if (hOn > .5) { w.y += top(w.xz); vC.rgb *= 1.12; } gl_Position = projectionMatrix * viewMatrix * w; if (hOn > .5) gl_Position.z -= .0012 * gl_Position.w; }`,
   `varying vec2 vU; flat varying vec4 vQ; flat varying vec4 vC; void main(){ vec2 p = vU * 2. - 1.; float d = length(p), a = 0., px = .05 / max(vQ.z, .3), an = atan(p.y, p.x), y = 1. - vU.y;
@@ -104,7 +105,7 @@ async function once(url, bump) {
 /** a picture n times, each half as large as the one before. Exact halves: a small one stays as clear as the large one, and nothing shimmers */
 const halves = (b, n) => { const o = [b]; while (o.length < n) { const p = o[o.length - 1], c = document.createElement('canvas'); c.width = p.width / 2; c.height = p.height / 2; c.getContext('2d').drawImage(p, 0, 0, c.width, c.height); o.push(c); } return o; };
 export async function load(renderer, onProgress, more) {
-  const A = new URL('../assets/', import.meta.url).href, astc = astcWorks(renderer); let got = 0; const total = astc ? 42.8e6 : 32.6e6, bump = n => { got += n; onProgress(Math.min(1, got / total)); };
+  const A = new URL('../assets/', import.meta.url).href, astc = astcWorks(renderer); let got = 0; const total = astc ? 50.5e6 : 41.1e6, bump = n => { got += n; onProgress(Math.min(1, got / total)); };
   const get = async (f, type) => { const b = await grab(A + f, bump); return type === 'json' ? JSON.parse(new TextDecoder().decode(b)) : b; };
   const img = async (f, opt = {}) => { const i = await createImageBitmap(new Blob([await get(f)]), { premultiplyAlpha: 'none', colorSpaceConversion: 'none' }), t = new THREE.Texture(i); t.flipY = false; t.colorSpace = opt.linear ? THREE.NoColorSpace : THREE.SRGBColorSpace; if (opt.repeat) t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = opt.aniso || 1; t.generateMipmaps = opt.mips !== false; if (opt.mips === false) t.minFilter = THREE.LinearFilter; t.needsUpdate = true; return t; };
   const face = (n, f) => new FontFace(n, `url(${A}${f}.woff2)`).load().then(x => document.fonts.add(x)).catch(() => 0);

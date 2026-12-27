@@ -82,10 +82,11 @@ def tiles(img):
     """layers: grass, earth, sunny paving, dusky paving, pebbles, litter, cliff"""
     S = 1024; o = img.copy(); lay = lambda i: img[i*S:i*S+S]
     def put(i, q): o[i*S:i*S+S, :, :3] = u8(q)
-    put(0, calm(lay(0), 13, 13)); put(1, calm(lay(1), 7, 8, grey=.5, tint=.40)); put(4, calm(lay(4), 9, 9, grey=.3, tint=.55)); put(5, calm(lay(5), 8, 9, grey=.35)); put(6, calm(lay(6), 9, 10))
+    put(0, calm(lay(0), 12, 12, tint=.42)); put(1, calm(lay(1), 7, 8, grey=.5, tint=.40)); put(4, calm(lay(4), 9, 9, grey=.3, tint=.55)); put(5, calm(lay(5), 8, 9, grey=.35, tint=.50))
+    import rockface; c, a = rockface.face(S); put(6, c); o[6*S:7*S, :, 3] = u8(a)          # the cliff is painted anew: the old one looked like the scales of a fish
     put(2, paving(lay(2), seed=21)); put(3, paving(lay(3), joint=.72, slabs=7., seed=31)); return o
 
-# ---------------------------------------------------------------- the painted map of the land (macro.webp)
+# ---------------------------------------------------------------- the painted map of the land (macro.webp). The big field of 25 December is painted in this tone from the start (terrain.py), so this rule rests; it stays here because its numbers say what the player likes
 GROUND = dict(road=.78, green=.86, dusk=.58,                                                                       # how much colour stays
               paleTint=(1.05, 1.05, 1.10), roadTint=(.92, 1.13, 1.03), greenTint=(1.08, 1.11, .87), duskTint=(.98, 1.02, 1.12),
               down=1.5, pave=.30, rune=1.15, glow=1.25)                                                            # light places lose more than dark ones; the pale paving of the sunny home a third; circles of runes gain
@@ -163,12 +164,12 @@ def nature(img):
     g[..., :3] = np.where(g[..., 3:] > 5, g[..., :3]/al, 0)*np.array([.80, .77, .70], F); q[:H, :H] = bleed(g); y, x = np.mgrid[0:H, 0:H].astype(F); r = np.hypot(x-H/2, y-H/2)/(H/2); m = q[:H, H:, :3]; st = np.clip(m/np.maximum(cv2.GaussianBlur(m, (0, 0), 30), 1), .6, 1.15); w = smooth(.62, .92, r)[..., None]
     q[:H, H:, :3] = (np.array([24, 62, 60], F)*(1-w)+np.array([70, 168, 152], F)*w)*st*.95; q[H:, H:, :3] = q[H:, H:, :3]*np.array([.62, .50, .55], F); t = q[H:, H//2:H, :3]; q[H:, H//2:H, :3] = t.mean(-1, keepdims=True)*.45+t*np.array([.55, .45, .50], F); o[6*S:7*S] = np.uint8(np.clip(q+.5, 0, 255)); return o
 
-# ---------------------------------------------------------------- buildings (builds.webp)
+# ---------------------------------------------------------------- the lamps (builds.webp)
 def builds(img):
-    """eight sheets: tower, barracks and Heart of both sides, fountains and lamps, rubble. Materials are found by hue, strength of colour, brightness and by alpha (below 128 shine, above it own light)"""
-    S = 1024; o = img.copy(); el = lambda k: cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (k, k))
-    for i in range(img.shape[0]//S):
-        q = img[i*S:i*S+S]; lab = tolab(q[..., :3]); l0, a0, b0 = lab[..., 0], lab[..., 1], lab[..., 2]; C = np.hypot(a0, b0); H = np.degrees(np.arctan2(b0, a0)) % 360; al = q[..., 3].astype(F); glow = smooth(120, 140, al); shine = smooth(70, 95, al)*(1-glow); l, a, b = l0.copy(), a0.copy(), b0.copy()
+    """the lamps of both sides, in the lower half of one sheet. The untouched picture in git still has eight: tower, barracks and Heart of both sides, fountains and lamps, rubble; the others are painted by places.py now. Materials are found by hue, strength of colour, brightness and by alpha (below 128 shine, above it own light)"""
+    S = 1024; img = img[6*S:7*S] if len(img) > S else img; o = img.copy(); o[:S//2-8] = img[:S//2-8].reshape(-1, 4).mean(0)+.5; el = lambda k: cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (k, k))
+    for i in (6,):          # their place in the eight: the stains hang on it
+        q = img; lab = tolab(q[..., :3]); l0, a0, b0 = lab[..., 0], lab[..., 1], lab[..., 2]; C = np.hypot(a0, b0); H = np.degrees(np.arctan2(b0, a0)) % 360; al = q[..., 3].astype(F); glow = smooth(120, 140, al); shine = smooth(70, 95, al)*(1-glow); l, a, b = l0.copy(), a0.copy(), b0.copy()
         near = lambda lo, hi, s=9: smooth((hi-lo)/2+s, (hi-lo)/2, np.abs((H-(hi+lo)/2+180) % 360-180)); dull = 1-np.clip(glow+shine, 0, 1)
         # drawn bright rims go, dark lines get softer. Looked for on a slightly blurred picture, so that grains of sand in the stone are not taken for lines
         q1 = blur(l0, 1.5, False); e = cv2.morphologyEx(q1, cv2.MORPH_OPEN, el(13)); m = dull*.65*smooth(5, 15, q1-e); l = l*(1-m)+(blur(e, 1.6, False)+(l0-q1)*.5)*m; e = cv2.morphologyEx(q1, cv2.MORPH_CLOSE, el(9)); m = dull*.25*smooth(6, 18, e-q1); l = l*(1-m)+(blur(e, 1.6, False)+(l0-q1)*.5)*m
@@ -193,7 +194,7 @@ def builds(img):
         rest = glow*(1-full); turn(rest*near(60, 100), .74, .88, '#9a5f1e', .25); turn(rest*near(290, 345), .72, .90)          # crystals: honey amber, deep violet
         # weather: stains in two sizes, darker and a little warmer by day, only where nothing glows
         sun = i in (0, 2, 4, 6, 7); s1 = smooth(.50, .85, noise(S, S, (150, 90), 40+i)*.55+noise(S, S, (42, 22), 60+i)*.45); s2 = noise(S, S, (7, 7), 80+i)-.5; l = l*(1-(1-glow)*(.17*s1)); l += (1-glow)*s2*3.2; b += (1-glow)*s1*(1.6 if sun else -.6)
-        r = same_light(torgb(l, a, b), q[..., :3], .35); o[i*S:i*S+S, :, :3] = np.uint8(np.clip(r*255+.5, 0, 255))
+        r = same_light(torgb(l, a, b), q[..., :3], .35); o[S//2-8:, :, :3] = np.uint8(np.clip(r*255+.5, 0, 255))[S//2-8:]
     return o
 
 # ---------------------------------------------------------------- where on the body every point of a figure's picture lies
@@ -306,7 +307,7 @@ def fenmaw(f):
     """he is what the player wants already. Only worn, lighter edges beside the glowing cracks, and drier moss"""
     lava = np.uint8(f.glow > .5); d = cv2.distanceTransform(1-lava, cv2.DIST_L2, 5)*2048/f.img.shape[0]; dark = f.R(c=(0, 14), l=(0, 34)); f.L += dark*(11*smooth(4, 9, d)*smooth(26, 11, d)+5*(n3(f.pos/.06, 3)-.4)); f.tone(f.R(h=(100, 135), c=(24, 90)), C=.75, L=.85)
 FIGURES = dict(claudia=claudia, marina=marina, gigi=gigi, wrenna=wrenna, tamaya=tamaya, maelis=maelis, rowan=rowan, zeus=zeus, cindra=cindra, acolyte=acolyte, husk=husk, treeling=treeling, fenmaw=fenmaw)
-LAND = dict(tiles=tiles, macro=macro, nature=nature, builds=builds)
+LAND = dict(tiles=tiles, nature=nature, builds=builds)
 ASIS = dict(tiles=(), nature=(), builds=())          # layers that were painted in this tone from the start, counted from 0. The rule leaves them alone: a new Heart or tower belongs here, or it would be toned twice
 
 def rule(name, img, splat=None):
