@@ -88,8 +88,8 @@ export class Sfx {
   live3d() { let n = 0; for (const e of this.live) if (e.near) n++; return n; }
   at(n, pos, db = 0, gap) { this.play(n, db, pos, gap === undefined ? NONE : { gap }); }
   ui(n, db = 0) { this.play(n, db); }
-  /** a footfall. ground: grass, stone or water (true also means water) */
-  foot(pos, ground = 'grass', own = true) { this.play('step_' + (ground === true ? 'water' : ground || 'grass'), own ? 2 : -3, own ? null : pos); }
+  /** a footfall. ground: grass, stone or water (true also means water). light: in boots, they sound lighter */
+  foot(pos, ground = 'grass', own = true, light = false) { this.play('step_' + (ground === true ? 'water' : ground || 'grass'), own ? 2 : -3, own ? null : pos, light ? { rate: 1.12 } : undefined); }
 
   // ---------------------------------------------------------------- where things are
   /** life size (true) or table size */

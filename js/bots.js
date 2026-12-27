@@ -1,5 +1,5 @@
 // Team strategy plus individual decisions for the computer-controlled heroes.
-import { K, HEROES, SLAM, DASH, FIST, CLAP, WINDS } from './data.js';
+import { K, HEROES, SLAM, DASH, RUSH, FIST, CLAP, WINDS, CLOCK, WALL } from './data.js';
 import { O, HOME, dist, clamp } from './sim.js';
 import * as Ab from './abilities.js';
 const power = u => (u.level + 3) * (.25 + .75 * u.hpf) * (1 + u.worth / 9000);
@@ -14,8 +14,8 @@ const PRIZE = { [K.TOWER]: 1, [K.RAX]: 1.5, [K.CORE]: 9 };
 function spoils(sim, t, theirs) {
   const up = sim.heroes.filter(h => h.alive && h.team === t && !h.retreat && h.hpf > .35), edge = up.length - theirs; if (edge < 2) return null; const gone = sim.heroes.filter(h => !h.alive && h.team !== t).map(h => h.respawn).sort((a, b) => a - b), hold = gone[Math.min(gone.length, edge - 1) - 1] || 0;
   const way = p => up.reduce((a, h) => a + dist(h, p), 0) / up.length, blows = e => up.reduce((a, h) => a + h.dmg / h.attackTime(), 0) * .85 / (1 + .06 * e.armor), was = sim.plan[t].goal; let best = null, bs = 0;
-  for (const b of sim.builds) if (b.alive && !b.invuln && PRIZE[b.kind] && b.team !== t) { const need = Math.max(0, way(b) - 8) / 5.7 + b.hp / blows(b) / (b.tier > 1 && !sim.creepsNear(b.x, b.y, t, 22) ? .4 : 1), s = PRIZE[b.kind] * (b.tier > 1 ? 1.2 : 1) * (b === was ? 1.4 : 1) / (need + 5); if (need < hold + dist(b, HOME[1 - t]) / 6 && s > bs) { bs = s; best = b; } }
-  if (sim.boss && sim.time > 330 && up.length > 2) { const b = sim.boss, need = Math.max(0, way(b) - 4) / 5.7 + b.hp / blows(b), s = 1.6 * (b === was ? 1.4 : 1) / (need + 5); if (need < hold + 8 && s > bs) best = b; } return best;
+  for (const b of sim.builds) if (b.alive && !b.invuln && PRIZE[b.kind] && b.team !== t) { const need = Math.max(0, way(b) - 8) / 5.7 + b.hp / blows(b) / WALL[K.HERO] / (b.tier > 1 && !sim.creepsNear(b.x, b.y, t, 22) ? .4 : 1), s = PRIZE[b.kind] * (b.tier > 1 ? 1.2 : 1) * (b === was ? 1.4 : 1) / (need + 5); if (need < hold + dist(b, HOME[1 - t]) / 6 && s > bs) { bs = s; best = b; } }
+  if (sim.boss && sim.time > CLOCK.hunt && up.length > 2) { const b = sim.boss, need = Math.max(0, way(b) - 4) / 5.7 + b.hp / blows(b), s = 1.6 * (b === was ? 1.4 : 1) / (need + 5); if (need < hold + 8 && s > bs) best = b; } return best;
 }
 /** the road that leads to a building of theirs: its own, or behind the barracks the one where we have come furthest */
 function roadTo(sim, t, b) { if (b.lane >= 0) return b.lane; let best = 1, bs = -1; for (let l = 0; l < 3; l++) { const s = front(sim, t, l) / sim.laneLen[l].at(-1) + (sim.raxDown[1 - t][l] ? .3 : 0); if (s > bs) { bs = s; best = l; } } return best; }
@@ -26,9 +26,9 @@ export function strategy(sim) {
       const L = sim.laneLen[l].at(-1), f = front(sim, t, l) / L, e = front(sim, 1 - t, l) / L; let foes = 0; for (const h of sim.heroes) if (h.alive && h.team !== t && sim.seen(h, t) && sim.laneProg(l, 1 - t, h.x, h.y) > L * .55 && dist(h, sim.laneAt(l, sim.laneProg(l, 0, h.x, h.y))) < 14) foes++;
       const s = f + (sim.raxDown[1 - t][l] ? -.1 : .12) + (l === 1 ? .05 : 0); if (s > bs) { bs = s; best = l; } if (e > .62 && e + foes * .1 > dv) { dv = e + foes * .1; danger = l; }
     }
-    const p = sim.plan[t], siege = sim.builds.some(b => b.alive && b.team === t && b.tier > 2 && sim.time - b.lastHurt < 5), won = sim.time > 120 ? spoils(sim, t, theirs) : null, prize = siege && won && won.kind !== K.CORE ? null : won; p.goal = prize || (!siege && mine > theirs && p.goal && p.goal.alive && !p.goal.invuln && p.goal.hpf < .7 ? p.goal : null);
-    if (p.goal) { p.mode = p.goal === sim.boss ? 'boss' : 'push'; if (p.mode === 'push') p.lane = roadTo(sim, t, p.goal); } else if (sim.time < 210) p.mode = 'lane'; else if (danger >= 0 && dv > .8) { p.mode = 'defend'; p.lane = danger; } else if (sim.boss && sim.time > 330 && mine >= 4 && theirs <= 3) p.mode = 'boss';
-    else if (mine > theirs || sim.time > 420 && mine >= theirs || sim.time > 900) { if (p.mode !== 'push' || bs > front(sim, t, p.lane) / sim.laneLen[p.lane].at(-1) + .25) p.lane = best; p.mode = 'push'; } else p.mode = 'lane';
+    const p = sim.plan[t], siege = sim.builds.some(b => b.alive && b.team === t && b.tier > 2 && sim.time - b.lastHurt < 5), won = sim.time > CLOCK.spoils ? spoils(sim, t, theirs) : null, prize = siege && won && won.kind !== K.CORE ? null : won; p.goal = prize || (!siege && mine > theirs && p.goal && p.goal.alive && !p.goal.invuln && p.goal.hpf < .7 ? p.goal : null);
+    if (p.goal) { p.mode = p.goal === sim.boss ? 'boss' : 'push'; if (p.mode === 'push') p.lane = roadTo(sim, t, p.goal); } else if (sim.time < CLOCK.lane) p.mode = 'lane'; else if (danger >= 0 && dv > .8) { p.mode = 'defend'; p.lane = danger; } else if (sim.boss && sim.time > CLOCK.hunt && mine >= 4 && theirs <= 3) p.mode = 'boss';
+    else if (mine > theirs || sim.time > CLOCK.push && mine >= theirs || sim.time > CLOCK.all) { if (p.mode !== 'push' || bs > front(sim, t, p.lane) / sim.laneLen[p.lane].at(-1) + .25) p.lane = best; p.mode = 'push'; } else p.mode = 'lane';
     const now = p.mode === 'lane' ? '' : p.mode + p.lane + (p.goal ? p.goal.id : ''), held = now === p.now, at = p.at ?? -99; p.now = now; if (!now) p.told = '';
     if (t === sim.me && now !== p.told && now && (held && sim.time - at > 8 || p.mode === 'defend' || p.goal && p.goal.kind === K.CORE)) { const n = ['top', 'mid', 'bottom'][p.lane], g = p.goal; p.told = now; const words = { push: g ? 'Fight won! Take the ' + (g.kind === K.CORE ? 'Heart' : g.kind === K.RAX ? n + ' barracks' : g.tier > 2 ? 'tower at their Heart' : n + ' tower') : 'Your team is pushing ' + n, defend: 'Defend ' + n + '!', boss: 'Your team is hunting Old Fenmaw' }[p.mode]; if (words !== p.words || sim.time - at > 20) { p.words = words; p.at = sim.time; sim.ev('plan', words); } }
   }
@@ -39,6 +39,12 @@ const away = (sim, u, p, d) => toward(sim, u, p, -d);
 const hit = (u, t) => { if (u.order === O.ATTACK && u.target === t) return; u.order = O.ATTACK; u.target = t; u.path = null; };
 function lead(sim, u, t, speed, extra = 0) { const tt = dist(u, t) / speed + .16 + extra, e = (u.team === 1 ? [2.6, 1.3, .5][sim.diff] : 1.3) * (t.stun > .3 || t.root > .3 ? .4 : 1); return { x: t.x + t.vx * tt * .85 + sim.rr(-e, e), y: t.y + t.vy * tt * .85 + sim.rr(-e, e), ahead: t }; }
 const cast = (sim, u, s, p, t = null) => { if (!Ab.ready(u, s)) return false; const w = p.ahead ? ((Ab.info(u, s).point ?? .16) - .16) * .85 : 0; return Ab.request(sim, u, s, w ? p.x + p.ahead.vx * w : p.x, w ? p.y + p.ahead.vy * w : p.y, t) === ''; };          // lead() allows for .16 s until it leaves the hand. A power that takes longer is aimed further ahead
+/** how far their jump goes by now */
+const reach = u => Ab.info(u, DASH[u.hero]).range;
+/** the place k paces from u, straight away from p */
+const off = (u, p, k) => { const d = dist(u, p) || .01; return { x: u.x + (u.x - p.x) / d * k, y: u.y + (u.y - p.y) / d * k }; };
+/** along the ground through t, unless a wood or a wall stands before them */
+function charge(sim, u, t) { const v = RUSH[u.hero], p = lead(sim, u, t, v), d = dist(u, p) || .01; return Ab.run(sim, u, (p.x - u.x) / d, (p.y - u.y) / d, d, v).d > d - 2 && cast(sim, u, DASH[u.hero], p, t); }
 /** nobody else of theirs stands on the line to t, or a rope thrown at t would bring home a creep */
 const clear = (sim, u, t, w) => { const d = dist(u, t), x = (t.x - u.x) / d, y = (t.y - u.y) / d; for (const e of sim.near(u.x + x * d / 2, u.y + y * d / 2, d / 2)) { if (e.team === u.team || e === t || e.isBuilding) continue; const k = (e.x - u.x) * x + (e.y - u.y) * y; if (k > 0 && k < d && Math.abs((e.y - u.y) * x - (e.x - u.x) * y) < w + e.radius) return false; } return true; };
 /** Gigi holds her ending back until somebody beside her is about to meet theirs. A friend already held needs no second one */
@@ -77,7 +83,7 @@ function prey(sim, u, foes, pals) {
 function stalk(sim, u, foes, pals, hpf) {
   if (u.hero !== 4 || !foes.length || u.team === 1 && sim.diff === 0 && (sim.time / 15 + u.slot | 0) % 3) return false; const t = prey(sim, u, foes, pals), hid = Ab.unseen(u); if (!t || u.hope < (hid ? .75 : .95) || hpf < .4) return false; const d = dist(u, t);
   if (!hid) { const wait = Ab.closing(sim, u) - u.quiet; if (d < 5.5 || wait > 2.6 || u.bare || foes.some(e => e.target === u && dist(e, u) < e.rng + 2)) return false; if (d < 9) away(sim, u, t, 3); else if (u.order !== O.IDLE) { u.order = O.IDLE; u.target = null; } return true; }
-  const r = t.radius + 1.3, back = { x: t.x - Math.sin(t.face) * r, y: t.y - Math.cos(t.face) * r }; if (d < u.rng + t.radius && Ab.behind(u, t)) { hit(u, t); return true; } if (d < 5 && cast(sim, u, 0, t, t)) return true;
+  const r = t.radius + 1.3, back = { x: t.x - Math.sin(t.face) * r, y: t.y - Math.cos(t.face) * r }; if (d < u.rng + t.radius && Ab.behind(u, t)) { hit(u, t); return true; } if (d < reach(u) * .45 && cast(sim, u, 0, t, t)) return true;
   if (d < 2.2 && dist(u, back) < 1) hit(u, t); else go(sim, u, back.x + t.vx * .25, back.y + t.vy * .25); return true;
 }
 /** Is this the moment for the smoke? With two inside who still have something to cast, or with the one at the end of your knives, so that you vanish in it as well */
@@ -94,10 +100,10 @@ function dodge(sim, u) {
   if (!z) return false; if (u.wary !== z) { u.wary = z; u.wit = sim.rnd() / (u.team === 1 ? [.12, .5, .8][sim.diff] : .5); } if (u.wit > 1) return false; const d = dist(z, u) || .01, k = DASH[u.hero], p = { x: u.x + (u.x - z.x) / d * 11, y: u.y + (u.y - z.y) / d * 11 };
   if (need > 0) { if (u.wit < .5 && k >= 0 && k !== 0 && u.hero !== 11 && (u.hero === 7 ? leap(sim, u, p) : u.hero === 12 ? flow(sim, u, p) : cast(sim, u, k, p))) return true; if (z.eff) return false; } if (u.chan <= 0) away(sim, u, z, z.eff ? z.r + 1.2 - d : 7); return true;
 }
-/** High Water roughly towards p: the first few ways, whichever has room and nobody of theirs in it, for he would only bring them along */
+/** Along the ground roughly towards p: the first few ways, whichever has room and nobody of theirs in it. The wave always goes its whole way and would only bring them along; everybody else goes no farther than p, and only if it brings them nearer to it */
 function flow(sim, u, p) {
-  if (!Ab.ready(u, 1)) return false; const a = Math.atan2(p.y - u.y, p.x - u.x), R = Ab.info(u, 1).range; let best = null, bd = 5;
-  for (const q of [0, .5, -.5, 1, -1, 1.6, -1.6]) { const x = Math.cos(a + q), y = Math.sin(a + q); let d = Ab.run(sim, u, x, y, R).d - Math.abs(q) * 2.5; for (const e of sim.heroes) if (e.alive && e.team !== u.team && sim.seen(e, u.team)) { const k = (e.x - u.x) * x + (e.y - u.y) * y; if (k > 0 && k < R + 2 && Math.abs((e.y - u.y) * x - (e.x - u.x) * y) < 3) d -= 5; } if (d > bd) { bd = d; best = { x: u.x + x * R, y: u.y + y * R }; } } return !!best && cast(sim, u, 1, best);
+  const s = DASH[u.hero], v = RUSH[u.hero], l = dist(u, p); if (!Ab.ready(u, s)) return false; const a = Math.atan2(p.y - u.y, p.x - u.x), R = v ? Math.min(reach(u), l) : reach(u); let best = null, bd = v ? 3 : 5;
+  for (const q of [0, .5, -.5, 1, -1, 1.6, -1.6]) { const x = Math.cos(a + q), y = Math.sin(a + q); const w = Ab.run(sim, u, x, y, R, v).d; let d = v ? l - Math.hypot(u.x + x * w - p.x, u.y + y * w - p.y) : w - Math.abs(q) * 2.5; for (const e of sim.heroes) if (e.alive && e.team !== u.team && sim.seen(e, u.team)) { const k = (e.x - u.x) * x + (e.y - u.y) * y; if (k > 0 && k < R + 2 && Math.abs((e.y - u.y) * x - (e.x - u.x) * y) < 3) d -= 5; } if (d > bd) { bd = d; best = { x: u.x + x * R, y: u.y + y * R }; } } return !!best && cast(sim, u, s, best);
 }
 /** Four elements in the order in which they help each other: first the whirlwind, then what it can take in, then the clap, and the fist to where the hands have pushed them all together */
 function elements(sim, u, t, foes, pals, cluster) {
@@ -132,17 +138,17 @@ export function think(sim, u) {
   lane(sim, u, p.mode === 'lane' ? u.blane : p.lane, p.mode, foes, pals, mpf);
 }
 function escape(sim, u, e) {
-  const h = homeward(u, 11), d = dist(u, e);
+  const h = homeward(u, DASH[u.hero] < 0 ? 11 : Math.min(dist(u, HOME[u.team]), reach(u))), d = dist(u, e);
   switch (u.hero) {
-    case 0: return cast(sim, u, 2, u) || d < 7 && cast(sim, u, 3, u) || cast(sim, u, 1, h);
-    case 1: return cast(sim, u, 1, h);
+    case 0: return cast(sim, u, 2, u) || d < 7 && cast(sim, u, 3, u) || flow(sim, u, h);
+    case 1: return flow(sim, u, h);
     case 2: return cast(sim, u, 2, h) || d < 7 && cast(sim, u, 1, lead(sim, u, e, 99, .55));
     case 3: return cast(sim, u, 2, u, u) || cast(sim, u, 0, u) || cast(sim, u, 1, lead(sim, u, e, 21));
     case 4: return !Ab.unseen(u) && cast(sim, u, 2, u);
     case 5: return cast(sim, u, 1, h) || cast(sim, u, 0, e, e);
     case 6: return d < 8 && cast(sim, u, 1, lead(sim, u, e, 99, .5));
     case 7: return leap(sim, u, h) || d < 12 && cast(sim, u, 1, e, e);
-    case 8: return cast(sim, u, 2, h) || d < 6 && cast(sim, u, 1, u);
+    case 8: return flow(sim, u, h) || d < 6 && cast(sim, u, 1, u);
     case 9: return cast(sim, u, 1, u) || d < 8.5 && cast(sim, u, 2, u);
     case 10: return cast(sim, u, 2, h) || cast(sim, u, 1, u);
     case 11: return d < 9 && cast(sim, u, 0, lead(sim, u, e, 999, .3)) || cast(sim, u, 2, u);
@@ -159,18 +165,18 @@ function poke(sim, u, t) {
 function combat(sim, u, t, foes, pals) {
   if (u.team === 1 && sim.diff === 0 && sim.rnd() < .6) return false; const d = dist(u, t), cluster = foes.filter(e => dist(e, t) < 5.5).length, close = foes.filter(e => dist(e, u) < 6.5).length;
   switch (u.hero) {
-    case 0: return (close >= 2 || close === 1 && t.hpf < .6) && cast(sim, u, 3, u) || d > 3 && d < 10 && cast(sim, u, 1, lead(sim, u, t, 24)) || d < 10.5 && cast(sim, u, 0, lead(sim, u, t, 22)) || d < 7 && u.hpf < .8 && cast(sim, u, 2, u);
-    case 1: return d < 17 && (cluster >= 2 || t.stun > .4 || t.root > .4 || t.hpf < .5) && cast(sim, u, 3, { x: t.x + t.vx * .5, y: t.y + t.vy * .5 }) || d < u.rng + 1 && cast(sim, u, 2, u) || cast(sim, u, 0, lead(sim, u, t, 38)) || d < 4 && t.rng < 4 && cast(sim, u, 1, { x: 2 * u.x - t.x, y: 2 * u.y - t.y });
+    case 0: return (close >= 2 || close === 1 && t.hpf < .6) && cast(sim, u, 3, u) || d > 3 && d < reach(u) - 2 && charge(sim, u, t) || d < 10.5 && cast(sim, u, 0, lead(sim, u, t, 22)) || d < 7 && u.hpf < .8 && cast(sim, u, 2, u);
+    case 1: return d < 17 && (cluster >= 2 || t.stun > .4 || t.root > .4 || t.hpf < .5) && cast(sim, u, 3, { x: t.x + t.vx * .5, y: t.y + t.vy * .5 }) || d < u.rng + 1 && cast(sim, u, 2, u) || cast(sim, u, 0, lead(sim, u, t, 38)) || d < 4 && t.rng < 4 && flow(sim, u, off(u, t, u.rng - 1 - d));
     case 2: return (cluster >= 2 || t.hpf < .65 || t.stun > .5) && cast(sim, u, 3, lead(sim, u, t, 999, t.stun < .8 ? 1 : 0)) || d < 13 && cast(sim, u, 1, lead(sim, u, t, 999, .55)) || d < 15 && cast(sim, u, 0, lead(sim, u, t, 24));
     case 3: { let w = null; for (const a of pals) if (a.hpf < .68 && (!w || a.hpf < w.hpf)) w = a; return (close >= 2 || foes.length >= 2 && w) && cast(sim, u, 3, u) || w && cast(sim, u, 2, w, w) || w && cast(sim, u, 0, w) || d < 13 && cast(sim, u, 1, lead(sim, u, t, 21)); }
-    case 4: { if (d < 5 && Ab.ready(u, 3)) { const ex = (Ab.val(u, 3) + Ab.val(u, 3, 'v2') * (t.maxhp - t.hp)) * (1 - t.mres); if (ex > t.hp && cast(sim, u, 3, t, t)) return true; } if (choke(sim, u, t, foes) && cast(sim, u, 2, u) || d > 2.8 && d < 9.5 && cast(sim, u, 0, t, t)) return true;
+    case 4: { if (d < 5 && Ab.ready(u, 3)) { const ex = (Ab.val(u, 3) + Ab.val(u, 3, 'v2') * (t.maxhp - t.hp)) * (1 - t.mres); if (ex > t.hp && cast(sim, u, 3, t, t)) return true; } if (choke(sim, u, t, foes) && cast(sim, u, 2, u) || d > 2.8 && d < reach(u) && cast(sim, u, 0, t, t)) return true;
       if (t.target !== u && d < 4 && u.cd > .3 && !Ab.behind(u, t)) { const r = t.radius + 1.3; go(sim, u, t.x - Math.sin(t.face) * r, t.y - Math.cos(t.face) * r); return true; } return false; }          // while the blade comes back, round to their back
-    case 5: return d < 13 && (cluster >= 2 || t.hpf < .6) && cast(sim, u, 3, lead(sim, u, t, 20)) || close >= 1 && d < 6 && cast(sim, u, 2, u) || d < 10.5 && cast(sim, u, 0, t, t) || d > 6 && d < 14 && Ab.ready(u, 2) && u.hpf > .5 && u.mp > Ab.val(u, 2, 'mana') + 60 && cast(sim, u, 1, { x: t.x + (u.x - t.x) / d * 3, y: t.y + (u.y - t.y) / d * 3 });
+    case 5: return d < 13 && (cluster >= 2 || t.hpf < .6) && cast(sim, u, 3, lead(sim, u, t, 20)) || close >= 1 && d < 6 && cast(sim, u, 2, u) || d < 10.5 && cast(sim, u, 0, t, t) || d > 6 && d < reach(u) - 1 && Ab.ready(u, 2) && u.hpf > .5 && u.mp > Ab.val(u, 2, 'mana') + 60 && cast(sim, u, 1, { x: t.x + (u.x - t.x) / d * 3, y: t.y + (u.y - t.y) / d * 3 });
     case 6: { if (Ab.ready(u, 3)) { const k = Ab.val(u, 3) * (1 + u.spell) * (1 - t.mres); if ((k > t.hp * .95 || t.stun > .6 && t.hpf < .8) && d < 12 && cast(sim, u, 3, t, t)) return true; } return d < 12.5 && cast(sim, u, 1, lead(sim, u, t, 999, .5)) || d < 13.5 && cast(sim, u, 0, lead(sim, u, t, 23)); }
-    case 7: return t.rng < 4 && d < 4 && u.hpf < .75 && leap(sim, u, { x: 5 * u.x - 4 * t.x, y: 5 * u.y - 4 * t.y }) || d < 13 && cast(sim, u, 1, t, t) || d < 11.5 && cast(sim, u, 0, t, t) || d > 4 && d < 9.5 && u.hpf > .6 && t.hp < Ab.val(u, 2) * 1.4 && leap(sim, u, t);
-    case 8: { let w = null; for (const a of pals) if (a.hpf < .6 && dist(a, u) < 10 && (!w || a.hpf < w.hpf)) w = a; return d < 13 && (cluster >= 2 || t.hpf < .7 || t.stun > .5 || t.root > .5) && cast(sim, u, 3, t) || w && cast(sim, u, 1, w) || d < 10 && cast(sim, u, 1, lead(sim, u, t, 999)) || d < 13 && cast(sim, u, 0, lead(sim, u, t, 19)) || t.rng < 4 && d < 3.5 && u.hpf < .7 && cast(sim, u, 2, { x: 2 * u.x - t.x, y: 2 * u.y - t.y }) || d < 7 && t.hp < Ab.val(u, 2) * 1.3 && u.hpf > .5 && cast(sim, u, 2, t); }
+    case 7: return t.rng < 4 && d < 4 && u.hpf < .75 && leap(sim, u, off(u, t, 12)) || d < 13 && cast(sim, u, 1, t, t) || d < 11.5 && cast(sim, u, 0, t, t) || d > 4 && d < reach(u) + 1.5 && u.hpf > .6 && t.hp < Ab.val(u, 2) * 1.4 && leap(sim, u, t);
+    case 8: { let w = null; for (const a of pals) if (a.hpf < .6 && dist(a, u) < 10 && (!w || a.hpf < w.hpf)) w = a; return d < 13 && (cluster >= 2 || t.hpf < .7 || t.stun > .5 || t.root > .5) && cast(sim, u, 3, t) || w && cast(sim, u, 1, w) || d < 10 && cast(sim, u, 1, lead(sim, u, t, 999)) || d < 13 && cast(sim, u, 0, lead(sim, u, t, 19)) || t.rng < 4 && d < 3.5 && u.hpf < .7 && flow(sim, u, off(u, t, 9)) || d < reach(u) - 3 && t.hp < Ab.val(u, 2) * 1.3 && u.hpf > .5 && charge(sim, u, t); }
     case 9: { const hurt = pals.filter(a => a.hpf < .7 && dist(a, u) < 9).length; return d < 16.5 && (cluster >= 2 || t.hpf < .75 || t.slowT > .6 || t.stun > .5) && cast(sim, u, 3, lead(sim, u, t, 999, t.slowT > .6 ? .5 : .9)) || d > 4 && d < 12.5 && clear(sim, u, t, 1.1) && cast(sim, u, 0, lead(sim, u, t, 22)) || d < 5 && cast(sim, u, 1, u) || (hurt >= 2 || hurt && close || close >= 2 || u.hpf < .6) && cast(sim, u, 2, u); }
-    case 10: return d < 11 && cast(sim, u, 0, t, t) || d < 10 && cast(sim, u, 1, u) || t.rng < 4 && d < 3.8 && u.hpf < .75 && cast(sim, u, 2, { x: 2 * u.x - t.x, y: 2 * u.y - t.y });
+    case 10: return d < 11 && cast(sim, u, 0, t, t) || d < 10 && cast(sim, u, 1, u) || t.rng < 4 && d < 3.8 && u.hpf < .75 && cast(sim, u, 2, off(u, t, u.rng - 1 - d));
     case 11: return d < 11.5 && cast(sim, u, 2, u) || d < 11 && t.stun < .3 && t.root < .3 && cast(sim, u, 0, lead(sim, u, t, 999, .3));          // first his trees, then the thorns that keep somebody in front of them
     case 12: return elements(sim, u, t, foes, pals, cluster);
   }

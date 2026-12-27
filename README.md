@@ -4,11 +4,11 @@ A five-a-side hero battle you fight from inside your hero, in a VR headset's bro
 
 **Play it:** open the site in the Quest browser and press **Enter VR**.
 
-Three lanes, two towers each, creeps every 26 seconds, a shop with 12 items, a river boss, and thirteen heroes. You start in the fountain at home, with half a minute to shop before the first creeps march. You come back to life in it, and its water heals you. Recall takes you home from anywhere, and out of the fountain it takes you to your front tower once a minute. Stay out of the enemy's fountain: it kills in a moment. Break the enemy Heart to win. The other nine heroes are bots with three skill levels, the easiest unless you choose otherwise.
+Three lanes, two towers each, creeps every 30 seconds, a shop with 12 items, a river boss, and thirteen heroes. You start in the fountain at home, with half a minute to shop before the first creeps march. You come back to life in it, and its water heals you. Recall takes you home from anywhere, and out of the fountain it takes you to your front tower once a minute. Stay out of the enemy's fountain: it kills in a moment. Break the enemy Heart to win. The other nine heroes are bots with three skill levels, the easiest unless you choose otherwise.
 
 The basics are the ones Dota players know. When you are dead the shop opens before you, and you can pay to be back at once, once in five minutes. Old Fenmaw, the boss at the river, leaves a second life to one of the heroes who slay him. Gold lies at the river when the first creeps march and again later, and pays the whole side. Creeps turn on whoever strikes a hero beside them. A throw from further away than a tower reaches does nothing to it, and alone you barely scratch the ones behind the first.
 
-**Gold and experience** go by Dota's rules, with one of our own. Whoever stands within 25 paces of an enemy who falls shares the experience evenly, and everybody learns a little by themselves. The gold for a creep or a beast belongs to whoever strikes last. Our own rule: the others nearby share a third of it on top, so staying close pays and striking last pays three times as much. The last blow on a hero brings 100 gold and 10 for each of their levels, more if it ends a run of three kills or more, and 135 on top for the first one of a match; everybody near gets a part of what the fallen one owns. A tower pays your whole side, the deeper in the more, and barracks pay the most and make your soldiers on that road stronger. Dying costs a fortieth of all you own, and you are away for 7 seconds at first and for a minute from level 25 on. So a won fight is worth something: go and take a tower while they are away. Your friends will.
+**Gold and experience** go by Dota's rules, with one of our own. Whoever stands within 25 paces of an enemy who falls shares the experience evenly, and everybody learns a little by themselves. The gold for a creep or a beast belongs to whoever strikes last. Our own rule: the others nearby share a third of it on top, so staying close pays and striking last pays three times as much. The last blow on a hero brings 100 gold and 10 for each of their levels, more if it ends a run of three kills or more, and 135 on top for the first one of a match; everybody near gets a part of what the fallen one owns. A tower pays your whole side, the deeper in the more, and barracks pay the most and make your soldiers on that road stronger. Dying costs a fortieth of all you own, and you are away for 8 seconds at first and for 70 from level 25 on. So a won fight is worth something: go and take a tower while they are away. Your friends will.
 
 **Levels and stats** work as in Dota too. There are thirty levels. Powers grow at every level up to 14 and once more at 18, the last one opens at 6. Strength brings health, agility armour and faster attacks, intelligence mana, and each hero's main attribute also damage. Your stats are a plain list on a page of their own: point at a line, and beside it stands what the number does for you, where it comes from and what the next level adds. The thin circle on the ground round you is as far as you reach: whoever's body touches it can be hit. The pointer says the same by its shape: four wedges close in on somebody you would hit now, an open ring means too far, and it closes as you come nearer. With a hammer or a blade the trigger strikes whoever stands before you, wherever your hand is: what lands on them is the part that strikes. Hold it, and the hammer goes up slowly for the next blow and falls when it is time. The circle can be switched off in the settings.
 
@@ -18,7 +18,7 @@ The basics are the ones Dota players know. When you are dead the shop opens befo
 
 | | Headset | Keyboard and mouse | Phone |
 |---|---|---|---|
-| Walk | left stick, or really walk | W A S D | left thumb |
+| Walk | left stick, towards where your left hand points, or really walk | W A S D | left thumb |
 | Look | your head, right stick turns smoothly | mouse | right thumb |
 | Attack | point with your right hand, hold the trigger | hold left click | hold the big button |
 | Abilities | hold A, B or the right squeeze to aim, X for the last and strongest, let go to cast. Or point at one on your bar and pull the trigger: the next pull casts it | hold Q E R F (or 1 to 4) | hold, drag, let go |
@@ -34,7 +34,7 @@ Your **bar** hangs low before you in a headset and stays in view wherever you lo
 
 The **war table** shows the whole battle from above, in miniature: the very woods, river and towers you walk among. You can give orders there too.
 
-**Settings**, in the lobby and in the pause, change the headset's controls: how fast the right stick turns you, or steps of 30 or 45 degrees instead, and what each of the ten buttons does. You aim attacks with your right hand, and a power with the hand whose button you press, so whoever likes the left hand better can give it all of them. You can try out the turning right there. It is all kept in your browser, and one press puts everything back to usual.
+**Settings**, in the lobby and in the pause, change the headset's controls: how fast the right stick turns you, or steps of 30 or 45 degrees instead, whether the left stick walks towards where your left hand points or where your head looks, and what each of the ten buttons does. You aim attacks with your right hand, and a power with the hand whose button you press, so whoever likes the left hand better can give it all of them. You can try out the turning right there. It is all kept in your browser, and one press puts everything back to usual.
 
 ## Heroes
 
@@ -43,6 +43,10 @@ Garrun the Stone Warden, Wrenna the Longshot, Cindra the Ashcaller, Maelis the T
 **The skeleton mage** does everything with his gloves, and each of his four powers is a giant hand. His bolts take turns, always in the same order: fire burns on, water heals him, earth stuns for a moment, air leaps on to others. What floats over his right palm is what he throws next, and the belt shows it too. Furnace Fist flies through soldiers and bursts on the first hero. High Water turns him into a wave: nothing can hurt him while it runs, it sweeps enemies along and heals friends. Slow Clap brings two hands of stone together over whoever stands between them. **Four Winds** calls down a whirlwind that stays for several seconds and goes where the hand points that called it; on a computer or a phone it goes where you look. Send the other three through it and it takes them in: fire, water, boulders, each once. He is stronger than everybody else on purpose, so for now no bot is dealt him.
 
 **Rowan goes anywhere.** Rootwalk opens a map in front of you: shoot the place on it where you want to come out, or point at it on the war table. It takes three seconds of standing still. Wake the Grove calls up to five trees that fight beside you for forty seconds.
+
+**A way home** takes three and a half seconds, out of the fountain to your front tower as well. You stand still meanwhile, and may look round, lean or take a small step. A thumb that rests on the stick or a finger on a trigger does no harm. What breaks it off is the left stick pushed for a third of a second, an attack or a power of your own, a stun, or walking away in your room. Being hit does not.
+
+**Jumps grow.** Eight heroes blink, roll, charge or leap, and each of its four ranks takes them farther: Solenne 16 to 22 paces, the others 8 to 12 at first and 13 to 18 in the end. You land where you point, so point nearer for a short one. Whoever runs or leaps gets past a tree that stands in the way; the mark shows how. A charge at an enemy hero goes through them and ends a few paces behind.
 
 **When Sable hunts you.** Sable fades from sight after a few quiet seconds and stays unseen until their next blow or power. Their blows hit harder from behind. Their smoke goes off round their own feet and reaches five paces: in it you are slower and cannot use powers, though you can still walk and fight. What helps: a tower or the fountain sees them and shows them to everybody on its side. Within five paces, nine on Novice, the air shimmers where they are, and now and then you hear their cloak. So stay near a tower, turn round to them, and walk out of the smoke.
 
@@ -68,13 +72,14 @@ js/bolts.js js/spells.js                 lightning, then fire, water and pages: 
 js/grove.js                              the shapes of Rowan's thorns, leaves and stag
 js/looks/bones*.js hands.js              the skeleton mage: his giant hands, his bolts, the wave, the whirlwind, and their sounds
 js/vfx.js hud.js sfx.js main.js          effects, panels, sound, and what ties it together
-js/settings.js                           how the stick turns you and what each button does, kept between visits
+js/settings.js                           how the sticks turn you and lead you and what each button does, kept between visits
 js/sheet.js                              every number on the page with your stats, and what it is made of
 tests/match.mjs                          whole bot matches with no graphics: node tests/match.mjs 20, and what a side is worth by itself: node tests/match.mjs 480 5000 6 same
 tests/reach.mjs                          the circle on the ground is the true border: inside it every blow lands, outside none
-tests/blows.mjs                          the hammer and the blades you see land with the part that strikes, on the body that is drawn there
+tests/blows.mjs                          the hammer and the blades you see land with the part that strikes, on the body that is drawn there, and your open hand reaches where you point
 tests/throw.mjs tests/zeus.mjs           hand-aimed throws, and Zeus's powers, also with no graphics
 tests/trio.mjs                           the twelve powers of Claudia, Marina and Gigi, also with no graphics
+tests/jumps.mjs                          how far every jump goes, that it ends where its mark says, and how bots use it, also with no graphics
 tests/levels.mjs                         levels, attributes, talents and reach, also with no graphics
 tests/sheet.mjs                          the page with your stats: every number is the one the rules use, and its parts add up to it
 tests/home.mjs tests/basics.mjs          the fountain and the way out, and the other basic rules, also with no graphics

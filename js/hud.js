@@ -1,9 +1,9 @@
 // The panels, drawn on 2D canvases. In VR each becomes a texture in the room; on a flat screen the canvas sits on the page.
 import { HEROES, ITEMS, ITEM_ICON0, AIM, K, DASH, rankCap, xpNeed, MAX_LEVEL, TALENTS, PER, PACE, BOLT } from './data.js';
 import * as Ab from './abilities.js';
-import { SET, USUAL, BUTTONS, ACTIONS, ABOUT, STILL, TURNS, SPEEDS, slotOf, buttonOf, buttonFor, faceJob } from './settings.js';
+import { SET, USUAL, BUTTONS, ACTIONS, ABOUT, STILL, TURNS, SPEEDS, WALKS, slotOf, buttonOf, buttonFor, faceJob } from './settings.js';
 import { HOME, START } from './sim.js';
-import { sheet, about } from './sheet.js';
+import { sheet, about, gives } from './sheet.js';
 export const C = { ink: '#0f0d17', slate: '#1d1a2a', slate2: '#2b2740', brass: '#c4913f', pale: '#f1e6cc', dust: '#a79f9a', aqua: '#7fe8dc', red: '#e2553f', green: '#76cf5a', sun: '#ffd061', dusk: '#b08cff', gold: '#ffdc7a', moss: '#c8e86a' };
 /** strength, agility and intelligence, and their colours */
 export const ATTR = [['str', 'Strength', '#f2694a'], ['agi', 'Agility', '#7fd864'], ['int', 'Intelligence', '#66b6ff']];
@@ -137,6 +137,8 @@ export class Chart extends Pane {
   constructor(D) { super(900, 966, D); this.slot = 1; this.at = this.shot = null; this.age = 0; }
   /** the place on the field under the pointer, or null beside the map */
   under() { const a = (this.cx - SHEET.x) / SHEET.s, b = (this.cy - SHEET.y) / SHEET.s; return a < 0 || b < 0 || a > 1 || b > 1 ? null : { x: a * 120 - 60, y: b * 120 - 60 }; }
+  /** A hand that has drifted off the map by two or three fingers still means its edge. Not above it, where the cross is. q: { x, y } on this panel, or null */
+  edge(q) { const { x, y, s } = SHEET; if (!q || q.y < 0 || q.y < y && (q.x < 0 || q.x > this.W)) return null; if (q.y >= y) { q.x = Math.max(x + 1, Math.min(x + s - 1, q.x)); q.y = Math.min(y + s - 1, q.y); } return q; }
   /** and where a place on the field lies on this panel */
   spot(p) { const k = SHEET.s / 120; return [SHEET.x + (p.x + 60) * k, SHEET.y + (p.y + 60) * k]; }
   /** a mouse that is held by the game moves the pointer, which never leaves the map */
@@ -192,7 +194,9 @@ export class Hero extends Pane {
     let y = 130, g = 0; const L = sheet(u).map(l => { if (l.g !== g) { this.x.fillStyle = line; this.x.fillRect(46, y + 4, 408, 1); y += 10; g = l.g; } y += 40; return { ...l, y: y - 40, c: (ATTR.find(a => a[0] === l.k) || [])[2] }; });
     for (const l of L) if (this.zone(30, l.y, 440, 40, 'stat', l.k)) this.sel = l.k; const s = L.find(l => l.k === this.sel); if (s) { this.zone(30, s.y - 7, 440, 54, 'stat', s.k); this.card(30, s.y, 440, 40, '#3a3454', C.brass, 2, 7); }          // the line you are on holds you a little
     for (const l of L) { this.txt(l.n, 46, l.y + 29, 27, l.c || (l === s ? C.pale : C.dust), M); this.txt(l.v, 454, l.y + 30, 29, /^0%?$/.test(l.v) ? '#6e685f' : C.pale, B, 'right'); }
-    this.card(492, 130, 478, foot - 130, C.slate, null, 0, 10); if (!s) { const m = (130 + foot) / 2 - 47; this.mid(this.keys === 3 ? 'Tap a number' : 'Point at a number', 492, m, 478, 44, 34, C.pale, G); this.mid('to see what it does and where it comes from', 492, m + 42, 478, 40, 25, C.dust, M); }
+    this.card(492, 130, 478, foot - 130, C.slate, null, 0, 10); if (!s) {          // nothing is pointed at: what your attributes give you now
+      let Y = 176; for (const q of gives(u)) { this.txt(q.n, 512, Y, 34, (ATTR.find(a => a[0] === q.k) || [])[2] || C.brass, G); this.txt(q.v, 950, Y + 1, q.k === 'ms' ? 30 : 36, C.pale, B, 'right'); for (const [w, x] of q.rows) { Y += 36; this.txt(w, 512, Y, 26, C.dust, M); this.txt(x, 950, Y, 27, C.pale, B, 'right'); } Y += 56; }
+      if (foot > 800) { this.mid(this.keys === 3 ? 'Tap a number' : 'Point at a number', 492, foot - 80, 478, 36, 28, C.pale, G); this.mid('to see where it comes from', 492, foot - 47, 478, 34, 24, C.dust, M); } }
     else { const t = about(u, s.k), n = t.from.length; this.txt(s.n, 512, 176, 38, s.c || C.brass, G); this.txt(s.v, 950, 178, 44, C.pale, B, 'right'); const a = this.wrap(s.k === 'dmg' && knack(d) ? `${t.what} ${knack(d)}` : t.what, 512, 214, 440, 25, 29, C.pale, 6) + 18, h = Math.min(TALENTS.length ? 32 : 40, (t.next ? foot - 44 : foot - 18) / n - a / n), z = Math.min(26, h - 1); this.x.fillStyle = line; this.x.fillRect(512, a, 438, 1); t.from.forEach(([w, x], i) => { const Y = a + 4 + h * (i + .78); this.txt(w, 512, Y, z, C.dust, M, 'left', 330); this.txt(x, 950, Y, z, C.pale, B, 'right'); }); if (t.next) this.txt(t.next, 512, TALENTS.length ? foot - 14 : Math.min(foot - 14, a + 4 + h * n + 46), 25, C.aqua, M); }
     if (!TALENTS.length) return; const now = Ab.waiting(u), next = TALENTS.find((l, i) => u.tal[i] < 0), way = ['left or right hand, or point at one', 'Q or E: the left one, R or F: the right', 'Q or W: the left one, E or R: the right', 'tap one'][this.keys || 0]; this.txt('Talents', 492, 580, 36, C.pale, G); this.txt(now >= 0 ? 'Pick one: ' + way : next ? `the next two come at level ${next}` : 'the others come at level 27 and above', 970, 578, 24, now >= 0 ? C.sun : C.dust, M, 'right', 360);
     d.tal.forEach((t, i) => { const y = 790 - i * 65, l = TALENTS[i], open = i === now, v = u.tal[i], g = this.x; t.forEach(([s], k) => { const x = k ? 761 : 492, on = v === k || v === 2, h = open && this.zone(x, y, 209, 60, 'gift', k); this.card(x, y, 209, 60, on ? C.brass : h ? '#3a3454' : open ? C.slate2 : C.slate, open ? h ? C.pale : C.aqua : null, 3, 8); this.twoLines(s, x, y, 209, 60, 23, on ? C.ink : open ? C.pale : v >= 0 ? '#6e685f' : C.dust); }); g.beginPath(); g.arc(731, y + 30, 25, 0, 7); g.fillStyle = u.level >= l ? C.sun : C.slate2; g.fill(); this.mid(String(l), 706, y, 50, 60, 27, u.level >= l ? C.ink : C.dust); });
@@ -221,10 +225,10 @@ export class Pick extends Pane {
     this.txt('Enemy skill', 1290, 949, 28, C.dust); ['Novice', 'Veteran', 'Warlord'].forEach((d, i) => this.button(d, 1430 + i * 131, 914, 124, 52, 'diff', i, 29, i === this.diff)); const h = this.zone(1290, 980, 526, 76, 'start'); this.card(1290, 980, 526, 76, h ? '#ffd98a' : C.brass, null, 0, 9); this.mid('Enter as ' + S.name, 1290, 980, 526, 76, 46, C.ink, G);
   }
 }
-/** How the right stick turns you, and what each button does. at: the button that is getting something else to do, or '' */
+/** How the right stick turns you, what each button does, and which way the left stick walks. at: the button that is getting something else to do, or '' */
 export class Settings extends Pane {
-  constructor(D) { super(1200, 900, D); this.hero = 5; this.at = ''; }
-  draw() { this.card(0, 0, 1200, 900, 'rgba(15,13,23,.96)', C.brass, 4, 16); if (this.at) this.jobs(this.at); else this.all(); }
+  constructor(D) { super(1200, 996, D); this.hero = 5; this.at = ''; }
+  draw() { this.card(0, 0, 1200, this.at ? 900 : 996, 'rgba(15,13,23,.96)', C.brass, 4, 16); if (this.at) this.jobs(this.at); else this.all(); }
   head(s, t, back, a) { this.txt(s, 44, 84, 76, C.pale, G); this.txt(t, 68 + this.wide(s, 76, G), 82, 29, C.dust, M); this.button(this.at ? 'Back' : 'Done', 990, 30, 170, 64, back, a, 34); }
   /** one of several, brass all over while it is the one chosen: a word, and something smaller under it */
   one(s, t, x, y, w, h, id, a, on, c = C.pale) { const q = this.zone(x, y, w, h, id, a); if (on) c = C.ink; this.card(x, y, w, h, on ? C.brass : q ? '#3a3454' : C.slate2, q ? C.pale : C.brass, 2, 7); this.mid(s, x, y, w, t ? h - 26 : h, 30, c); if (t) this.mid(t, x, y + h - 36, w, 28, 23, on ? C.ink : C.dust, M); }
@@ -234,6 +238,7 @@ export class Settings extends Pane {
     this.x.fillStyle = 'rgba(196,145,63,.5)'; this.x.fillRect(44, 308, 1112, 2); this.txt('Buttons', 44, 362, 40, C.pale, G); this.txt(`Point at one and pull the trigger to change it. The powers are ${u.name}'s`, 196, 360, 26, C.dust, M, 'left', 960);
     ['left', 'right'].forEach((side, c) => Object.keys(BUTTONS).filter(k => BUTTONS[k][0] === side).forEach((k, r) => { const x = 40 + c * 570, y = 382 + r * 82, h = this.zone(x, y, 550, 74, 'key', k), j = SET.keys[k], i = slotOf(j, DASH[this.hero]); this.card(x, y, 550, 74, h ? C.slate2 : C.slate, h ? C.brass : null, 2, 8); this.txt(BUTTONS[k][2], x + 18, y + 47, 29, C.aqua); if (i < 0) { this.txt(ACTIONS[j], x + 224, y + 47, 31, j === 'none' ? C.dust : C.pale); return; } const w = walks(j, this.hero); this.txt(w ? 'Dash' + w : ACTIONS[j] + (u.ab[i].aim === AIM.PASSIVE ? ', always on' : ''), x + 224, y + 29, 23, C.dust, M, 'left', 246); this.txt(u.ab[i].name, x + 224, y + 60, 31, C.pale, B, 'left', 246); this.icon(ICON(this.hero, i), x + 480, y + 6, 62); }));
     this.button('Back to usual', 40, 806, 280, 64, 'usual', 0, 32); if (buttonOf('attack')) { this.button('Attack circle: ' + (SET.circle ? 'on' : 'off'), 840, 806, 320, 64, 'circle', +!SET.circle, 32); ['You aim attacks with your right hand,', 'and a power with the hand whose', 'button you press.'].forEach((s, i) => this.txt(s, 352, 823 + i * 25, 24, C.dust, M)); } else { this.card(340, 806, 820, 64, '#3a1a1c', C.red, 3, 8); this.mid('No button attacks now. Give one of them Attack, or you cannot fight', 340, 806, 820, 64, 29, '#ffd9cf'); }
+    this.x.fillStyle = 'rgba(196,145,63,.5)'; this.x.fillRect(44, 886, 1112, 2); this.txt('Walking', 44, 934, 40, C.pale, G); this.txt('Left stick, towards your', 44, 966, 24, C.dust, M, 'left', 276); WALKS.forEach(([v, s], i) => this.one(s, '', 330 + i * 280, 902, 270, 64, 'walk', v, SET.walk === v));
   }
   /** everything a button can do, to choose from */
   jobs(k) {

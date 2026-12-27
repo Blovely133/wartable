@@ -2,7 +2,7 @@
 import { readFileSync } from 'node:fs'; import { Sim } from '../js/sim.js'; import { K } from '../js/data.js';
 const map = JSON.parse(readFileSync(new URL('../assets/map.json', import.meta.url))); let bad = 0; const ok = (n, v, x = '') => { console.log(v ? 'ok  ' : 'FAIL', n, x); if (!v) bad++; };
 const dt = 1 / 72, G = [0, 0, 0]; let seed = 5; const rnd = () => (seed = (seed * 48271) % 2147483647) / 2147483647;
-const alone = (pick = 5) => { const s = new Sim(map, { pick, seed: 7, diff: 0, sight: 1.4 }), u = s.player; for (const h of s.heroes) if (h !== u) { h.bot = false; h.stun = 1e9; h.x = h.px = 50; h.y = h.py = 50; } s.waveT = s.runeT = s.bossT = 1e9; for (const c of s.camps) c.t = 1e9; u.fp = true; return [s, u]; };
+const alone = (pick = 5) => { const s = new Sim(map, { pick, seed: 7, diff: 0, sight: 1.4 }), u = s.player; for (const h of s.heroes) if (h !== u) { h.bot = false; h.stun = 1e9; h.x = h.px = 50; h.y = h.py = 50; } s.waveT = s.runeT = s.bossT = 1e9; for (const c of s.camps) c.t = 1e9; for (const b of s.builds) b.cd = 1e9; u.fp = true; return [s, u]; };
 const put = (u, x, y) => { u.x = u.px = x; u.y = u.py = y; return u; };
 /** walks for sec seconds with the rules running underneath, and hands every picture to f */
 const walk = (s, u, dx, dy, sec, f = () => { }, v = u.speed() * .86) => { let acc = 0; for (let i = 0; i < sec * 72; i++) { acc += dt; if (acc >= .05) { acc -= .05; s.step(); s.events.length = 0; } const x = u.x, y = u.y; s.glide(u, dx * v, dy * v, dt); f((u.x - x) / dt / v, (u.y - y) / dt / v, i); } };
