@@ -1,12 +1,18 @@
 // Team strategy plus individual decisions for the computer-controlled heroes.
-import { K, HEROES, SLAM, DASH, RUSH, FIST, CLAP, WINDS, CLOCK, WALL } from './data.js';
+import { K, HEROES, DO, SLAM, DASH, RUSH, FIST, CLAP, WINDS, wants, CLOCK, WALL } from './data.js';
 import { O, HOME, dist, clamp } from './sim.js';
 import * as Ab from './abilities.js';
 const power = u => (u.level + 3) * (.25 + .75 * u.hpf) * (1 + u.worth / 9000);
 const R = HEROES.map(h => h.ps > 0);
 /** how much of an ability's number a bot expects to land on somebody when it weighs up a fight: .7 unless it stands here. Shields, blinks and songs hurt nobody, a beam counts by the second */
 const PUNCH = { 3: [.2, .2, .2, .2], 4: [1, 0, .7, 1.1], 5: [.7, 0, .7, .7], 7: [.7, .7, 0, .7], 8: [.7, 1.5, .4, 1.3], 9: [.7, 3, 0, .7], 10: [.8, 0, .3, 0], 11: [1, 0, 45, .5], 12: [1.1, .8, 1, 9] };
-export function shop(sim, u) { const b = HEROES[u.hero].build; while (u.items.length < 6 && sim.buy(u, b[Math.min(u.items.length, b.length - 1)])); }
+/** the next thing on their list as soon as they can pay for it. Into a full bag it goes for the cheapest one, see Sim.swap */
+export function shop(sim, u) { let i; while ((i = wants(u)) >= 0 && sim.buy(u, i)); }
+/** With the frog at somebody who is just out of reach: to finish them, or, for whoever shatters the ground around him, into the middle of two or more. Blades land beside them, throwers at three quarters of their throw */
+function hop(sim, u, t, foes, kill) {
+  if (!u.does.has('frog') || sim.frogNo(u)) return false; const d = dist(u, t), near = R[u.hero] ? u.rng * .75 : 1.8; if (d < near + 3.5 || d > near + DO.frog.far) return false;
+  if (!kill && !(u.hero === 0 && u.hpf > .5 && Ab.ready(u, 3) && foes.filter(e => dist(e, t) < 5.5).length > 1)) return false; const k = (d - near) / d; return sim.jump(u, u.x + (t.x - u.x) * k, u.y + (t.y - u.y) * k);
+}
 export function front(sim, team, lane) { let f = 0; for (const u of sim.units) if (u.team === team && u.lane === lane && u.alive && u.isCreep) f = Math.max(f, u.prog); for (const b of sim.builds) if (b.team === team && b.lane === lane && b.alive && b.kind === K.TOWER) f = Math.max(f, sim.laneProg(lane, team, b.x, b.y) - 1); return Math.max(f, 16); }
 /** how much a building of theirs is worth to whoever has just won a fight */
 const PRIZE = { [K.TOWER]: 1, [K.RAX]: 1.5, [K.CORE]: 9 };
@@ -129,7 +135,7 @@ export function think(sim, u) {
   if (t) {
     let burst = u.dmg * 3; const pu = PUNCH[u.hero]; for (let s = 0; s < 4; s++) if (Ab.ready(u, s)) burst += Ab.val(u, s) * (pu ? pu[s] : .7); let kill = t.hp < burst * .85, bold = sim.plan[u.team].mode === 'push' ? .8 : .92; if (dist(t, HOME[t.team]) < 13) { bold = 9; kill = false; }
     let cover = false; for (const b of sim.builds) if (b.alive && b.team !== u.team && b.kind === K.TOWER && dist(b, t) < b.rng + .5 && !sim.creepsNear(b.x, b.y, u.team, b.rng)) cover = true;
-    if ((pa > pe * bold || kill && hpf > .4) && (!cover || kill && hpf > .6 || pa > pe * 2.2)) { if (combat(sim, u, t, foes, pals)) return; if (R[u.hero] && dist(u, t) < u.rng * .55 && t.rng < 4 && u.cd > .3) { away(sim, u, t, 4); return; } if (dist(u, t) < 15) { hit(u, t); return; } }
+    if ((pa > pe * bold || kill && hpf > .4) && (!cover || kill && hpf > .6 || pa > pe * 2.2)) { if (hop(sim, u, t, foes, kill) || combat(sim, u, t, foes, pals)) return; if (R[u.hero] && dist(u, t) < u.rng * .55 && t.rng < 4 && u.cd > .3) { away(sim, u, t, 4); return; } if (dist(u, t) < 15) { hit(u, t); return; } }
     else if (pe > pa * 1.35 && close.length) { if ((u.hero === 3 || u.hero === 12) && combat(sim, u, t, foes, pals)) return; const h = homeward(u, 9); go(sim, u, h.x, h.y); return; }
     else if (dist(u, t) < 14 && mpf > .55 && !cover && poke(sim, u, t)) return;
   }
@@ -138,7 +144,7 @@ export function think(sim, u) {
   lane(sim, u, p.mode === 'lane' ? u.blane : p.lane, p.mode, foes, pals, mpf);
 }
 function escape(sim, u, e) {
-  const h = homeward(u, DASH[u.hero] < 0 ? 11 : Math.min(dist(u, HOME[u.team]), reach(u))), d = dist(u, e);
+  const h = homeward(u, DASH[u.hero] < 0 ? 11 : Math.min(dist(u, HOME[u.team]), reach(u))), d = dist(u, e); if (u.does.has('frog')) { const far = homeward(u, DO.frog.far); if (sim.jump(u, far.x, far.y)) return true; }
   switch (u.hero) {
     case 0: return cast(sim, u, 2, u) || d < 7 && cast(sim, u, 3, u) || flow(sim, u, h);
     case 1: return flow(sim, u, h);
@@ -194,6 +200,7 @@ function lane(sim, u, l, mode, foes, pals, mpf) {
   if (u.hero === 3 && mpf > .5) for (const a of pals) if (a.hpf < .6 && a !== u && cast(sim, u, 0, a)) return;
   if (u.hero === 8 && mpf > .5) for (const a of pals) if (a.hpf < .6 && dist(a, u) < 10 && cast(sim, u, 1, a)) return; if (u.hero === 9 && mpf > .5 && pals.some(a => a.hpf < .6 && dist(a, u) < 9) && cast(sim, u, 2, u)) return;
   let stand = f - (u.rng < 4 ? 2 : 6); if (goal) { const gp = Math.min(L, sim.laneProg(l, u.team, goal.x, goal.y)); stand = dare ? Math.max(stand, gp - Math.min(6, u.rng * .7)) : Math.max(stand, gp - goal.rng - 3); } for (const b of sim.builds) if (b.alive && b.team !== u.team && b.kind === K.TOWER && !(b === goal && dare)) { const bp = sim.laneProg(l, u.team, b.x, b.y); if (dist(b, sim.lanePos(l, u.team, bp)) < 10 && stand > bp - b.rng - 1.5 && !sim.creepsNear(b.x, b.y, u.team, b.rng - 2)) stand = Math.min(stand, bp - b.rng - 2.5); }
+  if (push && !goal) for (const h of sim.heroes) if (h !== u && h.team === u.team && h.alive && !h.retreat && h.does.has('banner') && dist(h, u) < 40) stand = Math.min(stand, sim.laneProg(l, u.team, h.x, h.y) + DO.banner.r * .7);          // nobody runs further ahead of a banner than it reaches
   if (u.hero === 11 && best && best.isBuilding && mpf > .4 && cast(sim, u, 2, u)) return; if (best && bs < 1e8) { hit(u, best); return; } const sp = sim.lanePos(l, u.team, clamp(stand, 10, L)), q = { x: sp.x + Math.cos(u.slot * 1.3) * 1.6, y: sp.y + Math.sin(u.slot * 1.3) * 1.6 };
   if (stand > L - 12 && push) for (const b of sim.builds) if (b.alive && b.team !== u.team && !b.invuln && b.kind !== K.FOUNTAIN && dist(b, u) < 24) { hit(u, b); return; }
   if (mode === 'lane' && !best && u.level >= 4 && [1, 4, 0].includes(u.hero) && u.hpf > .65) for (const c of sim.camps) if (c.live > 0 && dist(u, c) < 15) for (const e of sim.near(c.x, c.y, 6)) if (e.team === 2) { hit(u, e); return; }

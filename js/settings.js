@@ -10,6 +10,8 @@ export const ACTIONS = { attack: 'Attack', p0: 'First power', p1: 'Second power'
 /** those that are not a power, in a few more words. And what a button goes on doing elsewhere, whatever it is given out on the field */
 export const ABOUT = { attack: 'strike or throw, hold it to go on', cancel: 'let go of a power without using it, or close a page', self: 'see your hero from outside, and back', table: 'see the whole battle from above, and back', shop: 'open and close it', recall: 'home to your fountain, from there to the front', none: 'the button does nothing' };
 export const STILL = { rt: 'On a panel it always presses what you point at. At the war table it always moves your hero. While you are down it opens the shop.', lt: 'At the war table it always sends your hero to fight where you point.', rg: 'At the war table it always holds the table.', lg: 'At the war table it always holds the table.', rs: 'At the war table it always steps back into your hero.', ls: 'At the war table it always finds your hero.' };
+/** the key of a keyboard that uses a thing: the first of the row under the hand that walks, with nothing beside it that hurts */
+export const USE_KEY = 'KeyZ';
 /** the ways to turn: [step, name]. The speeds for turning smoothly: [turn, name] */
 export const TURNS = [[0, 'Smooth'], [30, 'Steps of 30°'], [45, 'Steps of 45°']], SPEEDS = [[60, 'Slow'], [100, 'Calm'], [150, 'Usual'], [200, 'Quick'], [250, 'Fast'], [300, 'Very fast']];
 /** what the left stick walks towards: [walk, name] */
@@ -22,6 +24,8 @@ export function save() { try { localStorage.setItem(KEEP, JSON.stringify({ v: 2,
 export function usual() { SET.turn = USUAL.turn; SET.step = USUAL.step; SET.walk = USUAL.walk; SET.circle = USUAL.circle; Object.assign(SET.keys, USUAL.keys); save(); }
 /** the handiest button that does a job, or undefined */
 export const buttonOf = job => Object.keys(BUTTONS).find(k => SET.keys[k] === job);
+/** The button that uses the thing you carry, or undefined: the one that stops aiming, as long as nothing is aimed. At the war table there is none: the squeezes hold it, and A B X Y belong to the powers (faceJob) */
+export const useButton = table => table ? undefined : buttonOf('cancel');
 /** which of a hero's four powers a button's job is about, or -1. dash: the slot of the power that moves this hero, or -1 */
 export const slotOf = (job, dash) => job === 'dash' ? dash < 0 ? 1 : dash : /^p[0-3]$/.test(job) ? +job[1] : -1;
 /** what a button does at the war table, where the triggers point and the squeezes hold the table: a power that has none of A B X Y gets one of those that are not a power */
