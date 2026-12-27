@@ -1,7 +1,7 @@
 // Lightning. The crooked shape of a stroke is written once, as a few strips of light; from then on the graphics card alone brightens it, lets it drift and fades it out.
 // Built to be easy on the eyes: a stroke brightens once and softly, and strokes that come close together share one brightening, so that a crowd of them pulses twice a second at most.
 import { THREE, G, SOFT } from './gfx.js';
-export const SEG = 12; const STRIPS = 224, F = 16, SKY = [.24, .50, 1.10], rnd = (a, b) => a + Math.random() * (b - a), clamp = v => v < 0 ? 0 : v > 1 ? 1 : v;
+export const SEG = 12; const STRIPS = 224, F = 16, SKY = [.24, .50, 1.10], SEA = [.10, .92, .62], rnd = (a, b) => a + Math.random() * (b - a), clamp = v => v < 0 ? 0 : v > 1 ? 1 : v;
 /** seconds: how long a stroke takes to brighten, how long after it the next may begin, and how long any two of them must last. While one brightens others may join it: later than that the eye would see two */
 const RISE = .08, GAP = .35, PAIR = 1.05;
 /** how bright a stroke is, a seconds after it began. The strips do the same sum for themselves */
@@ -32,7 +32,7 @@ export class Bolts {
   constructor(board) {
     this.board = board; const n = STRIPS * (SEG + 1) * 2, b = this.buf = new THREE.InterleavedBuffer(new Float32Array(n * F).fill(-9), F).setUsage(THREE.DynamicDrawUsage), g = new THREE.BufferGeometry(), I = new Uint16Array(STRIPS * SEG * 6); for (let i = 0; i < STRIPS * SEG; i++) { const v = (i + (i / SEG | 0)) * 2; I.set([v, v + 1, v + 2, v + 2, v + 1, v + 3], i * 6); }
     ['aP', 'aD', 'aK', 'aC'].forEach((k, i) => g.setAttribute(k, new THREE.InterleavedBufferAttribute(b, 4, i * 4))); g.setIndex(new THREE.BufferAttribute(I, 1)); this.m = new THREE.Mesh(g, new THREE.ShaderMaterial({ name: 'bolts', uniforms: { clip: G.clip, now: { value: 0 }, near: { value: 0 } }, vertexShader: VS, fragmentShader: FS, transparent: true, depthWrite: false, ...SOFT, side: THREE.DoubleSide })); this.m.frustumCulled = false; this.m.visible = false; this.m.renderOrder = 7; board.add(this.m);
-    this.next = 0; this.todo = []; this.skies = []; this.pools = Array.from({ length: 16 }, () => ({ x: 0, y: 0, z: 0, t: -9, life: 1, r: 1, s: 1, g: 0 })); this.np = 0; this.now = 0; this.clear();
+    this.next = this.hue = 0; this.todo = []; this.skies = []; this.pools = Array.from({ length: 16 }, () => ({ x: 0, y: 0, z: 0, t: -9, life: 1, r: 1, s: 1, g: 0 })); this.np = 0; this.now = 0; this.clear();
   }
   /** forgets everything. It is still drawn for a second, empty, so that the first stroke of a match finds its shader ready and does not halt the picture */
   clear() { this.until = this.now + 1; this.beat = this.last = -9; this.crowd = 0; this.todo.length = this.skies.length = 0; for (const p of this.pools) p.t = -9; const A = this.buf.array; for (let i = 11; i < A.length; i += F) A[i] = -9; this.buf.addUpdateRange(0, A.length); this.buf.needsUpdate = true; }
@@ -42,7 +42,7 @@ export class Bolts {
   /** does f when the clock gets to t */
   at(t, f) { this.todo.push({ t, f }); }
   /** Hands twelve steps of P to the graphics card, taking every by-th joint from joint o on. It lights up from its first joint to its last in run seconds. Width w and brightness g go from their first value to their second. run below 0: from the last joint to the first. c: colour, hold: how long all of it stays lit after the light has reached its end (0: every place fades by itself), dark: light with a dark core, quick: every place lights up at once instead of softly, only for thin threads */
-  strip(P, o, by, t, run, life, w0, w1, g0, g1, soft, drift, c = SKY, hold = 0, dark = false, quick = false) {
+  strip(P, o, by, t, run, life, w0, w1, g0, g1, soft, drift, c = this.hue ? SEA : SKY, hold = 0, dark = false, quick = false) {
     const A = this.buf.array, long = Math.abs(run), end = t + long + RISE + hold + life; let k = this.next++ % STRIPS * (SEG + 1) * 2 * F; this.buf.addUpdateRange(k, (SEG + 1) * 2 * F); this.buf.needsUpdate = true; if (end > this.until) this.until = end;
     for (let i = 0; i <= SEG; i++) {
       const n = (o + i * by) * 3, p = i ? n - by * 3 : n, q = i < SEG ? n + by * 3 : n, u = i / SEG, on = long * (run < 0 ? 1 - u : u), stay = hold ? hold + long - on : 0, dx = P[q] - P[p], dy = P[q + 1] - P[p + 1], dz = P[q + 2] - P[p + 2], l = drift / (Math.hypot(dx, dy, dz) || 1);
@@ -57,16 +57,16 @@ export class Bolts {
     this.strip(M, 0, 1, t, run, life, .085, .085, .1 * g, g, 0, .1); this.strip(M, SEG, 1, t + run, run, life, .085, .085, g, g, 0, .1); this.strip(M, 0, 2, t, run * 2, life, 1.1, .8, .05 * g, .5 * g, 1, .1);
     for (let i = 0; i < 4; i++) { const j = 5 + i * 4 + (Math.random() * 3 | 0), a = rnd(0, 6.283); this.fork(M, j, Math.cos(a), rnd(-1.5, -.7), Math.sin(a), h * rnd(.12, .26) * (1 - j / 40), t + run * j / SEG, life * .75, .045, g * .7); }
   }
-  /** through n points (x, y, z, x, ...), b bright: the light runs along them, and each arc is a little weaker than the one before. own: it leaves your own hand, where a wide bend would be a bar across your view */
-  chain(P, n, t, b = 1, own = false, life = .38) {
-    for (let i = 0; i < n - 1; i++) {
+  /** through n points (x, y, z, x, ...), b bright: the light runs along them, and each arc is a little weaker than the one before. hue: 0 blue, 1 green. own: it leaves your own hand, where a wide bend would be a bar across your view */
+  chain(P, n, t, b = 1, own = false, life = .38, hue = 0) {
+    this.hue = hue; for (let i = 0; i < n - 1; i++) {
       const o = i * 3, g = b * (1 - i * .06), run = HOP_T, T = t + run * i, L = line(M, P[o], P[o + 1], P[o + 2], P[o + 3], P[o + 4], P[o + 5], SEG, own && !i ? .035 : .11), bow = L * (own && !i ? .02 : rnd(.03, .09)); for (let j = 1; j < SEG; j++) M[j * 3 + 1] += bow * Math.sin(j / SEG * 3.1416);
       this.strip(M, 0, 1, T, run, life, .072, .072, g, g, 0, .1); for (let k = 0; k < 2; k++) { const j = 2 + (Math.random() * 8 | 0), a = rnd(0, 6.283); this.fork(M, j, Math.cos(a), rnd(-.8, .8), Math.sin(a), L * rnd(.14, .30), T + run * j / SEG, life * .7, .035, g * .6); }
       line(B, P[o], P[o + 1], P[o + 2], P[o + 3], P[o + 4], P[o + 5], SEG, own && !i ? .04 : .10); this.strip(B, 0, 1, T, run, life * .8, .026, .026, g * .6, g * .6, 0, .1); line(B, P[o], P[o + 1], P[o + 2], P[o + 3], P[o + 4], P[o + 5], SEG, .02); for (let j = 1; j < SEG; j++) B[j * 3 + 1] += bow * Math.sin(j / SEG * 3.1416); this.strip(B, 0, 1, T, run, life, .75, .75, g * .4, g * .4, 1, .06);
-    }
+    } this.hue = 0;
   }
   /** n cracks of light that run outwards over the ground */
-  web(x, z, r, n, t, run, life, w, g) { const a0 = rnd(0, 6.283); for (let i = 0; i < n; i++) { const a = a0 + (i + rnd(-.3, .3)) * 6.283 / n, l = r * rnd(.7, 1.05); line(B, x, 0, z, x + Math.cos(a) * l, 0, z + Math.sin(a) * l, SEG, .16); for (let j = 0; j <= SEG; j++) B[j * 3 + 1] = this.board.top(B[j * 3], B[j * 3 + 2]) + .09; this.strip(B, 0, 1, t, run, life, w, w * .3, g, g * .1, 0, .015); } }
+  web(x, z, r, n, t, run, life, w, g, hue = 0) { this.hue = hue; const a0 = rnd(0, 6.283); for (let i = 0; i < n; i++) { const a = a0 + (i + rnd(-.3, .3)) * 6.283 / n, l = r * rnd(.7, 1.05); line(B, x, 0, z, x + Math.cos(a) * l, 0, z + Math.sin(a) * l, SEG, .16); for (let j = 0; j <= SEG; j++) B[j * 3 + 1] = this.board.top(B[j * 3], B[j * 3 + 2]) + .09; this.strip(B, 0, 1, t, run, life, w, w * .3, g, g * .1, 0, .015); } this.hue = 0; }
   /** the crackle a thrown bolt leaves between where it was and where it is */
   trail(ax, ay, az, bx, by, bz) { line(B, ax, ay, az, bx, by, bz, SEG, .10); this.strip(B, 0, 1, this.now, 0, .22, .022, .022, .55, .55, 0, .08); }
   /** the way of somebody who leaps, h high: it lights up as he passes */
@@ -76,11 +76,11 @@ export class Bolts {
   /** a storm gathers round (x, y, z): the ground darkens, a dark ring rolls outwards with a low glow on it, and h up the clouds begin to shine. It lifts far slower than it falls, long after the bolts, or it would be one more flash. Two storms in one place share it */
   gather(x, y, z, life, h) { if (!this.skies.some(s => this.now - s.t < 1 && Math.hypot(s.x - x, s.z - z) < 16)) this.skies.push({ x, y, z, t: this.now, life, h }); }
   /** what a stroke does to its surroundings: a pool of light on the ground, r wide, and a soft ball of it, s wide, just above */
-  pool(x, y, z, t, life, r, s, g) { const p = this.pools[this.np++ % this.pools.length]; p.x = x; p.y = y; p.z = z; p.t = t; p.life = life; p.r = r; p.s = s; p.g = g; }
+  pool(x, y, z, t, life, r, s, g, hue = 0) { const p = this.pools[this.np++ % this.pools.length]; p.x = x; p.y = y; p.z = z; p.t = t; p.life = life; p.r = r; p.s = s; p.g = g; p.hue = hue; }
   /** once a frame, before the board hands over its decals and glows */
   frame(now, fp) {
     const q = fp ? 1 : .45; this.now = now; for (let i = this.todo.length; i--;) if (now >= this.todo[i].t) this.todo.splice(i, 1)[0].f(); const u = this.m.material.uniforms; u.now.value = now; u.near.value = +fp; this.m.visible = now < this.until;
-    for (const p of this.pools) { const e = glare(now - p.t, p.life) * p.g; if (e < .004) continue; C[0] = .42; C[1] = .66; C[2] = 1.15; C[3] = e * .7; this.board.decal(p.x, p.y, p.z, p.r, C, 0, 0, fp ? .05 : .15); C[0] = .35; C[1] = .62; C[2] = 1.2; C[3] = e * q; this.board.glow(p.x, p.y + .7, p.z, p.s, C); }
+    for (const p of this.pools) { const e = glare(now - p.t, p.life) * p.g; if (e < .004) continue; C[0] = p.hue ? .20 : .42; C[1] = p.hue ? 1.02 : .66; C[2] = p.hue ? .72 : 1.15; C[3] = e * .7; this.board.decal(p.x, p.y, p.z, p.r, C, 0, 0, fp ? .05 : .15); C[0] = p.hue ? .18 : .35; C[1] = p.hue ? 1 : .62; C[2] = p.hue ? .70 : 1.2; C[3] = e * q; this.board.glow(p.x, p.y + .7, p.z, p.s, C); }
     for (let j = this.skies.length; j--;) {
       const s = this.skies[j], k = clamp((now - s.t) / s.life), e = ease(k / .22) * (1 - ease((k - .45) / .55)), w = 1 - (1 - k) ** 2, b = this.board; C[0] = .004; C[1] = .006; C[2] = .03; C[3] = Math.min(1, e * 1.7); if (!fp) { b.decal(s.x, s.y, s.z, 11 * (.6 + .4 * w), C, 0, 0, .12); b.decal(s.x, s.y, s.z, 13, C, 4, .2 + .75 * w, .14); } C[0] = .2; C[1] = .38; C[2] = 1;
       for (let i = 0; i < 14; i++) { const a = i * .4488 + k * (i & 1 ? 1.1 : -.7), r = 12 * (.15 + .8 * w); C[3] = e * (.26 + .1 * (i % 3)) * q; b.glow(s.x + Math.cos(a) * r, s.y + .6 + .4 * (i % 3), s.z + Math.sin(a) * r, 1.9 + .4 * (i % 3), C); } C[3] = e * .5; if (fp) for (let i = 0; i < 5; i++) { const a = i * 1.2566 + k * 1.3; b.glow(s.x + Math.cos(a) * s.h * .2, s.y + s.h + (i & 1) * 2, s.z + Math.sin(a) * s.h * .2, s.h * .27, C); } if (k === 1) this.skies.splice(j, 1);

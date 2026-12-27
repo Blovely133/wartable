@@ -14,7 +14,7 @@ const { DIR, POINT, SELF, ENEMY, ALLY, PASSIVE, MAP } = AIM;
 // skills: which power a bot takes with each of its 15 points. tal: the two talents at each level of TALENTS, the left one and the right one: what it says, and what it adds to the hero (as in ITEMS) or to power s
 export const HEROES = [
   { key: 'garrun', name: 'Garrun', title: 'the Stone Warden', role: 'Tank · Initiator', blurb: 'Charges in, stuns everyone, refuses to fall over.', lane: 'side', color: [1.2, .9, .5],
-    main: 'str', at: [26, 18, 15], up: [3.8, 1.5, 1.7], dmg: 34, arm: 1.5, rng: 2.5, ms: 5.7, ps: 0, build: [0, 2, 4, 11, 8, 4, 9], skills: [0, 1, 0, 2, 0, 3, 0, 1, 1, 1, 2, 3, 2, 2, 3],
+    main: 'str', at: [26, 18, 15], up: [3.8, 1.5, 1.7], dmg: 34, arm: 1.5, rng: 2.5, ms: 5.7, ps: 0, build: [0, 2, 15, 8, 11, 19, 17], skills: [0, 1, 0, 2, 0, 3, 0, 1, 1, 1, 2, 3, 2, 2, 3],
     tal: [[['+200 health', { hp: 200 }], ['+45 Shockwave damage', { s: 0, v: 45 }]], [['+6 armour', { arm: 6 }], ['+12 strength', { str: 12 }]], [['+200 Stoneskin shield', { s: 2, v: 200 }], ['-4 s Bull Rush cooldown', { s: 1, cd: -4 }]], [['+150 Worldbreaker radius', { s: 3, r: 2.5 }], ['-25 s Worldbreaker cooldown', { s: 3, cd: -25 }]]],
     ab: [
       { name: 'Shockwave', aim: DIR, range: 12, r: 1.7, mana: [80, 90, 100, 110], cd: [11, 10, 9, 8], v: [90, 160, 230, 300], desc: 'A ridge of stone tears forward, damaging and slowing everything in line.' },
@@ -22,7 +22,7 @@ export const HEROES = [
       { name: 'Stoneskin', aim: SELF, range: 0, r: 0, mana: [70, 75, 80, 85], cd: [18, 16, 14, 12], v: [160, 260, 360, 460], desc: 'A shell of rock absorbs damage for 6 seconds.' },
       { name: 'Worldbreaker', aim: SELF, range: 0, r: 7.5, mana: [150, 200, 250], cd: [90, 75, 60], v: [200, 330, 460], v2: [1.6, 2.1, 2.6], desc: 'Shatter the ground around you, stunning every enemy nearby.' }] },
   { key: 'wrenna', name: 'Wrenna', title: 'the Longshot', role: 'Carry · Ranged', blurb: 'Fragile early, terrifying late. Stay at the edge of the fight.', lane: 'side', color: [.8, 1.3, .5],
-    main: 'agi', at: [19, 22, 15], up: [2, 2.9, 1.7], dmg: 23, arm: -1.5, rng: 10.5, ms: 5.7, ps: 28, build: [0, 1, 5, 6, 9, 5, 9], skills: [0, 2, 0, 1, 0, 3, 0, 2, 2, 2, 1, 3, 1, 1, 3],
+    main: 'agi', at: [19, 22, 15], up: [2, 2.9, 1.7], dmg: 23, arm: -1.5, rng: 10.5, ms: 5.7, ps: 28, build: [0, 1, 5, 13, 9, 20, 6], skills: [0, 2, 0, 1, 0, 3, 0, 2, 2, 2, 1, 3, 1, 1, 3],
     tal: [[['+20 damage', { dmg: 20 }], ['+180 health', { hp: 180 }]], [['+25% attack speed', { as: .25 }], ['-2 s Tumble cooldown', { s: 1, cd: -2 }]], [['+90 attack range', { rng: 1.5 }], ['+100 Piercing Shot damage', { s: 0, v: 100 }]], [['+20% lifesteal', { ls: .2 }], ['+40 Rain of Arrows damage', { s: 3, v: 40 }]]],
     ab: [
       { name: 'Piercing Shot', aim: DIR, range: 19, r: 1, mana: [70, 80, 90, 100], cd: [10, 9, 8, 7], v: [100, 170, 240, 310], desc: 'One arrow through everything in its path.' },
@@ -30,7 +30,7 @@ export const HEROES = [
       { name: 'Quickdraw', aim: SELF, range: 0, r: 0, mana: [60, 70, 80, 90], cd: [18, 16, 14, 12], v: [.6, .9, 1.2, 1.5], desc: 'Greatly increased attack speed for 5 seconds.' },
       { name: 'Rain of Arrows', aim: POINT, range: 18, r: 5.5, mana: [150, 200, 250], cd: [80, 65, 50], v: [65, 105, 145], desc: 'Five volleys hammer an area and slow anyone inside.' }] },
   { key: 'cindra', name: 'Cindra', title: 'the Ashcaller', role: 'Mage · Burst', blurb: 'Aim well and entire teams vanish. Miss and you run.', lane: 'mid', color: [1.6, .6, .2],
-    main: 'int', at: [18, 14, 23], up: [2.2, 1.5, 3], dmg: 23, arm: -.5, rng: 11, ms: 5.6, ps: 22, build: [0, 3, 7, 10, 11, 4, 2], skills: [0, 1, 0, 2, 0, 3, 0, 1, 1, 1, 2, 3, 2, 2, 3],
+    main: 'int', at: [18, 14, 23], up: [2.2, 1.5, 3], dmg: 23, arm: -.5, rng: 11, ms: 5.6, ps: 22, build: [0, 3, 16, 14, 7, 2, 18], skills: [0, 1, 0, 2, 0, 3, 0, 1, 1, 1, 2, 3, 2, 2, 3],
     tal: [[['+250 mana', { mp: 250 }], ['+8% spell power', { amp: .08 }]], [['-1.5 s Fireball cooldown', { s: 0, cd: -1.5 }], ['+180 health', { hp: 180 }]], [['+90 Fireball damage', { s: 0, v: 90 }], ['+0.7 s Cinder Pillar stun', { s: 1, v2: .7 }]], [['+200 Starfall damage', { s: 3, v: 200 }], ['-30 s Starfall cooldown', { s: 3, cd: -30 }]]],
     ab: [
       { name: 'Fireball', aim: DIR, range: 15, r: 3, mana: [90, 100, 110, 120], cd: [9, 8.5, 8, 7.5], v: [85, 155, 225, 295], desc: 'Explodes on the first enemy it touches.' },
@@ -38,7 +38,7 @@ export const HEROES = [
       { name: 'Flicker', aim: DIR, range: [11, 13.3, 15.7, 18], r: 2.6, mana: [70, 65, 60, 55], cd: [17, 14, 11, 8], v: [30, 45, 60, 75], desc: 'Blink away, farther with every rank, and leave burning ground behind.' },
       { name: 'Starfall', aim: POINT, range: 24, r: 6, mana: [200, 280, 360], cd: [95, 80, 65], v: [320, 490, 660], desc: 'Call down a meteor. It is slow, large and final.' }] },
   { key: 'maelis', name: 'Maelis', title: 'the Tidemender', role: 'Support · Healer', blurb: 'Keeps the team standing and holds enemies still.', lane: 'side', color: [.3, 1.3, 1.3],
-    main: 'int', at: [21, 14, 23], up: [2.8, 1.6, 2.8], dmg: 26, arm: 1, rng: 10, ms: 5.6, ps: 20, build: [0, 3, 2, 7, 11, 10, 8], skills: [0, 1, 0, 2, 0, 3, 0, 1, 1, 1, 2, 3, 2, 2, 3],
+    main: 'int', at: [21, 14, 23], up: [2.8, 1.6, 2.8], dmg: 26, arm: 1, rng: 10, ms: 5.6, ps: 20, build: [0, 3, 20, 4, 23, 21, 2], skills: [0, 1, 0, 2, 0, 3, 0, 1, 1, 1, 2, 3, 2, 2, 3],
     tal: [[['+200 health', { hp: 200 }], ['+60 Mending Tide healing', { s: 0, v: 60 }]], [['+25 movement speed', { ms: .42 }], ['+150 Bubble Ward shield', { s: 2, v: 150 }]], [['+0.8 s Undertow hold', { s: 1, v2: .8 }], ['-3 s Mending Tide cooldown', { s: 0, cd: -3 }]], [['+35 Monsoon healing and damage', { s: 3, v: 35 }], ['-30 s Monsoon cooldown', { s: 3, cd: -30 }]]],
     ab: [
       { name: 'Mending Tide', aim: POINT, range: 12, r: 5, mana: [90, 105, 120, 135], cd: [11, 10, 9, 8], v: [110, 185, 260, 335], desc: 'A wave of water heals allies where it lands.' },
@@ -46,7 +46,7 @@ export const HEROES = [
       { name: 'Bubble Ward', aim: ALLY, range: 12, r: 0, mana: [80, 90, 100, 110], cd: [14, 12.5, 11, 9.5], v: [110, 190, 270, 350], desc: 'Shield an ally and speed them up for 5 seconds.' },
       { name: 'Monsoon', aim: SELF, range: 0, r: 8.5, mana: [180, 240, 300], cd: [95, 80, 65], v: [45, 65, 85], desc: 'A storm follows you for 6 seconds, healing allies and drowning enemies.' }] },
   { key: 'sable', name: 'Sable', title: 'the Nightblade', role: 'Assassin · Melee', blurb: 'Finds the weakest hero, ends the argument, disappears.', lane: 'side', color: [1, .6, 1.5],
-    main: 'agi', at: [21, 24, 16], up: [2.2, 2.45, 1.5], dmg: 28, arm: -1, rng: 2.5, ms: 6.1, ps: 0, build: [0, 1, 6, 5, 9, 9, 8], skills: [0, 1, 0, 2, 1, 3, 1, 1, 0, 0, 2, 3, 2, 2, 3],
+    main: 'agi', at: [21, 24, 16], up: [2.2, 2.45, 1.5], dmg: 28, arm: -1, rng: 2.5, ms: 6.1, ps: 0, build: [0, 1, 6, 9, 5, 2, 15], skills: [0, 1, 0, 2, 1, 3, 1, 1, 0, 0, 2, 3, 2, 2, 3],
     tal: [[['+10 agility', { agi: 10 }], ['+180 health', { hp: 180 }]], [['-2 s Shadowstep cooldown', { s: 0, cd: -2 }], ['+60 Shadowstep damage', { s: 0, v: 60 }]], [['+20% damage from behind', { s: 1, v: .2 }], ['+1 s Smoke Bomb', { s: 2, v2: 1 }]], [['-15 s Final Cut cooldown', { s: 3, cd: -15 }], ['+150 Final Cut damage', { s: 3, v: 150 }]]],
     ab: [
       { name: 'Shadowstep', aim: ENEMY, range: [11, 13, 15, 17], r: 0, mana: [70, 75, 80, 85], cd: [12, 10.5, 9, 7.5], v: [70, 125, 180, 235], desc: 'Appear behind an enemy and strike, from farther away with every rank.' },
@@ -54,15 +54,15 @@ export const HEROES = [
       { name: 'Smoke Bomb', aim: SELF, range: 0, r: 5, mana: [75, 85, 95, 105], cd: [16, 15, 14, 13], v: [60, 110, 160, 210], v2: [4.5, 5, 5.5, 6], v3: [.15, .2, .25, .3], desc: 'Knives, then smoke all round you. Enemies in it cannot use powers. You vanish in it.' },
       { name: 'Final Cut', aim: ENEMY, range: 4.5, r: 0, mana: [110, 150, 190], cd: [70, 55, 40], v: [180, 280, 380], v2: [.25, .33, .41], desc: "Damage grows with the target's missing health. Resets if it kills." }] },
   { key: 'solenne', name: 'Solenne', title: 'the Midnight Aria', role: 'Assassin · Caster', blurb: 'Blink in, scream, blink out. One perfect note clears a lane.', lane: 'mid', color: [1.6, .35, .85],
-    main: 'int', at: [20, 18, 22], up: [2.5, 2, 2.8], dmg: 27, arm: 0, rng: 9.2, ms: 5.9, ps: 24, build: [0, 3, 7, 2, 10, 11, 7], skills: [2, 1, 2, 0, 2, 3, 2, 0, 0, 0, 1, 3, 1, 1, 3],
+    main: 'int', at: [20, 18, 22], up: [2.5, 2, 2.8], dmg: 27, arm: 0, rng: 9.2, ms: 5.9, ps: 24, build: [0, 3, 23, 16, 11, 7, 2], skills: [2, 1, 2, 0, 2, 3, 2, 0, 0, 0, 1, 3, 1, 1, 3],
     tal: [[['+60 Thorn Note damage', { s: 0, v: 60 }], ['+25 movement speed', { ms: .42 }]], [['+180 Stage Exit range', { s: 1, range: 3 }], ['+200 health', { hp: 200 }]], [['+80 High C damage', { s: 2, v: 80 }], ['-2 s High C cooldown', { s: 2, cd: -2 }]], [['+220 Crescendo damage', { s: 3, v: 220 }], ['-35 s Crescendo cooldown', { s: 3, cd: -35 }]]],
     ab: [
       { name: 'Thorn Note', aim: ENEMY, range: 10.5, r: 0, mana: [80, 90, 100, 110], cd: [12, 10, 8, 6], v: [50, 80, 110, 140], v2: [25, 40, 55, 70], desc: 'A barbed note that slows, then stings for 6 seconds.' },
-      { name: 'Stage Exit', aim: DIR, range: [16, 18, 20, 22], r: 0, mana: [60, 55, 50, 45], cd: [12, 10, 8, 6], v: [1, 1, 1, 1], desc: 'Vanish and reappear up to 16 paces away, farther with every rank.' },
+      { name: 'Stage Exit', aim: DIR, range: [16, 18, 20, 22], r: 0, mana: [60, 55, 50, 45], cd: [12, 10, 8, 6], v: [1, 1, 1, 1], desc: 'Vanish and reappear where you point. Every rank takes you farther.' },
       { name: 'High C', aim: SELF, range: 0, r: 6.4, mana: [100, 110, 120, 130], cd: [7.5, 7, 6.5, 6], v: [90, 170, 250, 330], desc: 'A piercing scream hits every enemy around you.' },
       { name: 'Crescendo', aim: DIR, range: 15, r: 3.4, mana: [200, 300, 400], cd: [100, 85, 70], v: [290, 430, 580], desc: 'A widening wall of sound that hurls enemies back.' }] },
   { key: 'tamaya', name: 'Tamaya', title: 'the Firework Witch', role: 'Mage · Finisher', blurb: 'Cast fast, attack faster, then point at someone and end the show.', lane: 'mid', color: [1.5, .5, .8],
-    main: 'int', at: [17, 14, 22], up: [1.9, 1.4, 2.6], dmg: 21, arm: -.5, rng: 8.5, ms: 5.6, ps: 23, build: [0, 3, 7, 10, 5, 11, 2], skills: [0, 1, 0, 2, 0, 3, 0, 1, 1, 1, 2, 3, 2, 2, 3],
+    main: 'int', at: [17, 14, 22], up: [1.9, 1.4, 2.6], dmg: 21, arm: -.5, rng: 8.5, ms: 5.6, ps: 23, build: [0, 3, 7, 18, 10, 14, 16], skills: [0, 1, 0, 2, 0, 3, 0, 1, 1, 1, 2, 3, 2, 2, 3],
     tal: [[['+250 mana', { mp: 250 }], ['+20 damage', { dmg: 20 }]], [['+90 attack range', { rng: 1.5 }], ['+180 health', { hp: 180 }]], [['+0.6 s Ground Shell stun', { s: 1, v2: .6 }], ['+80 Sparkler Line damage', { s: 0, v: 80 }]], [['+250 Grand Finale damage', { s: 3, v: 250 }], ['+20% Festival Fever speed', { s: 2, v: .2 }]]],
     ab: [
       { name: 'Sparkler Line', aim: DIR, range: 14, r: 2.1, mana: [90, 100, 110, 120], cd: [10, 9.5, 9, 8.5], v: [80, 150, 220, 290], desc: 'A rolling line of sparks burns everything in front of you.' },
@@ -70,15 +70,15 @@ export const HEROES = [
       { name: 'Festival Fever', aim: PASSIVE, range: 0, r: 0, mana: [0, 0, 0, 0], cd: [0, 0, 0, 0], v: [.25, .4, .55, .7], v2: [.05, .06, .07, .08], desc: 'Always on. Each spell you cast makes you attack and move faster, up to three times.' },
       { name: 'Grand Finale', aim: ENEMY, range: 11, r: 0, mana: [250, 380, 510], cd: [80, 65, 50], v: [430, 620, 820], desc: 'One rocket, one target, enormous damage.' }] },
   { key: 'zeus', name: 'Zeus', title: 'the Sky Father', role: 'Mage · Burst', blurb: 'Nobody on the map can hide from him. Keep your distance.', lane: 'mid', color: [.55, .95, 1.7],
-    main: 'int', at: [20, 14, 23], up: [2.7, 1.5, 2.9], dmg: 28, arm: 0, rng: 7, ms: 5.6, ps: 26, build: [0, 3, 7, 10, 11, 4, 2], skills: [0, 1, 0, 2, 0, 3, 0, 1, 1, 1, 2, 3, 2, 2, 3],
+    main: 'int', at: [20, 14, 23], up: [2.7, 1.5, 2.9], dmg: 28, arm: 0, rng: 7, ms: 5.6, ps: 26, build: [0, 3, 14, 10, 7, 11, 2], skills: [0, 1, 0, 2, 0, 3, 0, 1, 1, 1, 2, 3, 2, 2, 3],
     tal: [[['+200 health', { hp: 200 }], ['+25 movement speed', { ms: .42 }]], [['+30 Sky Chain damage', { s: 0, v: 30 }], ['+90 attack range', { rng: 1.5 }]], [['+0.4 s Thunderbolt stun', { s: 1, v2: .4 }], ["-3 s Eagle's Leap cooldown", { s: 2, cd: -3 }]], [['+150 Storm of Olympus damage', { s: 3, v: 150 }], ['-35 s Storm of Olympus cooldown', { s: 3, cd: -35 }]]],
     ab: [
-      { name: 'Sky Chain', aim: ENEMY, range: 11, r: 6, mana: [65, 70, 75, 80], cd: [4, 3.4, 2.8, 2.2], v: [85, 120, 155, 190], v2: [4, 5, 6, 7], desc: 'Quick lightning that jumps between up to seven enemies.' },
+      { name: 'Sky Chain', aim: ENEMY, range: 11, r: 6, mana: [65, 70, 75, 80], cd: [4, 3.4, 2.8, 2.2], v: [95, 135, 175, 210], v2: [4, 5, 6, 7], desc: 'Quick lightning that jumps between up to seven enemies.' },
       { name: 'Thunderbolt', aim: ENEMY, range: 12.5, r: 1.4, mana: [105, 115, 125, 135], cd: [8, 7.5, 7, 6.5], v: [130, 210, 290, 370], v2: [.3, .3, .3, .3], desc: 'A heavy strike from above. Stuns briefly and lights up the spot.' },
       { name: "Eagle's Leap", aim: DIR, range: [10, 12, 14, 16], r: 3.5, mana: [60, 65, 70, 75], cd: [15, 13, 11, 9], v: [50, 90, 130, 170], v2: [1.4, 1.7, 2, 2.3], desc: 'Leap over their heads, farther with every rank. Landing shocks and slows everyone close.' },
       { name: 'Storm of Olympus', aim: SELF, range: 0, r: 0, mana: [200, 300, 400], cd: [100, 85, 70], v: [250, 375, 500], desc: 'Lightning strikes every enemy hero, wherever they are on the map.' }] },
   { key: 'claudia', name: 'Claudia', title: 'the Kindled Heart', role: 'Mage · Support', blurb: 'Warm to her friends, a furnace to everyone else. Hold the flare steady.', lane: 'side', color: [1.6, .85, .45],
-    main: 'int', at: [21, 17, 22], up: [2.7, 1.8, 2.9], dmg: 25, arm: 0, rng: 10, ms: 5.8, ps: 24, build: [0, 3, 7, 10, 2, 11, 7], skills: [0, 1, 0, 2, 0, 3, 0, 1, 1, 1, 2, 3, 2, 2, 3],
+    main: 'int', at: [21, 17, 22], up: [2.7, 1.8, 2.9], dmg: 25, arm: 0, rng: 10, ms: 5.8, ps: 24, build: [0, 3, 21, 11, 19, 20, 14], skills: [0, 1, 0, 2, 0, 3, 0, 1, 1, 1, 2, 3, 2, 2, 3],
     tal: [[['+50 Ember Wave healing', { s: 0, v2: 50 }], ['+50 Ember Wave damage', { s: 0, v: 50 }]], [['+200 health', { hp: 200 }], ['+10% spell power', { amp: .1 }]], [['+20 Hearth healing a second', { s: 1, v2: 20 }], ['+70 Firefly damage', { s: 2, v: 70 }]], [['+1 s Solar Flare', { s: 3, v2: 1 }], ['-30 s Solar Flare cooldown', { s: 3, cd: -30 }]]],
     ab: [
       { name: 'Ember Wave', aim: DIR, range: 13, r: 1.9, mana: [85, 95, 105, 115], cd: [9, 8.5, 8, 7.5], v: [85, 155, 225, 295], v2: [50, 85, 120, 155], desc: 'A rolling wave of embers burns enemies and warms every friend it passes.' },
@@ -86,7 +86,7 @@ export const HEROES = [
       { name: 'Firefly', aim: DIR, range: [11, 13.3, 15.7, 18], r: 1.7, through: 4, mana: [60, 60, 60, 60], cd: [14, 12, 10, 8], v: [70, 120, 170, 220], desc: 'Dart to where you point as a spark, farther with every rank, and singe everyone on the way.' },
       { name: 'Solar Flare', aim: DIR, range: 17, r: 1.1, mana: [180, 260, 340], cd: [95, 80, 65], v: [160, 240, 320], v2: [2.6, 2.6, 2.6], desc: 'Sunlight pours from your hand for 2.6 seconds. Sweep it across them.' }] },
   { key: 'marina', name: 'Marina', title: 'the Whalesinger', role: 'Mage · Catcher', blurb: 'Pull one of them out of line, then drop a whale on the rest.', lane: 'side', color: [.25, .7, 1.7],
-    main: 'str', at: [23, 14, 21], up: [3.4, 1.6, 2.5], dmg: 35, arm: 2.5, rng: 7.5, ms: 5.6, ps: 22, build: [0, 2, 4, 7, 8, 11, 10], skills: [0, 1, 0, 1, 0, 3, 0, 1, 1, 2, 2, 3, 2, 2, 3],
+    main: 'str', at: [23, 14, 21], up: [3.4, 1.6, 2.5], dmg: 35, arm: 2.5, rng: 7.5, ms: 5.6, ps: 22, build: [0, 2, 22, 17, 11, 4, 20], skills: [0, 1, 0, 1, 0, 3, 0, 1, 1, 2, 2, 3, 2, 2, 3],
     tal: [[['+200 health', { hp: 200 }], ['+60 Riptide damage', { s: 0, v: 60 }]], [['+180 Riptide range', { s: 0, range: 3 }], ['+100 Pod shield', { s: 1, v2: 100 }]], [['-4 s Deep Song cooldown', { s: 2, cd: -4 }], ['+20 Pod damage', { s: 1, v: 20 }]], [['+0.7 s Leviathan stun', { s: 3, v2: .7 }], ['+200 Leviathan damage', { s: 3, v: 200 }]]],
     ab: [
       { name: 'Riptide', aim: DIR, range: 13, r: 1.1, mana: [90, 95, 100, 105], cd: [14, 13, 12, 11], v: [110, 180, 250, 320], desc: 'A rope of water drags the first enemy it catches to your feet.' },
@@ -94,7 +94,7 @@ export const HEROES = [
       { name: 'Deep Song', aim: SELF, range: 0, r: 9, mana: [90, 105, 120, 135], cd: [14, 13, 12, 11], v: [70, 120, 170, 220], v2: [1.6, 2, 2.4, 2.8], desc: 'A song from the deep heals friends, slows enemies and uncovers anyone in hiding.' },
       { name: 'Leviathan', aim: POINT, range: 17, r: 6, mana: [200, 280, 360], cd: [100, 85, 70], v: [320, 460, 600], v2: [1.1, 1.4, 1.7], desc: 'A great whale leaps over your head and comes down where you point, stunning everyone under it.' }] },
   { key: 'gigi', name: 'Gigi', title: 'the Page Turner', role: 'Support · Trickster', blurb: 'She has read how this ends, and she is crossing it out.', lane: 'mid', color: [.35, 1.4, .7],
-    main: 'all', at: [19, 17, 23], up: [2.5, 2, 3], dmg: 24, arm: .5, rng: 10, ms: 5.7, ps: 24, build: [0, 3, 7, 10, 2, 11, 7], skills: [0, 1, 0, 2, 0, 3, 0, 1, 1, 1, 2, 3, 2, 2, 3],
+    main: 'all', at: [19, 17, 23], up: [2.3, 1.8, 2.7], dmg: 24, arm: .5, rng: 10, ms: 5.7, ps: 24, build: [0, 3, 18, 10, 11, 7, 23], skills: [0, 1, 0, 2, 0, 3, 0, 1, 1, 1, 2, 3, 2, 2, 3],
     tal: [[['+250 mana', { mp: 250 }], ['+60 Foretell damage', { s: 0, v: 60 }]], [['+120 Revision range', { s: 2, range: 2 }], ['+180 health', { hp: 180 }]], [['+20% Echoes damage', { s: 1, v: .2 }], ['-3 s Foretell cooldown', { s: 0, cd: -3 }]], [['+1.5 s Not the Ending', { s: 3, v2: 1.5 }], ['-35 s Not the Ending cooldown', { s: 3, cd: -35 }]]],
     ab: [
       { name: 'Foretell', aim: ENEMY, range: 11, r: 0, mana: [80, 90, 100, 110], cd: [10, 9, 8, 7], v: [80, 140, 200, 260], v2: [.2, .26, .32, .38], desc: 'Mark an enemy. Three seconds later their fate arrives, the worse for every wound since.' },
@@ -102,7 +102,7 @@ export const HEROES = [
       { name: 'Revision', aim: DIR, range: [11, 13.3, 15.7, 18], r: 3.4, mana: [70, 65, 60, 55], cd: [16, 14, 12, 10], v: [70, 125, 180, 235], v2: [1.5, 1.5, 1.5, 1.5], desc: 'Blink away, farther with every rank. The you that stayed behind bursts a moment later and slows.' },
       { name: 'Not the Ending', aim: SELF, range: 0, r: 10, mana: [180, 240, 300], cd: [110, 95, 80], v: [150, 250, 350], v2: [3, 4, 5], desc: 'For a few seconds no hero near you can fall. Then all of them are healed.' }] },
   { key: 'rowan', name: 'Rowan', title: 'the Grove Shepherd', role: 'Summoner · Traveller', blurb: 'Wherever a root grows he can be there. He never comes alone.', lane: 'side', color: [1.15, 1.2, .35],
-    main: 'all', at: [22, 18, 21], up: [2.7, 2, 2.5], dmg: 24, arm: 0, rng: 10, ms: 5.9, ps: 24, build: [0, 1, 5, 3, 9, 7, 6], skills: [2, 1, 2, 0, 2, 3, 2, 0, 0, 0, 1, 3, 1, 1, 3],
+    main: 'all', at: [22, 18, 21], up: [2.7, 2, 2.5], dmg: 24, arm: 0, rng: 10, ms: 5.9, ps: 24, build: [0, 1, 12, 5, 13, 22, 2], skills: [2, 1, 2, 0, 2, 3, 2, 0, 0, 0, 1, 3, 1, 1, 3],
     tal: [[['+20 damage', { dmg: 20 }], ['+200 health', { hp: 200 }]], [['+0.8 s Bramble Ring', { s: 0, v2: .8 }], ['+25% attack speed', { as: .25 }]], [['+150 Treeling health', { s: 2, v3: 150 }], ['-8 s Rootwalk cooldown', { s: 1, cd: -8 }]], [['+10 Treeling damage', { s: 2, v2: 10 }], ['+5 White Stag leaps', { s: 3, v2: 5 }]]],
     ab: [
       { name: 'Bramble Ring', aim: POINT, range: 11, r: 2.2, mana: [85, 95, 105, 115], cd: [13, 12, 11, 10], v: [60, 110, 160, 210], v2: [2, 2.5, 3, 3.5], desc: 'Thorns shoot up in a ring. Enemies inside are caught and cannot walk out.' },
@@ -111,7 +111,7 @@ export const HEROES = [
       { name: 'White Stag', aim: SELF, range: 0, r: 0, mana: [175, 235, 295], cd: [90, 75, 60], v: [115, 160, 205], v2: [10, 13, 16], desc: 'A shining stag leaps from enemy to enemy across the whole map and strikes harder each time.' }] },
   // alone: no bot is ever dealt him. might: the one number for how much he hurts, by his powers and by what his bolts add. His healing, the hold of the stone hands and the life of the whirlwind do not follow it
   { key: 'bones', name: 'Bonaventure', title: 'the Fourfold Hand', role: 'Mage · Elements', blurb: 'Four elements burned him to the bone. So he had better gloves made.', lane: 'mid', alone: true, might: .8, color: [1.25, 1.05, .75],
-    main: 'int', at: [20, 16, 24], up: [2.6, 1.7, 3.1], dmg: 25, arm: 1, rng: 11, ms: 5.8, ps: 26, build: [0, 3, 7, 10, 11, 8, 7], skills: [0, 2, 0, 1, 0, 3, 0, 2, 2, 2, 1, 3, 1, 1, 3],
+    main: 'int', at: [20, 16, 24], up: [2.6, 1.7, 3.1], dmg: 25, arm: 1, rng: 11, ms: 5.8, ps: 26, build: [0, 3, 7, 10, 11, 19, 18], skills: [0, 2, 0, 1, 0, 3, 0, 2, 2, 2, 1, 3, 1, 1, 3],
     tal: [[['+200 health', { hp: 200 }], ['+20 damage', { dmg: 20 }]], [['+60 Furnace Fist damage', { s: 0, v: 60 }], ['-3 s High Water cooldown', { s: 1, cd: -3 }]], [['+0.5 s Slow Clap stun', { s: 2, v2: .5 }], ['+90 attack range', { rng: 1.5 }]], [['+2 s Four Winds', { s: 3, v2: 2 }], ['-25 s Four Winds cooldown', { s: 3, cd: -25 }]]],
     ab: [
       { name: 'Furnace Fist', aim: DIR, range: 20, r: 2, mana: [90, 100, 110, 120], cd: [9, 8.5, 8, 7.5], v: [68, 118, 168, 218], v2: [11, 17, 23, 29], much: ['v', 'v2'], point: .3, desc: 'A burning fist of rock flies through soldiers, bursts on the first hero and leaves a trail of fire.' },
@@ -120,24 +120,51 @@ export const HEROES = [
       { name: 'Four Winds', aim: POINT, range: 24, r: 7, mana: [200, 275, 350], cd: [90, 80, 70], v: [28, 43, 57], v2: [7, 7, 7], v3: [100, 157, 214], much: ['v', 'v3'], point: .35, desc: 'A whirlwind follows your hand and hurls enemies about. Feed it your fire, your water and your stone.' }] },
 ];
 
-/** What you can buy. Two of a kind add up, but spell power and faster cooldowns count once for each kind, and a second pair of boots does nothing. There is little of it: powers grow with their ranks, blows with levels and with what you carry, so spells lead early and blades and bows late */
+/** the names of the shelves in the shop, see row */
+export const SHELVES = ['Beginnings', 'Blows', 'Powers', 'Staying alive', 'Team and hunt'];
+/** how much harder a critical blow is */
+export const CRIT = 1.8;
+/** and all harm done by those whom Old Fenmaw's fall has blessed */
+export const BLESS = 1.15;
+const pc = v => Math.round(v * 100) + '%', far = v => Math.round(v * PACE);
+/** What you can buy. row: its shelf, s: what it adds to a hero, p: what it does by itself, and e the numbers of that, see DO. d: all of it in one line, one or by: what its card says below the numbers, one line, or what it does, how often, and how. The texts take their numbers from s and e, see the end of this file; tells(u, how) is the same for one hero, in the numbers it has with them. how: what sets it off on the machine they play on.
+    Two of a kind add up, but spell power, faster cooldowns and whatever a thing does by itself count once for each kind, and a second pair of boots does nothing. There is little spell power: powers grow with their ranks, blows with levels and with what you carry, so spells lead early and blades and bows late */
 export const ITEMS = [
-  { name: 'Swift Boots', cost: 500, s: { ms: 1.1 }, d: '+65 movement speed' },
-  { name: 'Iron Blade', cost: 450, s: { dmg: 13 }, d: '+13 damage' },
-  { name: 'Vital Stone', cost: 550, s: { hp: 230, hpr: 2 }, d: '+230 health, +2 regen' },
-  { name: "Scholar's Ring", cost: 450, s: { mp: 200, mpr: 2 }, d: '+200 mana, +2 mana regen' },
-  { name: 'Warplate', cost: 1000, s: { arm: 7, hp: 160 }, d: '+7 armour, +160 health' },
-  { name: 'Gale Gauntlet', cost: 1200, s: { agi: 15, as: .25 }, d: '+15 agility, +25% attack speed' },
-  { name: 'Bloodletter', cost: 1900, s: { dmg: 28, ls: .18 }, d: '+28 damage, 18% lifesteal' },
-  { name: 'Ember Focus', cost: 1700, s: { int: 14, mpr: 1.5, amp: .08 }, d: '+14 intelligence, +1.5 mana regen, +8% spell power', again: 'a second one: +14 intelligence, +1.5 mana regen' },
-  { name: "Giant's Heart", cost: 2900, s: { str: 30, hpr: 11 }, d: '+30 strength, +11 regen' },
-  { name: 'Kingsmaul', cost: 3200, s: { dmg: 68, crit: .25 }, d: '+68 damage, 25% chance to hit for 180%' },
-  { name: 'Archmage Crown', cost: 3100, s: { int: 25, amp: .12, cdr: .2 }, d: '+25 intelligence, +12% spell power, 20% faster cooldowns', again: 'a second one: +25 intelligence' },
-  { name: 'Nullstone', cost: 1500, s: { mr: .25, hp: 250 }, d: '+25% magic resist, +250 health' },
+  { name: 'Swift Boots', cost: 500, row: 0, s: { ms: 1.1 }, one: 'One pair is all you can wear.' },
+  { name: 'Iron Blade', cost: 450, row: 0, s: { dmg: 13 }, one: 'For whoever fights with blows. A second one counts in full.' },
+  { name: 'Vital Stone', cost: 550, row: 0, s: { hp: 230, hpr: 2 }, one: 'Stay in the lane for longer. A second one counts in full.' },
+  { name: "Scholar's Ring", cost: 450, row: 0, s: { mp: 200, mpr: 2 }, one: 'More powers before you run dry. A second one counts in full.' },
+  { name: 'Warplate', cost: 1200, row: 0, s: { arm: 7, hp: 160 }, one: 'Against heroes who fight with blows. A second one counts in full.' },
+  { name: 'Gale Gauntlet', cost: 1300, row: 1, s: { agi: 15, as: .25 }, one: 'You strike far more often. Agility is armour, too. A second one counts in full.' },
+  { name: 'Bloodletter', cost: 1900, row: 1, s: { dmg: 28, ls: .3 }, by: (e, s) => ['Bloodthirst', 'every blow', `${pc(s.ls)} of what your blows take from somebody is yours, as health. Walls do not bleed.`] },
+  { name: 'Ember Focus', cost: 1700, row: 2, s: { int: 16, mpr: 1.5, amp: .08 }, one: 'Every power hits harder. A second one adds no spell power.', again: s => `a second one: +${s.int} intelligence, +${s.mpr} mana a second` },
+  { name: "Giant's Heart", cost: 2900, row: 3, s: { str: 30, hpr: 10 }, d: 'heals the unhurt', p: 'heart', e: { calm: 5, part: .03 }, by: e => ['Giant sleep', `after ${e.calm} s`, `Unhurt for ${e.calm} seconds, you get back ${pc(e.part)} of your health every second.`] },
+  { name: 'Kingsmaul', cost: 3200, row: 1, s: { dmg: 68, crit: .25 }, d: 'shakes the ground', p: 'quake', e: { r: 3.5, part: .6 }, by: (e, s) => ['Heavy blow', `${pc(s.crit)} of blows`, `Hits for ${pc(CRIT)} and shakes the ground: every enemy within ${far(e.r)} takes ${pc(e.part)} of it.`] },
+  { name: 'Archmage Crown', cost: 2900, row: 2, s: { int: 25, amp: .12, cdr: .2 }, p: 'crown', e: { back: 10 }, by: e => ['Triumph', 'every victory', `When a hero you hurt falls, all your powers are ready ${e.back} seconds sooner.`], again: s => `a second one: +${s.int} intelligence` },
+  { name: 'Nullstone', cost: 1700, row: 3, s: { mr: .25, hp: 250 }, one: 'Against heroes who fight with powers. A second one counts a little less.' },
+  { name: "Winter's Tooth", cost: 2400, row: 1, s: { dmg: 22, hp: 220 }, d: 'blows that chill', p: 'frost', e: { slow: .2, t: 1.5 }, by: e => ['Cold bite', 'every blow', `Whoever you strike walks ${pc(e.slow)} slower for ${e.t} seconds.`] },
+  { name: 'Storm Cord', cost: 2600, row: 1, s: { dmg: 20, as: .25 }, d: 'blows that leap on', p: 'storm', e: { every: 3, n: 4, gap: 6, dmg: 45, lvl: 5 }, by: (e, s, u) => ['Leaping spark', `every ${e.every}rd blow`, `It leaps on as lightning, ${e.n} enemies at most, the one you strike included: ${u ? `${e.dmg + e.lvl * u.level} damage at your level.` : `${e.dmg} damage, and ${e.lvl} more for each of your levels.`}`] },
+  { name: 'Spellflint', cost: 2100, row: 2, s: { int: 14, hp: 200 }, d: 'powers load your next blow', p: 'flint', e: { dmg: 50, int: .5, t: 6, most: 3 }, by: (e, s, u) => ['Struck spark', `${e.most} at most`, `Every power loads a bolt for your next blow: ${u ? `${Math.round(e.dmg + e.int * (u.int + (u.does.has('flint') ? 0 : s.int)))} damage with your intelligence.` : `${e.dmg} damage, and ${pc(e.int)} of your intelligence.`} It keeps for ${e.t} seconds.`] },
+  { name: 'Wind-Up Frog', cost: 2200, row: 4, s: { hp: 200, ms: .25 }, d: 'jumps with you', p: 'frog', e: { far: 15, pause: 15, hurt: 3 }, by: (e, s, u, how) => ['Leap', `every ${e.pause} s`, `${how || 'Press it'}, and you are ${far(e.far)} further on. Not within ${e.hurt} seconds of being hurt by a hero.`] },
+  { name: 'Scorched Tome', cost: 2600, row: 2, s: { int: 16, hp: 250 }, d: 'powers that burn on', p: 'burn', e: { part: .02, t: 4, most: 100 }, by: e => ['Slow fire', 'every power', `Whoever your powers hurt burns on for ${e.t} seconds: ${+(e.part * 100).toFixed(1)}% of their health in each, ${e.most} at most.`] },
+  { name: 'Urchin Shell', cost: 2100, row: 3, s: { arm: 7, hp: 300 }, d: 'thorns', p: 'thorns', e: { part: .25 }, by: e => ['Thorns', 'always', `Whoever hurts you feels ${pc(e.part)} of it. So do beasts and creeps.`] },
+  { name: 'Stoic Idol', cost: 2100, row: 3, s: { hp: 350, mr: .15 }, d: 'swallows a power', p: 'idol', e: { pause: 18 }, by: e => ['Unmoved', `every ${e.pause} s`, 'Swallows the next power an enemy hero strikes you with, all of it: damage, stun and slow.'] },
+  { name: 'Stubborn Candle', cost: 2600, row: 3, s: { hp: 350, hpr: 3 }, d: 'one death does not count', p: 'candle', e: { t: 2.5, part: .1, pause: 165 }, by: e => ['Last flicker', `every ${e.pause} s`, `The blow that should fell you does not. Nothing can for ${e.t} seconds, and then you get back ${pc(e.part)} of your health.`] },
+  { name: 'Owl Lantern', cost: 1000, row: 4, s: { hp: 150, mpr: 1 }, d: 'finds the hidden', p: 'owl', e: { r: 12, gold: 60 }, by: e => ['Owl eyes', 'always', `Your side sees whoever hides within ${far(e.r)} of you. ${e.gold} gold for every hero you help to fell.`] },
+  { name: 'Lifeboat Bell', cost: 1800, row: 4, s: { arm: 3, hpr: 3, mpr: 1.5 }, d: 'heals friends', p: 'bell', e: { under: .35, r: 14, heal: 120, lvl: 8, pause: 40 }, by: (e, s, u) => ['Mercy', `every ${e.pause} s`, `When you or a friend within ${far(e.r)} is hurt below ${pc(e.under)}, all of you there get ${u ? `${e.heal + e.lvl * u.level} health at your level.` : `${e.heal} health, and ${e.lvl} more for each of your levels.`}`] },
+  { name: "Captain's Banner", cost: 2200, row: 4, s: { str: 8, hp: 200, arm: 3 }, d: 'your side hits harder', p: 'banner', e: { r: 14, hero: .08, soldier: .2, wall: .35 }, by: e => ['To me!', 'always', `Your side hits harder within ${far(e.r)} of you: heroes by ${pc(e.hero)}, creeps by ${pc(e.soldier)}, and creeps at walls by ${pc(e.wall)}.`] },
+  { name: "Braggart's Chain", cost: 2400, row: 4, s: { str: 10, agi: 10, int: 10 }, d: 'grows', p: 'chain', e: { all: 2, most: 5, pay: 40 }, by: e => ['One more link', `${e.most} at most`, `Every hero you help to fell adds ${e.all} to each of them. Fall, and half of it breaks: ${e.pay} gold a link for whoever did it.`] },
 ];
 /** What a level adds, against what stands with each hero as `up`: a quarter more, so that every single one is felt. The yardstick's own heroes get a fifteenth more than ours had */
 export const GROW = 1.25; for (const h of HEROES) h.up = h.up.map(v => Math.round(v * GROW * 100) / 100);
-export const ITEM_ICON0 = 28, TICK = .05;
+/** the numbers of whatever a thing does, by the name of that: DO.frog.far. What it means stands in sim.js, look for the name */
+export const DO = Object.fromEntries(ITEMS.filter(i => i.p).map(i => [i.p, i.e]));
+/** The place in ITEMS of the next thing on a hero's list that is not in the bag yet, or -1. Into a full bag goes only what is dearer than the cheapest thing in it, which has to make room, see Sim.swap */
+export const wants = u => {
+  const B = u.items, L = u.list || HEROES[u.hero].build; let low = 0; if (B.length > 5) { low = Infinity; for (const i of B) if (i && ITEMS[i].cost < low) low = ITEMS[i].cost; }
+  for (let k = 0; k < L.length; k++) { const i = L[k]; if (ITEMS[i].cost <= low) continue; let n = 1; for (let q = 0; q < k; q++) if (L[q] === i) n++; for (const j of B) if (j === i) n--; if (n > 0) return i; } return -1;
+};
+export const TICK = .05;
 /** how much experience it takes to get from each level to the next one, 1 to 30 */
 const XP = [250, 400, 550, 800, 850, 925, 1050, 1150, 1225, 1300, 1375, 1450, 1525, 1600, 1675, 1750, 1825, 1900, 2000, 2200, 2400, 2600, 2800, 3000, 4000, 5000, 6000, 7000, 8000], SUM = XP.reduce((a, x) => [...a, a.at(-1) + x], [0]);
 export const MAX_LEVEL = XP.length + 1, xpNeed = level => XP[level - 1] ?? Infinity, xpAll = u => SUM[u.level - 1] + u.xp;
@@ -149,6 +176,24 @@ export const rankCap = (slot, level) => slot === 3 ? Math.min(3, level / 6 | 0) 
 export const PER = { hp: 20, hpr: .1, arm: 1 / 6, as: .01, mp: 12, mpr: .05, mr: .00125, all: .45 };
 /** what every hero has before that. bat: seconds from one attack to the next at no attack speed at all */
 export const BASE = { hp: 200, hpr: .25, mp: 75, mpr: .8, mr: .25, bat: 1.7 };
+/** faster cooldowns never take more than this part off a cooldown */
+export const SOONEST = .35;
+/** What is the same at every rank of a power, by the name of what it does. The rules use it, and the cards (facts.js) say it. Seconds, paces, shares.
+    slow, slowT: by how much, and for how long. stun: for how long. life: how long it stays. first, every: when something on the ground strikes, and how long until the next time; what strikes once has no every, and is gone a moment later.
+    dash.r: how near whoever charges has to pass somebody. bubble: haste: how much faster, spell: how much of the spell power counts. thorn.stings: one a second. crescendo: from: half as wide as it begins, hurl: paces a second, for hurlT. fever.most: so many add up. thunderbolt: see: how far around it lights up, for seeT. echoes: sides: one each, hp: that much of her health. finalcut.again: ready so soon if a hero fell to it */
+export const SAME = {
+  shockwave: { slow: .35, slowT: 2 }, dash: { r: 1.7 }, stoneskin: { life: 6 },
+  quickdraw: { life: 5 }, arrows: { first: .35, every: .5, life: 2.5, slow: .3, slowT: .7 },
+  pillar: { first: .6, life: .65 }, burn: { first: .2, every: .5, life: 2.6 }, starfall: { first: 1.25, life: 1.3, stun: .4 },
+  bubble: { life: 5, haste: .18, spell: .5 }, monsoon: { first: 0, every: .5, life: 6, slow: .35, slowT: .7 },
+  shadowstep: { slow: .35, slowT: 1.2 }, finalcut: { again: 1 },
+  thorn: { slow: .4, slowT: 3, stings: 6 }, crescendo: { from: 1.6, hurl: 13, hurlT: .35 },
+  shell: { first: .55, life: .6 }, fever: { most: 3, life: 9 },
+  thunderbolt: { see: 6, seeT: 3 }, leap: { slow: .35 }, storm: { first: .52, life: .6 },
+  hearth: { first: .3, every: .5, life: 6 }, flare: { every: .2 },
+  riptide: { slow: .3, slowT: 1.2 }, pod: { first: .35, every: .7, life: 7, slow: .25, slowT: .8 }, song: { slow: .35 }, leviathan: { first: 1.35, life: 1.4 },
+  foretell: { first: 3, life: 3.1 }, echoes: { sides: [-1, 1], life: 8, hp: .34 }, afterimage: { first: 1.1, life: 1.15, slow: .35 },
+};
 /** The soldiers: health, damage, gold for whoever strikes last and experience for those who stand near, each at the start of a match and how much more with every minute */
 export const SOLDIERS = { [K.MELEE]: { hp: [450, 9], dmg: [20, .7], gold: [36, .3], xp: [57, 1] }, [K.RANGED]: { hp: [290, 7], dmg: [24, .9], gold: [48, .3], xp: [69, 1] }, [K.SIEGE]: { hp: [780, 8], dmg: [42, 1], gold: [66, 0], xp: [88, 0] } };
 /** The beasts of the woods, written the same way. all: the gold and the experience everybody on the side that fells Old Fenmaw gets besides */
@@ -162,8 +207,10 @@ export const WAVE = m => { const a = grow(SOLDIERS[K.MELEE], m), b = grow(SOLDIE
 export const CLOCK = { wave: 30, siege: 5, camp: 60, boss: 240, again: 330, away: .7, spoils: 190, lane: 360, hunt: 600, push: 780, all: 1620 };
 /** How far experience is shared, in paces, and what beating a hero is worth: a little for anybody, and a part of all they have learnt. drip: what everybody learns every second, once the first soldiers march, even while they are away */
 export const SHARE = { r: 25, base: 80, part: .1, drip: 1 };
-/** Gold. Whoever strikes last is always paid in full. near: this part of a creep's price is split, on top, between all other heroes of the same side within SHARE.r. fall: what the last blow on a hero pays, and more per level of theirs, and for the first one of a match. each, split, worth: what everybody gets who hurt them or stands near, whoever struck last too: a little each, and a fixed sum and a part of all the fallen own, split between them. So a kill costs a side nearly the same however many share it, and those who own much are worth much. start: what everybody has at the beginning. lose: the part of all they own that a death costs somebody, if they carry that much. drip: every second, for everybody */
-export const GOLD = { start: 625, near: 1 / 3, fall: 100, level: 10, first: 135, each: 15, split: 50, worth: .037, lose: 1 / 40, drip: 1.5 };
+/** Gold. Whoever strikes last is always paid in full. near: this part of a creep's price is split, on top, between all other heroes of the same side within SHARE.r. fall: what the last blow on a hero pays, and more per level of theirs, and for the first one of a match. each, split, worth: what everybody gets who hurt them or stands near, whoever struck last too: a little each, and a fixed sum and a part of all the fallen own, split between them. So a kill costs a side nearly the same however many share it, and those who own much are worth much. start: what everybody has at the beginning. lose: the part of all they own that a death costs somebody, if they carry that much. drip: every second, for everybody. sell: the part of its price a thing brings when you sell it, undo: for so many seconds it brings all of it, if nobody has fought since, and if that is longer ago than again for a thing of the same kind */
+export const GOLD = { start: 625, near: 1 / 3, fall: 100, level: 10, first: 135, each: 15, split: 50, worth: .037, lose: 1 / 40, drip: 1.5, sell: .6, undo: 10, again: 60 };
+/** What rests between two uses is not at once ready if you buy it in the middle of a fight: when a hero has hurt you within so many seconds, it takes so many until it works. */
+export const COLD = { hurt: 5, wait: 10 };
 /** what ending a run of n kills brings on top, from three on: gold for the last blow, and experience to share for each level of the fallen */
 export const RUN = n => { const k = Math.min(n, 10); return n < 3 ? [0, 0] : [5 * k * (k + 1), 1.25 * k * k - 2.5 * k + 10]; };
 /** The buildings: health, damage, how deep in they stand, armour, and the gold for everybody on the side that takes one and on top for the last blow. Barracks are worth the most, for they make all soldiers on that road stronger */
@@ -207,5 +254,8 @@ export const TALL = SIZES.tall, grown = u => u.tier === 1 && u.isCreep ? SIZES.s
 export const tall = u => (TALL[CAST[u.model] || BUILD[u.model]] || 2) * grown(u);
 /** How wide somebody is to a throw, in paces from their middle. Slimmer than the room they take up among others: a throw hits the body you see, not the air beside it */
 export const girth = u => u.radius * (u.isBuilding ? .95 : .68);
+// what the shop says, put together from the numbers above
+{ const SAY = { ms: ' movement speed', dmg: ' damage', hp: ' health', hpr: ' health a second', mp: ' mana', mpr: ' mana a second', arm: ' armour', str: ' strength', agi: ' agility', int: ' intelligence', as: '% attack speed', amp: '% spell power', mr: '% magic resistance', ls: '% lifesteal', cdr: '% faster cooldowns', crit: `% chance to hit for ${pc(CRIT)}` };
+  for (const i of ITEMS) { const by = i.by; i.d = Object.entries(i.s).map(([k, v]) => (/^(ls|cdr|crit)$/.test(k) ? '' : '+') + (k === 'ms' ? far(v) : SAY[k][0] === '%' ? Math.round(v * 100) : v) + SAY[k]).concat(i.d || []).join(', '); if (by) { i.tells = (u, how) => by(i.e, i.s, u, how); i.by = i.tells(); } if (i.again) i.again = i.again(i.s); } }
 /** how far the wall of a building stands from its middle, in paces */
 export const shell = u => SIZES.wall[BUILD[u.model]] / U;
