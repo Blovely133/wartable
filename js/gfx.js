@@ -2,6 +2,9 @@
 import * as THREE from '../vendor/three.module.min.js';
 import { LAY } from './land.js';
 export const G = { clip: { value: new THREE.Vector4(0, .8, 0, .85) }, boardInv: { value: new THREE.Matrix4() }, fogMap: { value: null }, keyDir: { value: new THREE.Vector3(-.52, .76, .39).normalize() }, time: { value: 0 }, heroSpot: { value: new THREE.Vector4() }, flatView: { value: 0 }, camRight: { value: new THREE.Vector3(1, 0, 0) }, camUp: { value: new THREE.Vector3(0, 1, 0) }, hMap: { value: null }, hOn: { value: 0 }, ...LAY };
+/** What we know about the graphics card, found out in load(). slopes: this browser hands its work to Direct3D. There a texture that is read inside of an `if` with texture2D() is read by every point, whatever the `if` says, because the slopes it asks for can only be taken outside. A shader with many kinds then does the work of all of them everywhere: there it has to take the slopes itself, once, and read with textureGrad() in its branches (js/looks/strike.js). Both ways give the same picture */
+export const CARD = { slopes: false };
+const direct = r => { try { const gl = r.getContext(), e = gl.getExtension('WEBGL_debug_renderer_info'); return /Direct3D|D3D/.test(gl.getParameter(e ? e.UNMASKED_RENDERER_WEBGL : gl.RENDERER)); } catch { return false; } };
 const COMMON = /* glsl */`
 uniform vec4 clip; uniform mat4 boardInv; uniform sampler2D fogMap; uniform vec3 keyDir; uniform float time; uniform vec4 heroSpot; uniform float flatView, worldR, fieldR; uniform vec3 camRight; uniform vec3 camUp;
 float tableFade(vec3 w, float soft){ return clip.w <= 0. ? 1. : 1. - smoothstep(clip.w - soft, clip.w, distance(w.xz, clip.xz)); }
@@ -70,9 +73,13 @@ export const textMat = atlas => tableMat('text', `attribute vec4 iPos; attribute
 export const SEA = -.55;
 /** The same for the graphics card (whoever uses it has to know `worldR`): how high the ground is at p, or the water, whichever is higher. For whatever has the field's heights as hMap. Board.top says it to the processor */
 export const LAID = `uniform highp sampler2D hMap; float top(vec2 p){ return max(texture2D(hMap, (p / .7 + worldR + .5) / (2. * worldR + 1.)).r, ${SEA}); }`;
-/** The marks. In first person every point of one lies on the ground or on the water by itself, just as far above it as Board.decal says */
-export const decalMat = () => tableMat('decal', LAID + `attribute vec4 iAct; attribute vec4 iC; varying vec2 vU; flat varying vec4 vQ; flat varying vec4 vC; uniform float hOn; void main(){ vQ = iAct; vC = iC; vU = uv; mat4 M = modelMatrix * instanceMatrix; vC.a *= tableFade(M[3].xyz, .04); vec4 w = M * vec4(position, 1.); if (hOn > .5) { w.y += top(w.xz); vC.rgb *= 1.12; } gl_Position = projectionMatrix * viewMatrix * w; if (hOn > .5) gl_Position.z -= .0012 * gl_Position.w; }`,
-  `varying vec2 vU; flat varying vec4 vQ; flat varying vec4 vC; void main(){ vec2 p = vU * 2. - 1.; float d = length(p), a = 0., px = .05 / max(vQ.z, .3), an = atan(p.y, p.x), y = 1. - vU.y;
+/** The marks. In first person every point of one lies on the ground or on the water by itself, just as far above it as Board.decal says. lo and hi: how far from the middle this kind begins and ends; whoever changes a kind below has to look at them too */
+export const decalMat = () => tableMat('decal', LAID + `attribute vec2 aD; varying vec2 vU; flat varying vec4 vQ; flat varying vec4 vC; uniform float hOn; void main(){ mat4 I = instanceMatrix; vQ = vec4(I[0].w, I[1].w, I[2].w, 0.); vC = vec4(I[0].y, I[1].x, I[1].z, I[2].y); /* the seven places Board fills in where a flat piece has only 0 */ I[0] = vec4(I[0].x, 0., I[0].z, 0.); I[1] = vec4(0., I[1].y, 0., 0.); I[2] = vec4(I[2].x, 0., I[2].z, 0.); vU = uv;
+  float px = .08 / max(vQ.z, .3), lo = 0., hi = 1.; if (vQ.x > .5 && vQ.x < 1.5) { lo = .93 - px; hi = .93 + px; } else if (vQ.x > 2.5 && vQ.x < 3.5) hi = 9.; else if (vQ.x > 3.5 && vQ.x < 4.5) { lo = vQ.y - .55; hi = vQ.y; } else if (vQ.x > 6.5 && vQ.x < 7.5) lo = .97 - .7 / vQ.z; mat4 M = modelMatrix * I; vec3 q = M[3].xyz - cameraPosition; float R = length(M[0].xyz), D = length(q) + R, far = .002 * D * D / (max(abs(q.y), .2) * R); /* far off one point of the picture reaches over several pieces, and those beside the ring have their share in its colour */ if (aD.y < lo - far || aD.x >= hi + far) { gl_Position = vec4(2., 2., 2., 1.); return; }
+  vC.a *= tableFade(M[3].xyz, .04); vec4 w = M * vec4(position, 1.); if (hOn > .5) { w.y += top(w.xz); vC.rgb *= 1.12; } gl_Position = projectionMatrix * viewMatrix * w; if (hOn > .5) gl_Position.z -= .0012 * gl_Position.w; }`,
+  `varying vec2 vU; flat varying vec4 vQ; flat varying vec4 vC; void main(){ vec2 p = vU * 2. - 1.; float d = length(p), a = 0., px = .05 / max(vQ.z, .3), y = 1. - vU.y;
+#define an atan(p.y, p.x)
+ 
   if (vQ.x < .5) a = (1. - smoothstep(.25, 1., d)) * .55; else if (vQ.x < 1.5) a = 1. - smoothstep(px * .5, px * 1.6, abs(d - .93));
   else if (vQ.x < 2.5) { a = (d < .95 ? .16 : 0.) + 1. - smoothstep(px * .6, px * 1.8, abs(d - .95)); a += (d < vQ.y * .95 ? .30 : 0.) + (1. - smoothstep(0., px * 2., abs(d - vQ.y * .95))) * .4 * step(.01, vQ.y); }
   else if (vQ.x < 3.5) { float e = abs(p.x); a = (e < .96 ? .18 : 0.) + (1. - smoothstep(.03, .10, abs(e - .92))) * .8; float ch = fract((1. - y) * vQ.z * .5 - time * 1.4 + e * .5); a += smoothstep(.75, 1., ch) * .35 * step(e, .9); a *= smoothstep(0., .06, 1. - y); }
@@ -108,7 +115,7 @@ async function once(url, bump) {
 /** a picture n times, each half as large as the one before. Exact halves: a small one stays as clear as the large one, and nothing shimmers */
 const halves = (b, n) => { const o = [b]; while (o.length < n) { const p = o[o.length - 1], c = document.createElement('canvas'); c.width = p.width / 2; c.height = p.height / 2; c.getContext('2d').drawImage(p, 0, 0, c.width, c.height); o.push(c); } return o; };
 export async function load(renderer, onProgress, more) {
-  const A = new URL('../assets/', import.meta.url).href, astc = astcWorks(renderer); let got = 0; const total = astc ? 50.5e6 : 41.1e6, bump = n => { got += n; onProgress(Math.min(1, got / total)); };
+  CARD.slopes = direct(renderer); const A = new URL('../assets/', import.meta.url).href, astc = astcWorks(renderer); let got = 0; const total = astc ? 50.5e6 : 41.1e6, bump = n => { got += n; onProgress(Math.min(1, got / total)); };
   const get = async (f, type) => { const b = await grab(A + f, bump); return type === 'json' ? JSON.parse(new TextDecoder().decode(b)) : b; };
   const img = async (f, opt = {}) => { const i = await createImageBitmap(new Blob([await get(f)]), { premultiplyAlpha: 'none', colorSpaceConversion: 'none' }), t = new THREE.Texture(i); t.flipY = false; t.colorSpace = opt.linear ? THREE.NoColorSpace : THREE.SRGBColorSpace; if (opt.repeat) t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = opt.aniso || 1; t.generateMipmaps = opt.mips !== false; if (opt.mips === false) t.minFilter = THREE.LinearFilter; t.needsUpdate = true; return t; };
   const face = (n, f) => new FontFace(n, `url(${A}${f}.woff2)`).load().then(x => document.fonts.add(x)).catch(() => 0);

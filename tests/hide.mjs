@@ -18,7 +18,7 @@ await p.evaluate(async () => {
   // the picture: the same view a player has, only that part of it in which the body stands, four times as fine, and nothing but the world in it: no hands, no crosshair, no bars.
   // Every picture is taken twice, once with him as he is and once with him bright as after a blow: where the two differ, there he is, whatever his colours are
   const N = 144, rt = new Q.WebGLRenderTarget(N, N, { samples: 4 }), px = new Uint8Array(N * N * 4), A = W.field.actors, add = A.add; A.add = function (a, ...r) { if (a.unit === e) return add.call(this, a, ...r); };
-  const shot = v => { for (const d of A.draws) if (d.n) { for (let i = 0; i < d.n; i++) d.b.array[i * 12 + 6] = v; d.b.needsUpdate = true; } R.setRenderTarget(rt); R.clear(); real.call(R, W.scene, W.cam); R.readRenderTargetPixels(rt, 0, 0, N, N, px); R.setRenderTarget(null); return px.slice(); };
+  const shot = v => { const t = A.bt, D = t.image.data, w = t.image.width * 4; for (let r = 0; r < A.rows; r++) D[(r + 1) * w - 30] = v; /* the last nine points of a row are about the figure itself (Actors.self), and this is the third number of the second */ t.needsUpdate = true; R.setRenderTarget(rt); R.clear(); real.call(R, W.scene, W.cam); R.readRenderTargetPixels(rt, 0, 0, N, N, px); R.setRenderTarget(null); return px.slice(); };
   const him = () => { const a = shot(0), b = shot(1.9); /* from 2 on the number means the glow of a spell that is being charged */ let n = 0; for (let i = 0; i < a.length; i += 4) if (Math.abs(a[i] - b[i]) + Math.abs(a[i + 1] - b[i + 1]) + Math.abs(a[i + 2] - b[i + 2]) > 14) n++; window.last = a; return n; };
   /** how much of the body stands in the picture, 0 to 1 */
   window.shows = () => {
