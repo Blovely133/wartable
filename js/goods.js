@@ -121,7 +121,7 @@ export class Goods {
   }
   /** a flat screen, after the game's own picture: what one sees through the window of the page */
   paint() { const { p, s, x, y } = this.e, b = p.pit; if (this.open && p.glass > 0) this.draw(x + b[0] * s, innerHeight - y - (b[1] + b[3]) * s, b[2] * s, b[3] * s); }
-  draw(x, y, w, h) { const r = this.r; r.getViewport(was); r.autoClear = false; r.setViewport(x - 1, y - 1, w + 2, h + 2); r.setScissor(x - 1, y - 1, w + 2, h + 2); r.setScissorTest(true); r.render(this.stage, this.eye); r.setScissorTest(false); r.setViewport(was); r.autoClear = true; }
+  draw(x, y, w, h) { const r = this.r; r.getViewport(was); r.autoClear = false; r.setViewport(x - 1, y - 1, w + 2, h + 2); r.setScissor(x - 1, y - 1, w + 2, h + 2); r.setScissorTest(true); try { r.render(this.stage, this.eye); } finally { /* else the world goes into this small window from now on */ r.setScissorTest(false); r.setViewport(was); r.autoClear = true; } }
   /** a shader is only finished when something is painted with it: once behind the loading screen, in a corner */
   rehearse() { const L = [this.pit, this.rub, this.m]; this.stage.add(...L); for (const m of L) m.visible = true; this.draw(0, 0, 8, 8); for (const m of L) m.visible = false; this.e.q.add(...L); }
 }
