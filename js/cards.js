@@ -28,7 +28,7 @@ export class Card {
   /** the fonts have no arrow */
   arrow(x, y, s, c) { if (!this.on) return; const g = this.x; g.strokeStyle = c; g.lineWidth = s * .2; g.lineCap = g.lineJoin = 'round'; g.beginPath(); g.moveTo(x - s / 2, y); g.lineTo(x + s / 2, y); g.moveTo(x + s * .12, y - s * .36); g.lineTo(x + s / 2, y); g.lineTo(x + s * .12, y + s * .36); g.stroke(); }
   /** a brass frame with a light in it, and in that what paint draws */
-  frame(x, y, s, paint) { if (!this.on) return; const g = this.x, l = g.createRadialGradient(x + s / 2, y + s / 2, 4, x + s / 2, y + s / 2, s * .75); l.addColorStop(0, '#575077'); l.addColorStop(1, '#1b1730'); g.save(); g.beginPath(); g.roundRect(x, y, s, s, 12); g.clip(); g.fillStyle = l; g.fillRect(x, y, s, s); paint(g); g.restore(); this.box(x - 2, y - 2, s + 4, s + 4, null, C.brass, 3, 13); }
+  frame(x, y, s, paint) { if (!this.on) return; const g = this.x, l = g.createRadialGradient(x + s / 2, y + s / 2, 4, x + s / 2, y + s / 2, s * .75); l.addColorStop(0, '#575077'); l.addColorStop(1, '#1b1730'); g.save(); g.beginPath(); g.roundRect(x, y, s, s, 12); g.clip(); g.fillStyle = l; g.fillRect(x, y, s, s); try { paint(g); } finally { g.restore(); } this.box(x - 2, y - 2, s + 4, s + 4, null, C.brass, 3, 13); }
   pic(i, x, y, s) { this.frame(x, y, s, g => g.drawImage(this.D.icons, i % 8 * 128, (i >> 3) * 128, 128, 128, x, y, s, s)); }
   /** the picture of a thing. what: which one it is. Once the things have a sheet of their own, hud.js knows how to draw from it (goods) */
   good(n, what, x, y, s) { const f = Pane.prototype.goods; f && what !== undefined ? this.frame(x, y, s, () => f.call(this, what, x, y, s)) : this.pic(n, x, y, s); }

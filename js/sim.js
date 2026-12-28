@@ -452,7 +452,7 @@ export class Sim {
   step() {
     this.tick++; if (this.winner < 0) this.time += DT;
     for (const u of this.units) { u.px = u.x; u.py = u.y; u.pface = u.face; u.pphase = u.phase; u.phigh = u.high; } this.gather();
-    for (const c of this.cmds) this.command(c); this.cmds.length = 0;
+    /* taken out one by one: what fails is not asked again in the next step */ while (this.cmds.length) this.command(this.cmds.shift());
     if (this.winner < 0) { this.spawns(); if (this.planT <= 0) { Bots.strategy(this); this.planT = 2.5; } this.planT -= DT; }
     if (this.tall && this.tick % 5) for (let i = 0, V = this.views; i < 2 && V.next < V.list.length; V.next++) if (!V[V.list[V.next]]) { this.look(V.list[V.next]); i++; } if (this.tick % 5 === 0) this.vision(); if (this.tick % 2 === 0) { this.fogStep(); if (this.tall) this.eyes(); } for (const u of this.heroes) if (u.storm) Ab.blow(this, u);
     for (const u of this.heroes) if (u.fp && u.alive) this.aside(u);
