@@ -1,5 +1,5 @@
 // The page with your stats: every number is the one the rules work with, and its parts add up to it
-import fs from 'node:fs'; import { Sim } from '../js/sim.js'; import { HEROES, ITEMS, MAX_LEVEL } from '../js/data.js'; import { sheet, parts, about } from '../js/sheet.js';
+import fs from 'node:fs'; import { Sim, edge } from '../js/sim.js'; import { HEROES, ITEMS, MAX_LEVEL, SWATH } from '../js/data.js'; import { sheet, parts, about } from '../js/sheet.js';
 const map = JSON.parse(fs.readFileSync(new URL('../assets/map.json', import.meta.url))); let good = 0, bad = 0; const ok = (n, c, x = '') => { c ? good++ : bad++; console.log((c ? 'PASS  ' : 'FAIL  ') + n, x); };
 const near = (a, b) => Math.abs(a - b) < 1e-6 * Math.max(1, Math.abs(b)), wrong = [], odd = []; let sums = 0;
 for (let h = 0; h < HEROES.length; h++) {
@@ -14,5 +14,6 @@ for (let h = 0; h < HEROES.length; h++) {
   }
 }
 ok(`all ${sums} sums come out at the number the rules use`, !wrong.length, wrong.slice(0, 4).join('\n      ')); ok('and nothing on the page is broken', !odd.length, odd.slice(0, 4).join('\n      '));
+{ const say = HEROES.map((_, h) => { const u = new Sim(map, { pick: h, diff: 1, seed: 5 }).player, m = / (\d+)% of it, up to ([\d.]+) metres/.exec(about(u, 'rng').what); return [HEROES[h].name, u.ps > 0 ? !m : !!m && +m[1] === Math.round(SWATH.part * 100) && Math.abs(+m[2] - (edge(u) + SWATH.deep) * .7) < .051]; }), no = say.filter(q => !q[1]); ok('a blade says what everybody else before it feels, and how far away', !no.length, no.map(q => q[0]).join(', ')); }          // tests/swath.mjs holds the rule itself
 if (process.argv[2]) { const s = new Sim(map, { pick: +process.argv[2], diff: 1, seed: 3 }), u = s.player; Object.assign(u, { level: 11, items: [0, 5, 6, 6], tal: [1, -1, -1, -1], ranks: [3, 3, 3, 1] }); s.recalc(u); for (const { k, n, v } of sheet(u)) { const t = about(u, k); console.log(`${n}: ${v}\n    ${t.what}\n    ${t.from.map(x => x.join(' ')).join(', ')}${t.next ? '\n    ' + t.next : ''}`); } }
 console.log(`RESULT ${good} passed, ${bad} failed`); process.exit(bad ? 1 : 0);

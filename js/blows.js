@@ -108,5 +108,8 @@ export class Blow {
   /** A maul that is ready to fall. p: the fist, a little above and beside your own, so that you never lose the feeling for it. s: the shaft. L is as long as that: its head hangs at the upper right edge of what you see when you look at whom you mean, and never before them */
   hang(P, L) { const { eye, f, r, way, T } = this, d = P.clone().sub(eye), q = way([clamp(d.dot(f) + .02, .16, .46), clamp(d.dot(r) + .07, .24, .46), clamp(d.y + .12, -.36, -.06)]), v = T.clone().sub(eye), h = Math.atan2(v.y, Math.hypot(v.x, v.z)) * .8 + (this.F.g.S.xr ? .52 : .40), u = way([Math.cos(h) * .79, Math.cos(h) * .61, Math.sin(h)]), b = u.dot(q); return { p: q.clone().add(eye), s: u.multiplyScalar(b + Math.sqrt(Math.max(0, b * b - q.lengthSq() + L * L))).sub(q).normalize() }; }
   /** the other fist on the handle, on a flat screen: below the first one, wherever that is just now. P, d: where it was, and which way the handle pointed */
-  under(P, d) { if (this.now) { d.set(0, 0, 1).applyQuaternion(this.now.q); P.copy(this.now.p).add(this.F.pos).addScaledVector(d, -.337); } }
+  under(P, d) {
+    if (!this.now) return; d.set(0, 0, 1).applyQuaternion(this.now.q); P.copy(this.now.p).add(this.F.pos).addScaledVector(d, -.337); const [, x, home] = this.parts, k = sm(x, .40, .90) * (1 - home); if (k <= 0) return;          // while it falls the other fist lets go and swings back past the hip, or that forearm would lie across your view just when it lands
+    const c = this.F.g.cam.matrixWorld; P.lerp(V3(-.46, -.52, -.34).applyMatrix4(c), k); d.lerp(V3(-.25, .35, -.9).transformDirection(c), k).normalize();
+  }
 }

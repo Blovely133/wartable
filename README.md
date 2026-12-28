@@ -53,6 +53,8 @@ Garrun the Stone Warden, Wrenna the Longshot, Cindra the Ashcaller, Maelis the T
 
 **A way home** takes three and a half seconds, out of the fountain to your front tower as well. You stand still meanwhile, and may look round, lean or take a small step. A thumb that rests on the stick or a finger on a trigger does no harm. What breaks it off is the left stick pushed for a third of a second, an attack or a power of your own, a stun, or walking away in your room. Being hit does not.
 
+**You see what somebody is made of.** Everybody fights with one stuff and nothing else: stone that stands up out of the ground, real arrows, crust with fire in its cracks, green water, black cloth, glass and bent air, paper rockets, lightning, a warm fire, the deep sea, pages and ink, thorns. So a glance says who struck whom, and with what. How roughly you may aim is the same for everybody, and a hammer or a blade also grazes whoever stands beside the one you mean.
+
 **Jumps grow.** Eight heroes blink, roll, charge or leap, and each of its four ranks takes them farther: Solenne 16 to 22 paces, the others 8 to 12 at first and 13 to 18 in the end. You land where you point, so point nearer for a short one. Whoever runs or leaps gets past a tree that stands in the way; the mark shows how. Where there is no way at all it turns dull, and letting go there costs nothing. A charge at an enemy hero goes through them and ends a few paces behind.
 
 **When Sable hunts you.** Sable fades from sight after a few quiet seconds and stays unseen until their next blow or power. Their blows hit harder from behind. Their smoke goes off round their own feet and reaches five paces: in it you are slower and cannot use powers, though you can still walk and fight. What helps: a tower, the fountain or whoever carries an Owl Lantern sees them and shows them to everybody on that side, only not through a wood. Within five paces, nine on Novice, the air shimmers where they are, and now and then you hear their cloak. So stay near a tower, turn round to them, and walk out of the smoke.
@@ -82,6 +84,7 @@ js/blows.js                              how maul and daggers land: with their s
 js/board.js js/diorama.js                the war table and its small world, plus sparks, marks and bars for both views
 js/bolts.js js/spells.js                 lightning, then fire, water and pages: everything Claudia, Marina and Gigi cast, and Sable's smoke
 js/grove.js                              the shapes of Rowan's thorns, leaves and stag
+js/looks/*.js                            how attacks and powers look and sound: a file for each hero, and what all of them are built from (kit.js more.js strike.js solids.js)
 js/looks/bones*.js hands.js              the skeleton mage: his giant hands, his bolts, the wave, the whirlwind, and their sounds
 js/vfx.js hud.js sfx.js main.js          effects, panels, sound, and what ties it together
 js/cards.js js/facts.js                  the card of a power or a thing, and what is true about it, worked out with the rules themselves
@@ -93,6 +96,8 @@ tests/reach.mjs                          the circle on the ground is the true bo
 tests/blows.mjs                          the hammer and the blades you see land with the part that strikes, on the body that is drawn there, and your open hand reaches where you point
 tests/throw.mjs tests/zeus.mjs           hand-aimed throws, and Zeus's powers, also with no graphics
 tests/trio.mjs                           the twelve powers of Claudia, Marina and Gigi, also with no graphics
+tests/powers.mjs tests/looks.mjs         the clock of all 48 powers, and every look drawn with a stand-in for the graphics, one by one and in a match
+tests/swath.mjs                          how roughly you may aim, how thick what flies is and whom a blade strikes on its way round, also with no graphics
 tests/jumps.mjs                          how far every jump goes, that it ends where its mark says, and how bots use it, also with no graphics
 tests/levels.mjs                         levels, attributes, talents and reach, also with no graphics
 tests/sheet.mjs                          the page with your stats: every number is the one the rules use, and its parts add up to it
@@ -118,7 +123,7 @@ tests/behind.mjs                         seen from outside: your eyes never stan
 tests/sizes.mjs                          every figure, building and tree is as big as js/sizes.js says
 tests/net.mjs                            the game starts although the Wi-Fi drops out for a moment
 tests/headset.mjs tests/flat.mjs         plays through an emulated Quest 3, then mouse, keys and touch
-tests/heroes.mjs tests/light.mjs         every hero through every power, and how much each one flashes
+tests/heroes.mjs tests/light.mjs         every hero through every power, and how much each power, each ordinary attack and several of them at once flash
 tests/hide.mjs tests/places.mjs          whom the woods hide, against what stands in the picture, and that nobody walks into a building
 tests/table.mjs                          the war table: a beam or a finger means the place it touches, and nobody fades away at its rim, also with no graphics
 tests/afar.mjs                           the far view: no crack, no jump, the great things stand where nobody walks, and how much there is to load
