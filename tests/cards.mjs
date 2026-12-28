@@ -17,7 +17,7 @@ function lab(c) {
   L.step = (n = 1) => { while (n-- > 0) { s.step(); L.n++; L.ev = s.events; s.events = []; if (L.at && !L.ready && u.cds[c.s] <= 0) L.ready = L.n; for (const e of L.eyes) { const d = e.last - e.hp; if (Math.abs(d) > 1e-9) { e.last = e.hp; e.felt.push([L.n, d]); } } } return L; };
   L.until = (f, most = 400) => { while (!f() && most-- > 0) L.step(); return L; };
   /** The power, at a spot so many paces ahead or at somebody. at: the tick in which it left the hand, 0 if it never did */
-  L.cast = (d = 40, t = null) => { const mp = u.mp; s.vision(); s.cmds.push(['cast', c.s, t ? t.x : X + d, t ? t.y : Y, t ? t.id : -1]); for (let i = 0; i < 9 && !L.at; i++) { L.step(); if (u.mp < mp) { L.at = L.n; L.mana = mp - u.mp; L.cd = u.cds[c.s]; L.zone = L.ev.find(e => e[0] === 'zone'); } } return L; };
+  L.cast = (d = 40, t = null) => { const mp = u.mp; s.vision(); s.cmds.push(['cast', c.s, t ? t.x : X + d, t ? t.y : Y, t ? t.id : -1]); for (let i = 0; i < 12 && !L.at; i++) { L.step(); if (u.mp < mp) { L.at = L.n; L.mana = mp - u.mp; L.cd = u.cds[c.s]; L.zone = L.ev.find(e => e[0] === 'zone'); } } return L; };
   return L;
 }
 const look = (L, e) => { e.last = e.hp; e.felt = []; L.eyes.push(e); return e; };
@@ -41,7 +41,7 @@ const cost = L => { if (L.c.kit.bare) { L.until(() => L.ready, 3000); agree('Coo
 const edge = (met, most = 32) => { let a = 0, b = most; for (const n of [96, 48]) { const D = Array.from({ length: n }, (_, i) => a + (b - a) * (i + 1) / n), k = met(D).lastIndexOf(true); [a, b] = [k < 0 ? a : D[k], D[k + 1] ?? b]; } return (a + b) / 2; };
 /** the same where only one at a time can be tried */
 const gap = (met, most = 24) => { let a = 0, b = most; while (b - a > .004) { const m = (a + b) / 2; if (met(m)) a = m; else b = m; } return (a + b) / 2; };
-const hit = e => e.felt.length > 0 || e.slowT > 0, over = L => L.until(() => !L.s.projs.length && !L.s.zones.length && !L.s.arcs.length && !L.u.beam && L.u.dashT <= 0 && !L.u.storm, 32);
+const hit = e => e.felt.length > 0 || e.slowT > 0, over = L => L.until(() => !L.s.projs.length && !L.s.zones.length && !L.s.arcs.length && !L.u.beam && L.u.dashT <= 0 && !L.u.storm && !L.s.soon.length, 32);
 /** somebody d paces ahead is met by it. The rest is up to whoever asks */
 const meet = (c, d = 6, o = {}) => { const L = lab(c), F = L.F = Object.assign(foe(L, d), o); F.last = F.hp; L.cast(d, L.a.aim === AIM.ENEMY ? F : null); return L; };
 /** Somebody who wants to walk away as soon as it has met them n times: for how long they cannot, by how much slower they are then, and for how long. What they carry says it, and how they walk has to agree */
@@ -50,12 +50,12 @@ function walk(c, d = 6, n = 1) {
   let stand = 0, late = 0, p = 0; for (let i = 0; i < 200; i++) { const q = { x: F.x, y: F.y }; L.step(); const v = dist(q, F) / (F.ms * TICK); if (v < 1e-6) stand++; else if (v < 1 - 1e-6) { late++; p = 1 - v; } else break; if (n > 1 && F.felt.length > n) break; }
   agree('Standing still', Math.max(r.stun, r.root), stand && stand + 1); if (n) agree('Walking slowly', r.slowT, late && late + 1); must(`walked ${(p * 100).toFixed(1)}% slower, not ${(r.slow * 100).toFixed(1)}%`, near(p, r.slow, 1e-6)); return r;
 }
-/** Something that flies, followed on its way. People in a row on its way and beside it have to be met just as far. one: the first of them stops it, bursts: and it bursts there, or where it ends */
+/** Something that flies, followed on its way. People in a row on its way and beside it have to be met just as far. It comes as a front, a line across its way, and after its range it runs out: a little further, and narrower with every step (p.end). The skeleton's fist is round and just ends. one: the first of them stops it, bursts: and it bursts there, or where it ends */
 function flight(c, one = false, bursts = 0) {
-  const L = lab(c).cast(), p = L.s.projs[0], step = p.speed * TICK, range = p.left + step, begins = p.r - (p.grow || 0) * step, P = [[p.x - X, p.r]]; while (!p.dead && L.n < 200) { L.step(); P.push([p.x - X, p.r]); } const n = P.length, end = P.at(-1);
-  must(`it says it flies ${range} paces, but came ${(n * step).toFixed(2)} far`, n * step > range - 1e-6 && (n - 1) * step < range + 1e-6 && near(end[0], .8 + n * step)); const ahead = d => D => { const l = lab(c), R = row(l, D.map(d)); over(l.cast()); return R.map(hit); }, single = d => x => ahead(d)([x])[0], seek = (d, most) => one ? gap(single(d), most) : edge(ahead(d), most);
-  const last = bursts ? [end[0], bursts] : one ? P[n - 2] : end, e = seek(d => [d, 0], 32); must(`it met people ${e.toFixed(2)} paces ahead, not ${(last[0] + last[1]).toFixed(2)}`, near(e, last[0] + last[1], .006)); if (!bursts) for (const k of p.grow ? [0, n - 1] : [n >> 1]) { const w = seek(y => [P[k][0], y], 8); must(`it met people ${w.toFixed(2)} paces beside it, not ${P[k][1].toFixed(2)}`, near(w, P[k][1], .006)); }
-  return { Reach: far(range), Width: p.grow ? with_('@ to @', far(2 * begins), far(2 * end[1])) : far(2 * p.r) };
+  const L = lab(c).cast(), p = L.s.projs[0], step = p.speed * TICK, out = p.end, range = p.left + step - out, begins = p.r - (p.grow || 0) * step, P = [[p.x - X, p.r]]; let full = 0; while (!p.dead && L.n < 200) { L.step(); P.push([p.x - X, p.r]); if (p.left >= out) full = P.length - 1; } const n = P.length, end = P.at(-1), whole = range + out;
+  must(`it says it flies ${range} paces and runs out over ${out.toFixed(2)}, but came ${(n * step).toFixed(2)} far`, n * step > whole - 1e-6 && (n - 1) * step < whole + 1e-6 && near(end[0], .8 + n * step) && out <= p.wide); const ahead = d => D => { const l = lab(c), R = one && !bursts ? D.map(d).map(([a, b]) => foe(l, a, b)) : row(l, D.map(d)); over(l.cast()); return R.map(hit); }, single = d => x => ahead(d)([x])[0], seek = (d, most) => one ? gap(single(d), most) : edge(ahead(d), most);
+  const last = bursts ? [end[0], bursts] : p.round ? end : [(one ? P[n - 2] : end)[0], 0], e = seek(d => [d, 0], 32); must(`it met people ${e.toFixed(2)} paces ahead, not ${(last[0] + last[1]).toFixed(2)}`, near(e, last[0] + last[1], .006)); if (!bursts) for (const k of p.grow ? [0, full] : [full >> 1]) { const w = seek(y => [P[k][0] - (p.round ? 0 : step / 2), y], 8); must(`it met people ${w.toFixed(2)} paces beside it, not ${P[k][1].toFixed(2)}`, near(w, P[k][1], .006)); }
+  return { Reach: far(range), Width: p.grow ? with_('@ to @', far(2 * begins), far(2 * p.wide)) : far(2 * begins) };
 }
 /** how wide something is that comes down, from its middle outwards. d: how far ahead that is */
 const wide = (c, d, team = 2, met = hit, aim = d) => edge(D => { const L = lab(c), R = row(L, D.map(y => [d, -y]), team); over(L.cast(aim)); return R.map(e => met(e, L)); }, 12);
@@ -121,7 +121,7 @@ const WITNESS = {
   tamaya: [
     c => { const L = meet(c); return { Damage: struck(L), ...flight(c), ...cost(L) }; },
     bursts,
-    c => { const L = lab(c), u = L.u, was = haste(u), A = [], V = []; u.ranks[0] = 1; let at = 0, T = 0; for (let i = 0; i < 5; i++) { u.cds.fill(0); u.mp = u.maxmp; L.s.cmds.push(['cast', 0, X + 30, Y, -1]); L.step(6); A.push(haste(u) - was); at = L.n; T = u.feverT; V.push(u.speed() / u.ms - 1); } const n = A.findIndex((a, i) => near(a, A[i + 1])) + 1, v = pace(L, u) - 1; must('all of them add alike', near(A[n - 1], n * A[0]) && near(v, n * V[0])); L.until(() => haste(u) < was + 1e-6); return { 'Attack speed': more(pc(A[0])), 'Movement speed': more(pc(V[0])), 'Stacks up to': with_('@ times', num(n)), Lasts: sec(agree('It', T + TICK, L.n - at + 1, 2)) }; },
+    c => { const L = lab(c), u = L.u, was = haste(u), A = [], V = []; u.ranks[0] = 1; let at = 0, T = 0; for (let i = 0; i < 5; i++) { u.cds.fill(0); u.mp = u.maxmp; L.s.cmds.push(['cast', 0, X + 30, Y, -1]); L.step(10); A.push(haste(u) - was); at = L.n; T = u.feverT; V.push(u.speed() / u.ms - 1); } const n = A.findIndex((a, i) => near(a, A[i + 1])) + 1, v = pace(L, u) - 1; must('all of them add alike', near(A[n - 1], n * A[0]) && near(v, n * V[0])); L.until(() => haste(u) < was + 1e-6); return { 'Attack speed': more(pc(A[0])), 'Movement speed': more(pc(V[0])), 'Stacks up to': with_('@ times', num(n)), Lasts: sec(agree('It', T + TICK, L.n - at + 1, 2)) }; },
     c => { const L = meet(c); return { Damage: struck(L), ...aimed(c), ...cost(L) }; }],
   zeus: [
     c => { const L = lab(c), R = row(L, Array.from({ length: 12 }, (_, i) => [3 + i * 1.5, 0])); L.cast(3, R[0]); L.step(60); const H = R.filter(hit), q = first(H[1]) / first(H[0]); must('it weakens alike from leap to leap', H.every((e, i) => !i || near(first(e) / first(H[i - 1]), q))); return { says: [q < 1 ? 'a little weaker each time' : 'stronger each time'], Damage: num(first(R[0])), Enemies: num(H.length), ...aimed(c), 'Leaps up to': far(gap(d => { const l = lab(c), [a, b] = row(l, [[5, 0], [5 + d, 0]]); l.cast(5, a).step(20); return hit(b); }, 12)), 'Each leap': with_('@ weaker', pc(1 - q)), ...cost(L) }; },
@@ -136,7 +136,7 @@ const WITNESS = {
   marina: [
     c => { const L = meet(c, 8), Damage = struck(L), w = walk(c, 8); L.until(() => L.F.knockT <= 0); must('it brings them to her feet', dist(L.u, L.F) < 2.3); return { Damage, Slow: slow(w.slow, w.slowT), ...flight(c, true), ...cost(L) }; },
     c => { const L = meet(c, 2), F = L.F, Lasts = lasting(L, F), n = F.felt.length, w = walk(c, 2, n), S = shield(c); must('shield and whales stay equally long', near(S.Lasts[1][0], Lasts[1][0])); return { Shield: S.Shield, 'Each hit': num(first(F)), 'In all': num(sum(F)), Hits: num(n), Lasts, Slow: slow(w.slow, w.slowT), Radius: far(wide(c, 0)), ...cost(L) }; },
-    c => { const L = lab(c), M = friend(L, 3), H = foe(L, 4); Object.assign(H, { invis: 99, hero: 4, haze: 99 }); L.cast(); must('it uncovers whoever hides', !Ab.unseen(H)); const w = walk(c, 3); return { Healing: num(-first(M)), 'Slowed for': sec(w.slowT), Slow: pc(w.slow), Radius: far(wide(c, 0)), ...cost(L) }; },
+    c => { const L = lab(c), M = friend(L, 3), H = foe(L, 4); Object.assign(H, { invis: 99, hero: 4, haze: 99 }); over(L.cast()); must('it uncovers whoever hides', !Ab.unseen(H)); const w = walk(c, 3); return { Healing: num(-first(M)), 'Slowed for': sec(w.slowT), Slow: pc(w.slow), Radius: far(wide(c, 0)), ...cost(L) }; },
     bursts],
   gigi: [
     c => { const L = meet(c), F = L.F, Damage = struck(L), l = meet(c); l.s.damage(l.u, l.F, 1e3, 2); l.step(80); return { Damage, 'Of damage taken': more(pc((sum(l.F) - 1e3 - first(F)) / 1e3)), Delay: sec(agree('Until it strikes it', L.zone[5], F.felt[0][0] - L.at + 1)), ...aimed(c), ...cost(L) }; },

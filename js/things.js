@@ -53,9 +53,9 @@ export const LIKE = {
 // ---------------------------------------------------------------- light
 /** Whatever is solid stands in the same light and the same haze as the field round it. c: its own colour as it should look on the screen, metal: how much of the sky it mirrors, shine: how much it lights up by itself */
 const LIT = /* glsl */`
-uniform sampler2D lightMap; const vec3 KEY = vec3(-.601, .621, .501);
+uniform sampler2D lightMap; uniform float worldR; const vec3 KEY = vec3(-.601, .621, .501);
 vec4 body(vec3 c, vec3 N, vec3 w, float metal, vec3 shine){
-  vec3 E = normalize(cameraPosition - w), R = reflect(-E, N); float d = distance(w, cameraPosition), up = N.y * .5 + .5, li = near > .5 ? .55 + .45 * texture2D(lightMap, w.xz / 105. + .5).r : 1.;
+  vec3 E = normalize(cameraPosition - w), R = reflect(-E, N); float d = distance(w, cameraPosition), up = N.y * .5 + .5, li = near > .5 ? .55 + .45 * texture2D(lightMap, w.xz / (1.4 * worldR) + .5).r : 1.;
   vec3 o = c * (mix(vec3(.40,.36,.41), vec3(.60,.64,.72), up) * (1. - .35 * metal) + vec3(.66,.57,.44) * max(dot(N, KEY), 0.)) * li; o += metal * li * c * (mix(vec3(.16,.13,.11), vec3(1.15,1.12,1.05), smoothstep(-.15, .75, R.y)) * .75) + metal * li * (c * .6 + .25) * pow(max(dot(R, KEY), 0.), 14.) * .85; o += shine;
   if (near > .5) o = mix(o, mix(vec3(.58,.64,.60), vec3(.50,.43,.58), smoothstep(-7., 7., (w.x - w.z) * .7071)), 1. - exp(-pow(d * .021, 1.35))); return vec4(pow(max(o, 0.), vec3(2.2)), 1.); }
 `;

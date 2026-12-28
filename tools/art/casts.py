@@ -10,7 +10,7 @@ Instead of a number also idle, run, sprint (speed: metres a second at which the 
 fingers=[(seconds, left, right), ...]: for hands with fingers of their own, 0 spread to 1 a fist: one number for all five, or five from the thumb to the little one. None: as they please."""
 import paths as _P
 import ast, gzip, json, os, struct, sys, time, numpy as np
-from rig import C, IDX, NB, PARI, BONES, Rig, joints, fk, qrot
+from rig import C, IDX, NB, PARI, BONES, Rig, joints, fk, qrot, slerp
 HEROES = ['garrun', 'wrenna', 'cindra', 'maelis', 'sable', 'solenne', 'tamaya', 'zeus', 'claudia', 'marina', 'gigi', 'rowan', 'bones']; HERE = _P.ART+'/casts'
 OUT = os.environ.get('WARTABLE_ASSETS', _P.SITE+'/assets')+'/fp/casts'
 class Lib(dict):
@@ -23,12 +23,33 @@ def kit():
     G = dict(__name__='anims', LIB=Lib(), J=joints(Rig(C+'/ual1/UAL1_Standard.glb')).astype(float), I_=IDX); skip = {'A1', 'A2', 'LIB', 'J', 'I_', 'JOG', 'SPR', 'WLK'}
     names = lambda n: {x.id for t in n.targets for x in ast.walk(t) if isinstance(x, ast.Name)}; T = ast.parse(open(_P.ART+'/anims.py', encoding='utf8').read())
     T.body = [n for n in T.body if isinstance(n, (ast.Import, ast.ImportFrom, ast.FunctionDef)) or isinstance(n, ast.Assign) and not names(n) & skip]; exec(compile(T, 'anims.py', 'exec'), G); return G
+def strides(G):
+    """for a run of a hero's own. stride: between walking (0) and running (1), a loop of two steps, the left foot in front in the first picture. heavy: presses the feet down, so that he strides and does not leap"""
+    J, cut, tidy, leg, qmul, qinv = (G[k] for k in ('J', 'cut', 'tidy', 'leg', 'qmul', 'qinv'))
+    def stride(run=.5, n=31):
+        def even(name, front):
+            L, h = cut(name); m = len(L)-1; x = (np.linspace(0, m, n)[:-1]+front) % m; i = x.astype(int); f = x-i; j = (i+1) % m; return slerp(L[i], L[j], np.repeat(f[:, None], NB, 1)), h[i]+(h[j]-h[i])*f[:, None]
+        (A, a), (B, b) = even('Walk_Loop', 0), even('Jog_Fwd_Loop', 27); L = slerp(A, B, np.full((n-1, NB), run)); h = a*(1-run)+b*run; return tidy(np.concatenate([L, L[:1]])), np.concatenate([h, h[:1]])
+    def heavy(c, press=.09, sink=.03, step=1.):
+        """whatever foot is lower than `press` stands on the ground. sink: how much lower the hips are carried, step: how long the steps are"""
+        L, h = c; O = []; H = []; D, P = fk(L, h, J); low = {s: float(np.minimum(P[:, IDX[f'foot_{s}'], 1]-.10, P[:, IDX[f'ball_{s}'], 1]-.02).min()) for s in 'lr'}; mid = h[:, 1].mean()
+        for f in range(len(L)):
+            o = h[f].copy(); o[1] = mid-sink+(o[1]-mid)*.55; d, p = fk(L[f:f+1], o[None], J); d, p = d[0].copy(), p[0].copy(); ref = P[f]
+            for s in 'lr':
+                i, k = IDX[f'foot_{s}'], IDX[f'ball_{s}']; t = ref[i].copy(); e = t[1]-.10-low[s]; g = min(e, ref[k][1]-.02-low[s]); q = max(0, g); y = q*q/(q+press*1.2) if q > 0 else 0; t[1] = .10+y+max(0, e-g); t[2] *= step; fo, ba = d[i].copy(), d[k].copy(); a = .10 if s == 'l' else -.10
+                leg(d, p, s, t, 0, 0, (a, 0, 1)); d[i] = slerp(fo[None], np.array([[0, np.sin(a/2), 0, np.cos(a/2)]]), np.array([np.clip(1-y/.10, 0, 1)*.3]))[0]; d[k] = ba
+            M = d.copy()
+            for i in range(NB):
+                if PARI[i] >= 0: M[i] = qmul(qinv(d[PARI[i]]), d[i])
+            O.append(M); H.append(o)
+        return tidy(O), np.array(H)
+    return dict(stride=stride, heavy=heavy)
 five = lambda v: None if v is None else [round(float(x), 3) for x in (v if hasattr(v, '__len__') else [v]*5)]
 def make(hero, G):
     out = {}; f = f'{HERE}/{hero}.py'
     def cast(slot, clip, hit=0., full=False, thrust=False, loop=False, speed=0., fingers=None):
-        L, h = clip; assert L.shape[1:] == (NB, 4) and 0 <= hit <= (len(L)-1)/30, (hero, slot, L.shape, hit); out[str(slot)] = (L, h, dict(n=len(L), hit=round(float(hit), 3), **{k: 1 for k, v in dict(full=full, thrust=thrust, loop=loop).items() if v}, **({'speed': speed} if speed else {}), **({'fingers': [[round(float(t), 3), *([five(l), five(r)])] for t, l, r in fingers]} if fingers else {})))
-    if os.path.exists(f): exec(compile(open(f, encoding='utf8').read(), f, 'exec'), dict(G, __name__='cast', cast=cast))
+        L, h = clip; assert L.shape[1:] == (NB, 4) and 0 <= hit <= (len(L)-1)/30, (hero, slot, L.shape, hit); out[str(slot)] = (L, h, dict(n=len(L), hit=round(float(hit), 3), **{k: 1 for k, v in dict(full=full, thrust=thrust, loop=loop).items() if v}, **({'speed': round(float(speed), 3)} if speed else {}), **({'fingers': [[round(float(t), 3), *([five(l), five(r)])] for t, l, r in fingers]} if fingers else {})))
+    if os.path.exists(f): exec(compile(open(f, encoding='utf8').read(), f, 'exec'), dict(G, __name__='cast', cast=cast, **strides(G)))
     return out
 def pack(clips):
     b = bytearray(); J = {}
