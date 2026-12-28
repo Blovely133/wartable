@@ -16,7 +16,7 @@ The basics are the ones Dota players know. When you are dead the shop opens befo
 
 **Damage** grows as in Dota too. Powers get their strength from their ranks, and little that you can buy adds to it: 8% spell power from an Ember Focus, 12% from an Archmage Crown, and a second one of the same kind adds none. Blows grow with every level, with agility and with what you carry. So whoever lives by powers is strongest in the first half of a match, and blades and bows take over later. Creeps that throw do half damage to heroes, catapults do all of theirs and hardly mind powers.
 
-**The shop** is one page with 24 things on five shelves, and it is open wherever you are, dead or alive. The small ones make you stronger. Every dear one also does something you notice: blows that leap on as lightning, that chill or shake the ground, powers that burn on or load your next blow, an idol that swallows a power, a candle that will not let you fall, thorns, a bell that heals friends in need, an owl that shows the invisible, a banner under which your side hits harder, a chain that grows with every hero you help to fell, and a wind-up frog that jumps with you. The card beside the shelves says how much and how often. Two of a kind add up; only spell power, faster cooldowns and boots count once, and so does what a thing does. Nothing a thing does sets off another. With a full bag, a dearer thing takes the place of the cheapest one you carry. Selling brings 60% of the price. Within ten seconds you get all of it back, once a minute for each kind, as long as nobody has fought and the thing has not done anything yet. What rests between two uses works only after ten seconds if you buy it in the middle of a fight, so carry a rescue before you need it. While you live the fight goes on behind the open page, and a pull of the trigger at an enemy there is still a blow.
+**The shop** is one page with 24 things on five shelves, and it is open wherever you are, dead or alive. The small ones make you stronger. Every dear one also does something you notice: blows that leap on as lightning, that chill or shake the ground, powers that burn on or load your next blow, an idol that swallows a power, a candle that will not let you fall, thorns, a bell that heals friends in need, an owl that shows the invisible, a banner under which your side hits harder, a chain that grows with every hero you help to fell, and a wind-up frog that jumps with you. The card beside the shelves says how much and how often, and what you point at hangs before the page and turns: in a headset really there, a hand's breadth from it, on a computer behind a window in the page. Two of a kind add up; only spell power, faster cooldowns and boots count once, and so does what a thing does. Nothing a thing does sets off another. With a full bag, a dearer thing takes the place of the cheapest one you carry. Selling brings 60% of the price. Within ten seconds you get all of it back, once a minute for each kind, as long as nobody has fought and the thing has not done anything yet. What rests between two uses works only after ten seconds if you buy it in the middle of a fight, so carry a rescue before you need it. While you live the fight goes on behind the open page, and a pull of the trigger at an enemy there is still a blow.
 
 ## Controls
 
@@ -78,6 +78,7 @@ js/gfx.js                                light, shaders, and fetching every file
 js/field.js actors.js world.js           the life-size battlefield and its characters
 js/places.js                             hearts, fountains, caves, old camps, towers and barracks, on the field and on the war table
 js/ground.js afar.js beyond.js           the ground in pieces and levels, rocks and logs from afar, and the land behind the rim
+js/eye.js js/herd.js                      what every shader is told once a picture, and many kinds of things in one draw call
 js/marks.js woodlight.js                 the great things one steers by, and the light that falls through the crowns
 js/fps.js reticle.js thrown.js           eyes, hands, where you point, the blink arc, weapons in flight
 js/blows.js                              how maul and daggers land: with their striking part, on the body that is drawn there
@@ -90,6 +91,7 @@ js/vfx.js hud.js sfx.js main.js          effects, panels, sound, and what ties i
 js/cards.js js/facts.js                  the card of a power or a thing, and what is true about it, worked out with the rules themselves
 js/settings.js                           how the sticks turn you and lead you and what each button does, kept between visits
 js/shop.js js/things.js                  the page of the shop, and what its things show when they do something
+js/goods.js                              the things of the shop themselves, to look at from every side
 js/sheet.js                              every number on the page with your stats, and what it is made of
 tests/match.mjs                          whole bot matches with no graphics: node tests/match.mjs 20, and what a side is worth by itself: node tests/match.mjs 480 5000 6 same
 tests/reach.mjs                          the circle on the ground is the true border: inside it every blow lands, outside none
@@ -115,6 +117,7 @@ tests/gold.mjs tests/damage.mjs          who is paid for what, what dying costs,
 tests/items.mjs                          every thing in the shop does what its card says, buying, selling and a full bag
 tests/shop.mjs                           every word on the page of the shop can be read, in every window, also with no graphics
 tests/names.mjs                          every name the game uses is declared, every import exists: run it after joining two versions
+tests/goods.mjs                          the things of the shop hang before its page, turn, and take nothing from it
 tests/paint.mjs tests/fallen.mjs         every figure wears its own paint and keeps its head far away, and the fallen lie on the ground
 tests/woods.mjs                          the trees you see stand where the rules know them, and you can walk under them
 tests/river.mjs                          what is laid on the ground lies on the river, not on its bed
@@ -126,14 +129,15 @@ tests/headset.mjs tests/flat.mjs         plays through an emulated Quest 3, then
 tests/heroes.mjs tests/light.mjs         every hero through every power, and how much each power, each ordinary attack and several of them at once flash
 tests/hide.mjs tests/places.mjs          whom the woods hide, against what stands in the picture, and that nobody walks into a building
 tests/table.mjs                          the war table: a beam or a finger means the place it touches, and nobody fades away at its rim, also with no graphics
+tests/quick.mjs                          what a picture costs in the headset stays as little as it is, and nothing is built while somebody plays
 tests/afar.mjs                           the far view: no crack, no jump, the great things stand where nobody walks, and how much there is to load
 ```
 
-The browser tests need `playwright-core` and Chrome; the headset one uses `iwer.min.js` from Meta's Immersive Web Emulation Runtime, which is in `tools/dev`.
+The browser tests need `playwright-core` and Chrome; the headset one uses `iwer.min.js` from Meta's Immersive Web Emulation Runtime, which is in `tools/dev`. There, too, is what measures the work of a picture beside an older version (`node tools/dev/xr.mjs "new=.,old=../older"`) and what compares the pictures of two versions point by point (`cmp.mjs`, then `cmp.py`).
 
 ## Credits
 
 - The library that part of the motions come from: **Quaternius** (quaternius.com), CC0. Bodies, weapons, creatures, buildings, woods, painting and hero designs are made for this game.
-- The bodies of the thirteen heroes, the beasts of the wood, the soldiers of the lanes and their two catapults: original designs. The concept pictures and the rough sculpts come from image and 3D generators; the skeletons, cloth, painting and the other motions are the work of `tools/art`. Rowan's leaves, roots and staff, his walking trees and the whole forest are grown by code (`grown.py`, `forest.py`, `foliage.py`).
+- The bodies of the thirteen heroes, the beasts of the wood, the soldiers of the lanes and their two catapults, and the 24 things of the shop: original designs. The concept pictures and the rough sculpts come from image and 3D generators; the skeletons, cloth, painting and the other motions are the work of `tools/art`. Rowan's leaves, roots and staff, his walking trees and the whole forest are grown by code (`grown.py`, `forest.py`, `foliage.py`).
 - Sounds, music and voices: made with **ElevenLabs** from the descriptions in `tools/sounds/prompts.mjs`. The voices are invented, not copies of real people.
 - three.js (MIT). Fonts: Grenze and Barlow (SIL Open Font License). For the tests only: IWER, Meta's Immersive Web Emulation Runtime (MIT, see `tools/dev/iwer.LICENSE`).

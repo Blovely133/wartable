@@ -1,6 +1,6 @@
 // The shop: one page with everything on it. Five shelves, your bag, and a card about the thing you point at.
 // In the headset and on a computer the card stands to the right of the shelves. A phone gets the same parts one under the other (tall): there a tap chooses, and the bar under your thumb buys or sells.
-// Every picture of a thing comes from goods() in hud.js. For a model that turns on the card: shown says which thing (its place in ITEMS), stand where [x, y, how wide it may be, in points of the page]. Set model, and the picture there stays away.
+// Every picture of a thing comes from goods() in hud.js. The one on top of the card becomes the thing itself as soon as that is there (js/goods.js, here model). shown: which thing (its place in ITEMS). stand: where its picture is [x, y, how wide, in points of the page]. pit: the part of the card behind it. glass: how far the window there is open on a flat screen, 0 to 1.
 import { HEROES, ITEMS, SHELVES, AWAY, PACE, PER, COLD, wants } from './data.js';
 import { C, B, M, G, Pane, mmss } from './hud.js';
 import { START } from './sim.js';
@@ -22,7 +22,7 @@ export function lines(i, u, S) {
 export const late = (S, u, it) => { const at = it.p + 'At'; return at in u ? Math.max(0, Math.ceil(Math.max(u[at] - S.time, !u.does.has(it.p) && S.time - u.lastHurtHero < COLD.hurt ? COLD.wait : 0))) : 0; };
 const W0 = 1200, H0 = 980, SHELF = { x: 186, y: 110, w: 116, h: 148, s: 104, b: 36, name: 30, end: 754 }, BAG = [22, 852, 742, 104], CARD = [778, 96, 394, 860], STAGE = 262;
 export class Shop extends Pane {
-  constructor(D) { super(W0, H0, D); this.tall = this.model = false; this.keys = 0; this.shown = -1; this.stand = [0, 0, 0]; this.shut(); }
+  constructor(D) { super(W0, H0, D); this.tall = false; this.model = null; this.glass = 0; this.pit = [CARD[0] + 3, CARD[1] + 3, CARD[2] - 6, STAGE]; this.keys = 0; this.shown = -1; this.stand = [0, 0, 0]; this.shut(); }
   /** at: the thing on the card. sel: the place in the bag that a finger has chosen, or -1. sure: what has been asked for once and wants a second pull. rest: until then the button under a finger does nothing more. shove: so long it says louder what is missing */
   shut() { this.at = this.sel = -1; this.sure = ''; this.until = this.rest = this.shove = 0; }
   /** what else changes the page than gold and the bag: how strong they are, how long the thing on the card still rests, and on a phone, where the page covers the fight, their health */
@@ -52,8 +52,15 @@ export class Shop extends Pane {
   tick(x, y, r, n) { const g = this.x; g.fillStyle = C.ink; g.beginPath(); g.arc(x, y, r + 3, 0, 7); g.fill(); g.fillStyle = C.green; g.beginPath(); g.arc(x, y, r, 0, 7); g.fill(); if (n > 1) { this.txt('×' + n, x, y + r * .5, r * 1.5, C.ink, B, 'center'); return; } g.strokeStyle = C.ink; g.lineWidth = r * .3; g.lineCap = g.lineJoin = 'round'; g.beginPath(); g.moveTo(x - r * .45, y + r * .02); g.lineTo(x - r * .1, y + r * .38); g.lineTo(x + r * .5, y - r * .36); g.stroke(); }
   /** a violet glow behind the thing on the card */
   glow(x, y, w, h, cx, cy, r, corners) { const g = this.x, l = g.createRadialGradient(cx, cy, 8, cx, cy, r); l.addColorStop(0, '#575077'); l.addColorStop(.55, '#2a2540'); l.addColorStop(1, '#14111e'); g.save(); g.beginPath(); g.roundRect(x, y, w, h, corners); g.clip(); g.fillStyle = l; g.fillRect(x, y, w, h); g.restore(); }
-  /** the thing on the card: its picture, or room for a model of it. x, y: the middle */
-  show(i, x, y, s) { this.shown = i; this.stand = [x, y, s]; if (this.model) return; const g = this.x; g.save(); g.shadowColor = 'rgba(0,0,0,.6)'; g.shadowBlur = 30; g.shadowOffsetY = 10; this.card(x - s / 2, y - s / 2, s, s, C.ink, null, 0, s * .1); g.restore(); this.pic(i, x - s / 2, y - s / 2, s, true, s * .1); }
+  /** the picture of the thing on the card. x, y: the middle */
+  show(i, x, y, s) { this.shown = i; this.stand = [x, y, s]; const g = this.x; g.save(); g.shadowColor = 'rgba(0,0,0,.6)'; g.shadowBlur = 30; g.shadowOffsetY = 10; this.card(x - s / 2, y - s / 2, s, s, C.ink, null, 0, s * .1); g.restore(); this.pic(i, x - s / 2, y - s / 2, s, true, s * .1); }
+  /** The top of the card. In the headset the thing itself hangs before it. On a flat screen it turns behind the page, and here is a window, until they point at something that is not there yet */
+  stage(i) { const [x, y, w, h] = this.pit, X = x + w / 2, Y = y + h / 2; this.glow(x, y, w, h, X, Y, 230, [10, 10, 0, 0]); this.show(i, X, Y, 204); if (this.glass && !this.model.has(i)) this.glass = 0; if (this.glass) this.pane(this.glass); }
+  /** opens the window as far as k, without drawing the page anew */
+  clear(k) { this.pane(k < 1 ? 1 - (1 - k) / (1 - this.glass) : 1); this.glass = k; }
+  pane(a) { const g = this.x; g.save(); g.globalCompositeOperation = 'destination-out'; g.globalAlpha = a; g.fillStyle = '#000'; g.beginPath(); g.roundRect(...this.pit, [10, 10, 0, 0]); g.fill(); g.restore(); }
+  /** and shuts it, whoever sees it */
+  mend() { this.glass = 0; this.dirty = true; if (!this.tall) this.stage(this.shown); }
   /** the same lines, without the one that may be left out if text s below them (w wide, letters of z, lh from line to line) would not end within so many points any more */
   room(L, step, s, w, z, lh, left) { let n = 0, l = ''; for (const q of s.split(' ')) { if (l && this.wide(l + q, z, M) > w) { n++; l = ''; } l += q + ' '; } return L.length * step + n * lh > left ? L.filter(q => !q[5]) : L; }
   /** its numbers, one under the other from X to R, and on the right what they have now and what they would have then, as long as there is room. Gives back where the next line goes */
@@ -109,8 +116,7 @@ export class Shop extends Pane {
   bag(u) { const [X, Y, W, H] = BAG, s = 84, p = (SHELF.end - SHELF.x - s) / 5, full = u.items.length > 5; this.card(X, Y, W, H, C.slate, null, 0, 12); this.txt('Your bag', SHELF.name, Y + 48, 34, C.pale); this.txt(full ? 'full' : u.items.length + ' of 6', SHELF.name, Y + 84, 32, full ? WARN : C.dust, M); for (let k = 0; k < 6; k++) { const x = SHELF.x + k * p, h = k < u.items.length && this.zone(x - (p - s) / 2, Y, p, H, 'sell', k); this.held(k, x, Y + 10, s, this.taps ? this.sel === k : h, 31); } }
   /** everything about one thing, always in the same place. k: the place in the bag it would be sold from, or -1 */
   tale(u, k) {
-    const [x, y, w, h] = CARD, g = this.x, i = k < 0 ? this.at : u.items[k], it = ITEMS[i], X = x + 22, R = x + w - 22, V = w - 44; this.card(x, y, w, h, C.slate, C.brass, 3, 12); this.glow(x + 3, y + 3, w - 6, STAGE, x + w / 2, y + 3 + STAGE / 2, 230, [10, 10, 0, 0]);
-    this.show(i, x + w / 2, y + 3 + STAGE / 2, 204); g.fillStyle = C.brass; g.fillRect(x + 3, y + STAGE + 3, w - 6, 2);
+    const [x, y, w, h] = CARD, g = this.x, i = k < 0 ? this.at : u.items[k], it = ITEMS[i], X = x + 22, R = x + w - 22, V = w - 44; this.card(x, y, w, h, C.slate, C.brass, 3, 12); this.stage(i); g.fillStyle = C.brass; g.fillRect(x + 3, y + STAGE + 3, w - 6, 2);
     let Y = y + STAGE + 52; const [tag, c] = this.tag(i); this.txt(it.name, X, Y, 46, C.pale, G, 'left', V); this.txt(tag, X, Y + 38, 31, c); Y += 84;
     Y = this.sums(this.room(lines(i, k < 0 ? u : null, this.sim), 38, it.by ? this.does(i, k)[2] : it.one, V, 32, 37, y + h - 170 - Y - (it.by ? 64 : 8)), X, R, Y, 32, 38);
     if (it.by) { const [a, b, how, q] = this.does(i, k); Y -= 14; this.card(x + 14, Y, w - 28, 42, '#3a3454', null, 0, 7); this.txt(a, X, Y + 32, 32, C.aqua); this.txt(b, R, Y + 32, 31, q, M, 'right'); this.wrap(how, X, Y + 78, V, 32, 37, C.pale, 5); } else this.wrap(it.one, X, Y + 8, V, 32, 37, C.dust, 3);

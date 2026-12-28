@@ -18,6 +18,7 @@ import { THREE, G, tableMat, FINISH, SOFT } from './gfx.js';
 import { W, mat } from './world.js';
 import { K, U } from './data.js';
 import SIZES from './sizes.js';
+import { Lists, Page, reads } from './herd.js';
 
 const TAU = Math.PI * 2, clamp = (v, a, b) => v < a ? a : v > b ? b : v, ease = t => t * t * (3 - 2 * t), S = (a, b, v) => ease(clamp((v - a) / (b - a), 0, 1)), mix = (a, b, t) => a + (b - a) * t;
 const V3 = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), rgb = h => [1, 3, 5].map(i => (parseInt(h.slice(i, i + 2), 16) / 255) ** 2.2), vec = h => V3(...rgb(h));
@@ -141,7 +142,7 @@ export const blink = (t, i) => { const every = 9 + 5 * chance(i * 5 + 1), q = (t
 /** a hit lights a building up for a moment. The match already lets that happen less than twice a second; this only takes its hard edges off */
 const hitBy = (v, b, dt) => v + clamp(Math.max(0, b?.flash || 0) - v, -dt / .35, dt / .06);
 /** what a tower or barracks shows of its life: 0 to 2 thirds lost, eased, which part is just breaking off (broke: 1 or 2, and since when), and how long it has been lying there */
-class House { constructor() { this.crack = this.flash = 0; this.fell = -1; this.first = true; } step(dt, b, on) { this.flash = hitBy(this.flash, b, dt); const hp = clamp(b.hpf ?? 1, 0, 1), want = !b.alive ? 2 : hp > 2 / 3 ? 0 : hp > 1 / 3 ? 1 : 2; if (this.first) { this.first = false; this.crack = this.told = want; if (!b.alive) this.fell = 99; } if (want > this.told && b.alive) on('ruin', b.team, want, b); this.told = want; const was = this.crack; this.crack = want < this.crack ? want : Math.min(want, this.crack + dt / 1.4); if (b.alive) for (const k of [1, 2]) if (was < k - .15 && this.crack >= k - .15) this.broke = { k, t: 0 }; if (this.broke && (this.broke.t += dt) > 1.7) this.broke = null; this.fell = b.alive ? -1 : this.fell < 0 ? 0 : this.fell + dt; } }
+class House { constructor() { this.crack = this.flash = 0; this.fell = -1; this.first = true; } step(dt, b, on) { this.flash = hitBy(this.flash, b, dt); const hp = clamp(b.hpf ?? 1, 0, 1), want = !b.alive ? 2 : hp > 2 / 3 ? 0 : hp > 1 / 3 ? 1 : 2; if (this.first) { this.first = false; this.crack = this.told = want; if (!b.alive) this.fell = 99; } if (want > this.told && b.alive) on('ruin', b.team, want, b); this.told = want; const was = this.crack; this.crack = want < this.crack ? want : Math.min(want, this.crack + dt / 1.4); if (b.alive && this.crack > was) for (const k of [1, 2]) if (was < k - .15 && this.crack >= k - .15) this.broke = { k, t: 0 }; if (this.broke && (this.broke.t += dt) > 1.7) this.broke = null; this.fell = b.alive ? -1 : this.fell < 0 ? 0 : this.fell + dt; } }
 /** every place of the match, stepped once for each picture however many views ask */
 export class Life {
   constructor(J) { this.J = J; this.views = []; this.on = (...a) => { for (const v of this.views) v.on(...a); }; this.other = 0; this.fresh(null); }
@@ -171,19 +172,56 @@ vec3 shown(vec3 c){ return pow(max(c, 0.), vec3(1. / 2.2)); } vec3 laid(vec3 c){
 `, NOISE = HEX + /* glsl */`uniform sampler2D detail; float D(vec2 p){ return clamp((texture2D(detail, p).r - .5) * 2.2 + .5, 0., 1.); } float B(vec2 p){ return clamp((textureLod(detail, p, 3.).r - .5) * 5. + .5, 0., 1.); }
 `;
 /** vF: how high it lies (the foot of everything is darker), how much of itself stands in the way of the sun, its own light, how open it lies. vD: 0 on Sunreach's side, 1 on Duskmere's. vK: 0 in the fog of the war table */
-const HEAD = /* glsl */`attribute vec3 nrm; attribute float aK, aO; attribute vec4 aX; uniform float uS; uniform vec3 uC; varying vec3 vW, vN; varying vec2 vU; flat varying float vL; varying vec4 vF; varying vec2 vD;
+const HEAD = /* glsl */`attribute vec3 nrm; attribute float aK, aO; attribute vec4 aX;
+#ifdef FLOCK
+float uS; vec3 uC;
+#elif !defined(LONE)
+uniform float uS; uniform vec3 uC;
+#endif
+varying vec3 vW, vN; varying vec2 vU; flat varying float vL; varying vec4 vF; varying vec2 vD;
 vec3 yaw(vec3 p, float a){ float s = sin(a), c = cos(a); return vec3(c * p.x + s * p.z, p.y, c * p.z - s * p.x); }
 vec3 sway(vec3 p, float w, float o){ return p + w * vec3(sin(time * 1.31 - p.y * 1.7 + o) * .025, 0., sin(time * 2.09 + p.x * 1.9 - p.y * 1.5 + o) * .06); }
 `;
+/** All single numbers of a thing that stands alone lie in one list, for the graphics card is told a list with one order, and single numbers one by one. View.bundle fills it; whoever draws only cracks (CRACK) still gets them one by one */
+const BUNDLE = /* glsl */`
+#ifdef LONE
+uniform vec4 nums[11];
+#define lamp nums[0]
+#define pair nums[1]
+#define bend nums[2]
+#define at nums[3]
+#define wave nums[4]
+#define lampC nums[5].xyz
+#define grey nums[5].w
+#define pairX nums[6].xyz
+#define uS nums[6].w
+#define pairC nums[7].xyz
+#define hit nums[7].w
+#define hue nums[8].xyz
+#define uC nums[9].xyz
+#define which vec2(nums[8].w, nums[9].w)
+#define big nums[10].xyz
+#endif
+`;
 /** a thing that stands alone, with pieces that move: pm how, pl how bright their own light is. big: how large a metre is here along the ground and up. wave: a ring that brightens what it passes. bend: how far the raven's wings are raised and his head is bowed, and where he stands (y, z) */
-const ONE = HEAD + /* glsl */`uniform mat4 pm[${PARTS}]; uniform float pl[${PARTS}]; uniform vec4 at, wave, bend; uniform vec2 which; uniform vec3 big;
+const ONE = BUNDLE + HEAD + /* glsl */`uniform mat4 pm[${PARTS}]; uniform float pl[${PARTS}];
+#ifndef LONE
+uniform vec4 at, wave, bend; uniform vec2 which; uniform vec3 big;
+#endif
 void main(){ int k = int(aK + .5); vec3 p = position * uS + uC, n = mat3(pm[k]) * nrm; vF = vec4(smoothstep(-.3, 4.6, p.y), dot(aX.zw, which) / 252., pl[k], aO); if (wave.w > 0.) { float d = (distance(p, wave.xyz) - wave.w) / 1.1; vF.z *= 1. + .22 * exp(-d * d); }
   if (bend.x != 0. && k == 0) { vec3 q = p - vec3(0., bend.zw); float m = q.x < 0. ? -1. : 1., f = smoothstep(.45, .75, q.z), a = bend.x * m * smoothstep(.6, 1.4, abs(q.x)) * smoothstep(1.7, 2.2, q.y) * (1. - f), b = bend.y * smoothstep(3.6, 4.3, q.y) * max(smoothstep(.85, .55, abs(q.x)), f), s = sin(a), c = cos(a); vec2 r = vec2(q.x - .65 * m, q.y - 3.5); q.xy = vec2(c * r.x - s * r.y + .65 * m, s * r.x + c * r.y + 3.5); n.xy = vec2(c * n.x - s * n.y, s * n.x + c * n.y);
     s = sin(b); c = cos(b); r = vec2(q.y - 3.7, q.z - .4); q.yz = vec2(c * r.x - s * r.y + 3.7, s * r.x + c * r.y + .4); n.yz = vec2(c * n.y - s * n.z, s * n.y + c * n.z); p = q + vec3(0., bend.zw); }
   p = (pm[k] * vec4(sway(p, aX.y / 252., at.x), 1.)).xyz; p = yaw(p, at.w) * big.xyx + at.xyz; vD = vec2(smoothstep(-2., 2., (p.x - p.z) * .7071 * big.z), known(at.xyz)); vW = world(p); vN = dir(yaw(n, at.w)); vU = uv; vL = aX.x; gl_Position = projectionMatrix * viewMatrix * vec4(vW, 1.); }`;
 /** many copies of one thing. iA: x y z turn, iB: size, light of its own, lean, paint (v moved so far), iD: how far it is damaged (0 to 2 thirds), strength 1 to 4, how it falls, how hard it was just hit. Whatever falls turns about the edge of its foot (barracks about their middle): which way in tenths of a radian, behind the point how far */
-const MANY = HEAD + /* glsl */`attribute vec4 iA, iB, iD; flat varying vec4 vI; uniform vec4 pivot;
-void main(){ float k = floor(aK + .5); vec3 p = position * uS + uC, n = nrm; vF = vec4(smoothstep(-.3, 4.6, p.y), 1., iB.y, aO); p = sway(p, aX.y / 252., iA.x); vI = iD;
+const MANY = HEAD + /* glsl */`flat varying vec4 vI;
+/* k: the part of its thing that a point belongs to. FLOCK: all things in one shape, see oneShape below */
+#ifdef FLOCK
+vec4 pivot; ${reads('iA', 'iB', 'iD')}
+float whose(){ int a = int(aK + .5), q = a / 16; mine(q); vec4 c = texelFetch(herd, ivec2(32 + q, ROW), 0); uC = c.xyz; uS = c.w; pivot = texelFetch(herd, ivec2(64 + q, ROW), 0); return float(a - 16 * q); }
+#else
+attribute vec4 iA, iB, iD; uniform vec4 pivot; float whose(){ return floor(aK + .5); }
+#endif
+void main(){ float k = whose(); vec3 p = position * uS + uC, n = nrm; vF = vec4(smoothstep(-.3, 4.6, p.y), 1., iB.y, aO); p = sway(p, aX.y / 252., iA.x); vI = iD;
   if (k == 8.) { float a = time * .55 + iA.x; p = yaw(p - pivot.xyz, a) + pivot.xyz; n = yaw(n, a); p.y += sin(time * 1.2 + iA.z) * .05; } if ((k == 1. && iD.x > .98) || (k == 2. && iD.x > 1.98) || (k >= 4. && k <= 6. && (pivot.w > .5 ? iD.y != k - 2. : iD.y < k - 2.5))) p = vec3(0., -99., 0.);
 #ifndef TABLE
   float az = (atan(keyDir.x, keyDir.z) - iA.w) * 1.2732395, i0 = floor(az), b = aX.z + .5; vF.y = mix(step(1., mod(b / exp2(mod(i0, 8.)), 2.)), step(1., mod(b / exp2(mod(i0 + 1., 8.)), 2.)), az - i0);
@@ -192,11 +230,15 @@ void main(){ float k = floor(aK + .5); vec3 p = position * uS + uC, n = nrm; vF 
   if (iD.z > 0.) { float td = floor(iD.z) * .1, tl = fract(iD.z) * 1.6, c = cos(tl), s = sin(tl); vec3 d = vec3(cos(td), 0., sin(td)); float a = dot(p, d) - (pivot.w > .5 ? 0. : .75), m = dot(n, d); p = vec3(p.x, p.y * c - a * s, p.z) + d * (a * (c - 1.) + p.y * s); n = vec3(n.x, n.y * c - m * s, n.z) + d * (m * (c - 1.) + n.y * s); }
   vD = vec2(0., known(iA.xyz)); vW = world(p * iB.x * fade(iA.xyz) + iA.xyz); vN = dir(n); vU = uv + vec2(0., iB.w); vL = aX.x; gl_Position = projectionMatrix * viewMatrix * vec4(vW, 1.); }`;
 /** On the field it is lit like all its buildings (BUILDS in field.js), with three things more: the shade a thing throws on itself lies on its points, the lights that hang in it fall on its stones (lamp, and pair: two small ones left and right of the middle), and polished, dull and glowing lie in this order in the fourth number of the paint, dull in the middle. On the table like its houses (HOUSES in diorama.js) */
-const FRAG = /* glsl */`uniform sampler2DArray paint; uniform float calm, grey, hit; uniform vec4 lamp; uniform vec3 lampC, hue; varying vec3 vW, vN; varying vec2 vU; flat varying float vL; varying vec4 vF; varying vec2 vD;
+const FRAG = BUNDLE + /* glsl */`uniform sampler2DArray paint; uniform float calm;
+#ifndef LONE
+uniform float grey, hit; uniform vec4 lamp; uniform vec3 lampC, hue;
+#endif
+varying vec3 vW, vN; varying vec2 vU; flat varying float vL; varying vec4 vF; varying vec2 vD;
 #ifdef CROWD
 flat varying vec4 vI;
 #endif
-#ifdef PAIR
+#if defined(PAIR) && !defined(LONE)
 uniform vec4 pair; uniform vec3 pairX, pairC;
 #endif
 void main(){ cut(vW); vec4 t = texture(paint, vec3(vU, vL)); vec3 N = normalize(vN), c = t.rgb; float sp = max(1. - 2. * t.a, 0.), gl = max(2. * t.a - 1., 0.); if (!gl_FrontFacing) N = -N;
@@ -296,6 +338,13 @@ void main(){ float r = length(vQ), a = 9., b = 9., id = 0.; vec2 p = vQ * 1.75, 
   vec3 s = mix(hex(42., 38., 40.), hex(58., 52., 54.), id) * (.5 + texture2D(detail, vQ * .8).r) * (mix(gndCol, skyCol, .9) + keyCol * .62 * sunAt(vW)); float crack = smoothstep(.11, .02, gap), e = crack * max(smoothstep(1.35, .35, r) * fire * .55, smoothstep(2.1 * (1. - fill) - .15, 2.1 * (1. - fill) + .35, r) * step(.001, fill)); vec3 o = finish(air(mix(s, s * .25, crack * (1. - e)), vW)); gl_FragColor = vec4(mix(o, mix(hex(168., 68., 26.), hex(255., 176., 96.), e * .7), e * .9), in_); }`];
 
 // ---------------------------------------------------------------- drawing
+/** Stones, towers, barracks and rubble with all their levels in one shape: so one call draws them all, for either view (js/herd.js). Behind its part (aK) every point knows its list, sixteen for each. of: where each level of each thing lies; far: how far it reaches from its foot, also while it falls */
+const oneShape = D => D.one ||= (() => {
+  const P = [], N = [], T = [], X = [], I = [], of = {}; let v = 0, q = 0; for (const n in D.json.things) { if (!ROUND.test(n)) continue; const s = D.shapes[n], a = s.a, p = a.position.data.array, m = a.nrm.data.array, t = a.uv.array, x = a.aX.array;
+    of[n] = s.d.lod.map(([from, count]) => { const slot = new Map(), first = I.length; let far = 0; for (let i = from; i < from + count; i++) { const k = s.i.array[i]; let j = slot.get(k); if (j === undefined) { slot.set(k, j = v++); P.push(p[k * 4], p[k * 4 + 1], p[k * 4 + 2], p[k * 4 + 3] + 16 * q); for (let c = 0; c < 4; c++) { N.push(m[k * 4 + c]); X.push(x[k * 4 + c]); } T.push(t[k * 2], t[k * 2 + 1]); far = Math.max(far, Math.hypot(...[0, 1, 2].map(c => p[k * 4 + c] / 32767 * s.d.s + s.d.c[c]))); } I.push(j); } return { q: q++, first, count, far: far * 1.25 + 1.5 }; }); }
+  const g = new THREE.InstancedBufferGeometry(), ip = new THREE.InterleavedBuffer(new Int16Array(P), 4), im = new THREE.InterleavedBuffer(new Int8Array(N), 4), at = (b, k, o, one) => new THREE.InterleavedBufferAttribute(b, k, o, one); g.setAttribute('position', at(ip, 3, 0, true)); g.setAttribute('aK', at(ip, 1, 3, false)); g.setAttribute('nrm', at(im, 3, 0, true)); g.setAttribute('aO', at(im, 1, 3, true)); g.setAttribute('uv', new THREE.BufferAttribute(new Uint16Array(T), 2, true)); g.setAttribute('aX', new THREE.BufferAttribute(new Uint8Array(X), 4)); g.setIndex(new THREE.BufferAttribute(v > 65535 ? new Uint32Array(I) : new Uint16Array(I), 1)); return { g, of };
+})();
+const put4 = (A, i, v, w) => { A[i] = v.x; A[i + 1] = v.y; A[i + 2] = v.z; A[i + 3] = w; };
 /** a list of copies that is written anew for every picture */
 class Copies {
   constructor(g, m, cap, names, root, order) { this.cap = cap; this.n = this.count = 0; this.w = names.length * 4; this.b = new THREE.InstancedInterleavedBuffer(new Float32Array(cap * this.w), this.w).setUsage(THREE.DynamicDrawUsage); names.forEach((n, i) => g.setAttribute(n, new THREE.InterleavedBufferAttribute(this.b, 4, i * 4))); g.instanceCount = 0; const o = this.o = new THREE.Mesh(g, m); o.frustumCulled = o.matrixAutoUpdate = o.visible = false; o.renderOrder = order; root.add(o); }
@@ -308,7 +357,7 @@ const noise = () => { const n = 64, A = new Uint8Array(n * n * 4); for (let i = 
 const TMP = Array.from({ length: 8 }, () => V3()); let turn = 0; const SEE = { transparent: true, depthWrite: false, side: THREE.DoubleSide }, BOTH = { side: THREE.DoubleSide }, HN = ['heart_sun', 'heart_moon'], PN = ['pool_sun', 'pool_moon'];
 /** What both views have in common: the same places, the same life, the same small lights. A record o of a place: x y z r where it stands in this view, wide and tall how large a metre is there, d how far the eye is from it, lod which shape was drawn last */
 class View {
-  constructor(D, { root, hAt, detail, faces }, table) {
+  constructor(D, { root, hAt, detail, faces, page }, table) {
     const J = D.json; Object.assign(this, { D, J, life: D.life, hAt, table, on: () => 0, quality: 1, time: 0, tris: 0, calls: 0, eye: V3(), fwd: V3(0, 0, -1) }); D.life.views.push(this); this.turn = {}; for (const [, x, z, r] of faces || []) this.turn[x + '_' + z] = r; this.root = new THREE.Group(); this.root.matrixAutoUpdate = false; root.add(this.root); this.noise = { value: detail || D.detail || noise() };
     const T = SIZES.table, one = table ? 1 / U : 1, house = table ? T.house : 1, heart = table ? T.heart : 1, at = J.at, cave = table && D.shapes['cave table'] ? 'cave table' : 'cave'; this.size = house;
     this.hearts = HN.map((n, i) => { const o = this.spot(at.heart[i], heart, heart, .01); this.body(o, n, 0, table ? {} : i ? { INSIDE: 1, PAIR: 1 } : { PAIR: 1 }, i ? '#8f63d6' : '#f0a63a'); if (!table) { const k = J.things[n].sockets || {}; this.two(o, ...(i ? [k.flame_left, k.flame_right] : [k['fire 1'], k['fire 2']]), .2, .85); this.crack(o, n, i); this.court(o, i); } return o; });
@@ -316,13 +365,15 @@ class View {
     this.caves = at.cave.map((a, i) => { const o = this.spot(a, one, house, 0); this.body(o, cave, i, { BOTH: 1 }, '#d8742a'); if (!table) this.hearth(o); return o; });
     this.balls = [0, 1].map(k => { const s = new THREE.SphereGeometry(1, k ? 14 : 30, k ? 9 : 20), g = new THREE.InstancedBufferGeometry(); g.setAttribute('position', s.attributes.position); g.index = s.index; return Object.assign(this.copies(g, 'ball', BALL, { detail: this.noise }, 4, ['iA', 'iB'], -1.5), { tri: s.index.count / 3 }); });
     const q = new THREE.PlaneGeometry(2, 2), g = new THREE.InstancedBufferGeometry(); g.index = q.index; g.setAttribute('position', q.attributes.position); this.cards = this.copies(g, 'card', CARD, { detail: this.noise }, 420, ['iP', 'iQ', 'iC'], 2, { ...SEE, ...SOFT });
-    this.many = {}; for (const n in J.things) if (ROUND.test(n)) this.crowd(n); this.settle();
+    this.many = {}; this.lists = new Lists(page || new Page(1), 3, 1, { all: table }); const all = []; for (const n in J.things) if (ROUND.test(n)) this.crowd(n, all); if (all.length) this.lists.mesh(this.root, oneShape(D).g, this.mat('many', [MANY, FRAG], { ...this.uniforms({ d: { s: 1, c: [0, 0, 0] } }, D.sheets.b), herd: { value: this.lists.page.data } }, { ...BOTH, defines: { CROWD: 1, FLOCK: 1, ROW: this.lists.row } }), [[0, all]], -2); this.settle();
   }
   /** a view that is not needed any more: call this before a new one takes its place */
-  dispose() { const v = this.life.views, i = v.indexOf(this); if (i >= 0) v.splice(i, 1); this.root.removeFromParent(); for (const o of this.root.children) { o.geometry.dispose(); o.material.dispose(); } }
+  dispose() { const v = this.life.views, i = v.indexOf(this); if (i >= 0) v.splice(i, 1); this.lists.page.data.dispose(); this.root.removeFromParent(); for (const o of this.root.children) { o.geometry.dispose(); o.material.dispose(); } }
   /** one material for this view */
   mat(name, [vs, fs], u, params = {}) { return this.table ? tableMat('table ' + name, TABLE[0] + vs, TABLE[1] + fs, { fogR: { value: this.J.half || 100 }, ...u }, { piece: false, params }) : mat('place ' + name, FIELD[0] + vs, FIELD[1] + fs, u, params); }
   mesh(g, m, order) { const o = new THREE.Mesh(g, m); o.frustumCulled = o.matrixAutoUpdate = o.visible = false; o.renderOrder = order; this.root.add(o); return o; }
+  /** a mesh that belongs to the place o. flat: it lies on the ground, its points are where they are drawn */
+  lone(o, g, m, order, flat) { const q = this.mesh(g, m, order); if (o.room) { if (flat) { g.computeBoundingSphere(); g.boundingSphere.radius += .5; } else g.boundingSphere = o.room; q.frustumCulled = true; } return q; }
   copies(g, name, sh, u, cap, names, order, params) { return new Copies(g, this.mat(name, sh, u, params), cap, names, this.root, order); }
   /** height of the ground in the lengths of this view, at a place in paces */
   ground(x, y) { return this.hAt(x, y) * (this.table ? 1 : U); }
@@ -332,17 +383,21 @@ class View {
   uniforms(s, sheet, light) { return { uS: { value: s.d.s }, uC: { value: V3(...s.d.c) }, paint: { value: sheet }, grey: { value: 0 }, hit: { value: 0 }, lamp: { value: new THREE.Vector4(0, -99, 0, 9) }, lampC: { value: V3() }, pair: { value: new THREE.Vector4(0, -99, 0, 9) }, pairX: { value: V3() }, pairC: { value: V3() }, bend: { value: new THREE.Vector4() }, hue: { value: V3(1, 1, 1) } }; }
   body(o, n, second, defines, light) {
     const s = o.shape = this.D.shapes[n]; o.u = { ...this.uniforms(s, this.D.sheets[/^(heart|pool)/.test(n) ? 'a' : 'b']), pm: { value: null }, pl: { value: null }, at: { value: new THREE.Vector4(o.x, o.y, o.z, o.r) }, big: { value: V3(o.wide, o.tall, this.table ? U : 1) }, which: { value: new THREE.Vector2(+!second, +!!second) }, wave: { value: new THREE.Vector4() } }; o.glow = vec(light);
-    o.body = this.mesh(geo(s), this.mat(defines.BOTH ? 'cave' : defines.INSIDE ? 'moon' : 'one', [ONE, FRAG], o.u, { ...BOTH, defines }), -2);
+    // a ball round all of it, with two and a half metres for what moves: wings, stones that come loose. three.js leaves out whatever has its ball beside the view of both eyes
+    if (!this.table) { const p = s.a.position.data.array, q = [0, 1, 2].map(k => s.d.c[k]), m = s.d.s / 32767; let lo = 1e9, hi = -1e9, r = 0; for (let i = 1; i < p.length; i += 4) { lo = Math.min(lo, p[i]); hi = Math.max(hi, p[i]); } const mid = (lo + hi) / 2; for (let i = 0; i < p.length; i += 4) r = Math.max(r, Math.hypot((p[i] * m + q[0]) * o.wide, (p[i + 1] - mid) * m * o.tall, (p[i + 2] * m + q[2]) * o.wide)); o.room = new THREE.Sphere(V3(o.x, o.y + (mid * m + q[1]) * o.tall, o.z), r + 2.5); }
+    o.body = this.lone(o, geo(s), this.mat(defines.BOTH ? 'cave' : defines.INSIDE ? 'moon' : 'one', [ONE, FRAG], { nums: { value: o.nums = new Float32Array(44) }, paint: o.u.paint, pm: o.u.pm, pl: o.u.pl }, { ...BOTH, defines: { ...defines, LONE: 1 } }), -2);
   }
+  /** the numbers of a thing in the order of BUNDLE */
+  bundle(o) { const u = o.u, A = o.nums, w = u.which.value; put4(A, 0, u.lamp.value, u.lamp.value.w); put4(A, 4, u.pair.value, u.pair.value.w); put4(A, 8, u.bend.value, u.bend.value.w); put4(A, 12, u.at.value, u.at.value.w); put4(A, 16, u.wave.value, u.wave.value.w); put4(A, 20, u.lampC.value, u.grey.value); put4(A, 24, u.pairX.value, u.uS.value); put4(A, 28, u.pairC.value, u.hit.value); put4(A, 32, u.hue.value, w.x); put4(A, 36, u.uC.value, w.y); put4(A, 40, u.big.value, 0); }
   /** where the pair of small lights hangs: at a and b, up higher, out to the front of them. fall: how quickly they get weaker */
   two(o, a, b, up, fall, out = .35) { if (!a || !b) return; const u = o.u, p = this.to(o, (a[0] + b[0]) / 2, (a[1] + b[1]) / 2 + up, (a[2] + b[2]) / 2 + out).clone(), q = this.to(o, a[0], a[1] + up, a[2] + out); u.pairX.value.copy(q).sub(p); u.pair.value.set(p.x, p.y, p.z, fall); }
-  crack(o, n, side) { const s = this.D.shapes[n + ' cracks']; if (!s) return; const c = side ? ['#1d1a2c', '#1f6f70', '#7fc9bb'] : ['#2a211a', '#a8441a', '#ffb060']; o.crackLods = s.d.lod; o.cracks = this.mesh(geo(s), this.mat('crack', [ONE, CRACK], { ...o.u, uS: { value: s.d.s }, uC: { value: V3(...s.d.c) }, open: { value: new THREE.Vector2() }, deep: { value: vec(c[0]) }, warm: { value: vec(c[1]) }, hot: { value: vec(c[2]) } }, { ...SEE, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2 }), .2); }
+  crack(o, n, side) { const s = this.D.shapes[n + ' cracks']; if (!s) return; const c = side ? ['#1d1a2c', '#1f6f70', '#7fc9bb'] : ['#2a211a', '#a8441a', '#ffb060']; o.crackLods = s.d.lod; o.cracks = this.lone(o, geo(s), this.mat('crack', [ONE, CRACK], { ...o.u, uS: { value: s.d.s }, uC: { value: V3(...s.d.c) }, open: { value: new THREE.Vector2() }, deep: { value: vec(c[0]) }, warm: { value: vec(c[1]) }, hot: { value: vec(c[2]) } }, { ...SEE, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2 }), .2); }
   /** a round piece of ground with rings of points at R, laid on the ground of the field */
   disc(o, x0, z0, R, n, up) { const P = [], Q = [], I = []; for (const r of R) for (let i = 0; i < n; i++) { const x = r * Math.sin(i / n * TAU), z = r * Math.cos(i / n * TAU), w = this.to(o, x0 + x, 0, z0 + z); P.push(w.x, this.ground(w.x / U, w.z / U) + up, w.z); Q.push(x, z); } for (let j = 0; j + 1 < R.length; j++) for (let i = 0; i < n; i++) { const a = j * n + i, b = j * n + (i + 1) % n; I.push(a, a + n, b, b, a + n, b + n); } const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('q', new THREE.Float32BufferAttribute(Q, 2)); g.setIndex(I); return g; }
-  court(o, side) { o.court = this.mesh(this.disc(o, 0, 0, [2.6, 3, 3.5, 4.2, 5, 5.8, 6.6, 7.4, 8.4, 9.5, 10.7], 64, .035), this.mat('court', COURT, { detail: this.noise, side: { value: side }, ring: { value: -1 }, light: { value: 1 }, run: { value: -1 }, hue: o.u.hue }, { ...SEE, ...SOFT }), .95); }
-  hearth(o) { const p = this.J.things.cave.sockets?.hearth || [0, 0, -1.05]; o.pit = this.mesh(this.disc(o, p[0], p[2], [0, .6, 1.2, 1.8, 2.4], 20, .02), this.mat('hearth', HEARTH, { detail: this.noise, fill: { value: 0 }, fire: { value: 0 } }, { transparent: true, depthWrite: false }), .8); }
+  court(o, side) { o.court = this.lone(o, this.disc(o, 0, 0, [2.6, 3, 3.5, 4.2, 5, 5.8, 6.6, 7.4, 8.4, 9.5, 10.7], 64, .035), this.mat('court', COURT, { detail: this.noise, side: { value: side }, ring: { value: -1 }, light: { value: 1 }, run: { value: -1 }, hue: o.u.hue }, { ...SEE, ...SOFT }), .95, true); }
+  hearth(o) { const p = this.J.things.cave.sockets?.hearth || [0, 0, -1.05]; o.pit = this.lone(o, this.disc(o, p[0], p[2], [0, .6, 1.2, 1.8, 2.4], 20, .02), this.mat('hearth', HEARTH, { detail: this.noise, fill: { value: 0 }, fire: { value: 0 } }, { transparent: true, depthWrite: false }), .8, true); }
   water(o, j, side) {
-    const w = new THREE.CircleGeometry(j.water?.r || 5.4, 72), at = { at: o.u.at, big: o.u.big, detail: this.noise, side: { value: side } }; w.rotateX(-Math.PI / 2); w.translate(0, j.water?.y || .112, 0); o.wet = this.mesh(w, this.mat('water', WATER, { ...at, dull: { value: 0 }, foot: { value: j.statue?.foot?.[2] ?? -3 } }, SEE), 1);
+    const w = new THREE.CircleGeometry(j.water?.r || 5.4, 72), at = { at: o.u.at, big: o.u.big, detail: this.noise, side: { value: side } }; w.rotateX(-Math.PI / 2); w.translate(0, j.water?.y || .112, 0); o.wet = this.lone(o, w, this.mat('water', WATER, { ...at, dull: { value: 0 }, foot: { value: j.statue?.foot?.[2] ?? -3 } }, SEE), 1);
     // a fall is a bent sheet: it begins round fall_r and fall_l and goes outward as it drops (x = x0 + throw t, y = y0 - 4.905 t t). strips: where it runs off single feathers, x y z and how wide
     const F = j.falls, k = j.sockets; if (!F) return; const P = [], T = [], I = [], thin = F.strips, n = thin ? 6 : 14, rows = thin ? 5 : 9, D2R = Math.PI / 180;
     for (const [a, r0, m] of thin ? thin.map(([x, y, z, r], i) => [[x, y, z], r, Math.sign(x) * (1 + i * .37)]) : [[k.fall_r, F.r, 1], [k.fall_l, F.r, -1]]) {
@@ -350,12 +405,12 @@ class View {
       for (let r = 0; r <= rows; r++) { const t = end * Math.sqrt(r / rows), y = a[1] - 4.905 * t * t, q = r0 * (thin ? .5 + .5 * Math.min(1, 2 * r / rows) : 1 + .35 * r / rows); for (let i = 0; i <= n; i++) { const an = (face + (i / n - .5) * F.sweep) * D2R; P.push(a[0] + q * Math.sin(an) + dx * t, y, a[2] + q * Math.cos(an) + dz * t); T.push(i / n * r0 * F.sweep * D2R + m, a[1] - y, high, 1 - Math.abs(2 * i / n - 1)); } }
       for (let r = 0; r < rows; r++) for (let i = 0; i < n; i++) { const q = o + r * (n + 1) + i; I.push(q, q + n + 1, q + 1, q + 1, q + n + 1, q + n + 2); }
     }
-    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('fu', new THREE.Float32BufferAttribute(T, 4)); g.setIndex(I); o.fall = this.mesh(g, this.mat('fall', FALL, { ...at, dry: { value: 0 }, wing: { value: 0 } }, SEE), 1.1); o.fall.tri = I.length / 3;
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('fu', new THREE.Float32BufferAttribute(T, 4)); g.setIndex(I); o.fall = this.lone(o, g, this.mat('fall', FALL, { ...at, dry: { value: 0 }, wing: { value: 0 } }, SEE), 1.1); o.fall.tri = I.length / 3;
   }
-  /** many copies of one thing, one list for each distance */
-  crowd(n) {
-    const s = this.D.shapes[n], j = this.J.things[n], c = this.table ? null : this.D.shapes[n + ' cracks'], cap = n === 'stone' ? 48 : n.startsWith('rubble') ? 24 : 16, names = ['iA', 'iB', 'iD'], piv = { value: new THREE.Vector4(...(j.pivots?.[8] || [0, 0, 0]), +n.startsWith('rax')) }, m = this.mat('many', [MANY, FRAG], { ...this.uniforms(s, this.D.sheets.b), pivot: piv }, { ...BOTH, defines: { CROWD: 1 } }), dusk = n.endsWith('dusk');
-    this.many[n] = { j, tri: s.d.lod.map(l => l[1] / 3), lod: s.d.lod.map(l => { const g = geo(s, THREE.InstancedBufferGeometry); g.setDrawRange(l[0], l[1]); return new Copies(g, m, cap, names, this.root, -2); }), crack: c && new Copies(geo(c, THREE.InstancedBufferGeometry), this.mat('ruin', [MANY, CRACK], { uS: { value: c.d.s }, uC: { value: V3(...c.d.c) }, pivot: piv, deep: { value: vec(dusk ? '#1d1a2c' : '#2a211a') }, warm: { value: vec(dusk ? '#1f6f70' : '#a8441a') }, hot: { value: vec(dusk ? '#7fc9bb' : '#ffb060') } }, { ...SEE, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2, defines: { CROWD: 1 } }), cap, names, this.root, .2) };
+  /** many copies of one thing, one list for each distance. all: every stretch of the one shape that is drawn */
+  crowd(n, all) {
+    const s = this.D.shapes[n], j = this.J.things[n], c = this.table ? null : this.D.shapes[n + ' cracks'], cap = n === 'stone' ? 48 : n.startsWith('rubble') ? 24 : 16, names = ['iA', 'iB', 'iD'], piv = { value: new THREE.Vector4(...(j.pivots?.[8] || [0, 0, 0]), +n.startsWith('rax')) }, dusk = n.endsWith('dusk');
+    this.many[n] = { j, tri: s.d.lod.map(l => l[1] / 3), lod: oneShape(this.D).of[n].map(l => { const f = this.lists.flock(cap); f.at.push(l.q); f.far = l.far; this.lists.note(32 + l.q, ...s.d.c, s.d.s); this.lists.note(64 + l.q, ...piv.value); all.push({ flock: f, first: l.first, count: l.count }); return f; }), crack: c && new Copies(geo(c, THREE.InstancedBufferGeometry), this.mat('ruin', [MANY, CRACK], { uS: { value: c.d.s }, uC: { value: V3(...c.d.c) }, pivot: piv, deep: { value: vec(dusk ? '#1d1a2c' : '#2a211a') }, warm: { value: vec(dusk ? '#1f6f70' : '#a8441a') }, hot: { value: vec(dusk ? '#7fc9bb' : '#ffb060') } }, { ...SEE, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2, defines: { CROWD: 1 } }), cap, names, this.root, .2) };
   }
   /** the waking stones stand where the map says, or else where the packer found room for them */
   settle(list = this.J.stones || []) {
@@ -376,7 +431,7 @@ class View {
     const show = (o, r, near, middle, life) => { const l = this.level(o, r, near, middle), on = o.body.visible = l >= 0; if (!on) return false; const e = o.shape.d.lod, k = Math.min(l, e.length - 1); if (o.lod !== k) { o.lod = k; o.body.geometry.setDrawRange(e[k][0], e[k][1]); } o.u.pm.value = life.pm; o.u.pl.value = life.pl; this.tris += e[k][1] / 3; this.calls++; return true; };
     const ball = (o, b, side, low) => { if (b.r < .01 || b.light < .01) return; const w = this.to(o, ...b.p); this.balls[+(o.d > 30)].add(w.x, w.y, w.z, b.r * o.tall * (o.lod > 1 ? 1.33 : 1), side, b.light, 0, low); };
     this.hearts.forEach((o, i) => {
-      const h = L.hearts[i], u = o.u, on = show(o, 10, 28 * q, Math.max(35, 62 * q), h), end = h.end; if (o.cracks) { const e = o.crackLods, n = h.crack[1] > .01 ? 2 : h.crack[0] > .01 ? 1 : 0, all = e[n][0] + e[n][1]; o.cracks.visible = on && o.d < 40 && end < 7 && all > 0; if (o.cracks.visible) { o.cracks.geometry.setDrawRange(0, all); o.cracks.material.uniforms.open.value.set(h.crack[0], h.crack[1]); this.calls++; this.tris += all / 3; } }
+      const h = L.hearts[i], u = o.u, on = show(o, 10, 28 * q, Math.max(35, 62 * q), h), end = h.end; /* when it falls, its pieces go wherever they like */ if (o.room) { o.body.frustumCulled = end < 0; if (o.cracks) o.cracks.frustumCulled = end < 0; } if (o.cracks) { const e = o.crackLods, n = h.crack[1] > .01 ? 2 : h.crack[0] > .01 ? 1 : 0, all = e[n][0] + e[n][1]; o.cracks.visible = on && o.d < 40 && end < 7 && all > 0; if (o.cracks.visible) { o.cracks.geometry.setDrawRange(0, all); o.cracks.material.uniforms.open.value.set(h.crack[0], h.crack[1]); this.calls++; this.tris += all / 3; } }
       if (o.court) { o.court.visible = on && o.d < 45; if (o.court.visible) { const c = o.court.material.uniforms; c.ring.value = h.ring; c.light.value = h.own * (.93 + .14 * h.b); c.run.value = h.run; this.calls++; this.tris += 1280; } } if (!on) return;
       u.grey.value = h.grey; u.hit.value = h.flash || 0; const w = this.to(o, ...h.ball.p); u.lamp.value.set(w.x, w.y, w.z, i ? .15 : .28); u.lampC.value.copy(o.glow).multiplyScalar((i ? 3 : 1.1) * h.ball.light * Math.min(1, h.ball.r / .735) * (1 - S(2.6, 4, end))); u.pairC.value.copy(o.glow).multiplyScalar(.75 * (end < 0 ? 1 + .05 * Math.sin(t * 1.3) : 1 - S(1, 2, end))); u.hue.value.set(1, 1 - .32 * h.low * (1 - i) - .1 * h.low * i, 1 - .45 * h.low * (1 - i));
       if (i) u.wave.value.set(...h.ball.p, end < 0 && h.tb > .5 && h.tb < 1.9 ? mix(7, .2, (h.tb - .5) / 1.4) : 0);          // the light of the moon's cracks runs inward with the beat
@@ -384,7 +439,7 @@ class View {
       if (o.d < 60) this.fires(o, h, t); if (o.d < 30) this.specks(o, h, t); this.dust(o, h.dust); if (!table) this.beam(o, h, t);
     });
     this.pools.forEach((o, i) => { const p = L.pools[i], u = o.u, on = show(o, 9, 26 * q, 60 * q, p); o.wet.visible = on; if (o.fall) o.fall.visible = on && p.dry < 1; if (!on) return; this.calls += 1 + (o.fall?.visible ? 1 : 0); this.tris += 72 + (o.fall?.visible ? o.fall.tri : 0); const w = this.to(o, ...p.ball.p); o.wet.material.uniforms.dull.value = p.grey; if (o.fall) { o.fall.material.uniforms.dry.value = p.dry; o.fall.material.uniforms.wing.value = p.wing; } if (i) u.bend.value.set(p.wing, p.bow, (p.j.statue?.foot?.[1] ?? .25) - .12, p.j.statue?.foot?.[2] ?? -3.28); u.lamp.value.set(w.x, w.y, w.z, .4); u.lampC.value.copy(o.glow).multiplyScalar((i ? 1.2 : 2) * p.light); u.pairC.value.copy(o.glow).multiplyScalar((i ? .5 : 1.45) * p.light * (1 - p.dry)); if (!i) ball(o, p.ball, 0, 0); if (o.d < 30) this.drops(o, p, i, t); });
-    this.caves.forEach((o, i) => { const c = L.caves[i], u = o.u, on = show(o, 13, 30 * q, 66 * q, c); if (o.pit) o.pit.visible = on && o.d < 40; if (!on) return; if (o.of !== c && !table) { o.of = c; (c.j.loose || []).forEach(([x, z], k) => { const w = this.to(o, x, 0, z); place(c.pm, 11 + k, [x, 0, z], Q1.identity(), 1, T2.set(0, this.ground(w.x / U, w.z / U) - o.y, 0)); }); } const e = c.j.sockets?.embers || [0, 3.2, -5], w = this.to(o, e[0], e[1] + .4, e[2]); u.lamp.value.set(w.x, w.y, w.z, .35); u.lampC.value.copy(o.glow).multiplyScalar(.9 * c.fire); if (o.pit?.visible) { o.pit.material.uniforms.fill.value = c.slam; o.pit.material.uniforms.fire.value = c.glow; this.calls++; this.tris += 160; } this.lair(o, c, t); this.dust(o, c.dust); });
+    this.caves.forEach((o, i) => { const c = L.caves[i], u = o.u, on = show(o, 13, 30 * q, 66 * q, c); if (o.pit) o.pit.visible = on && o.d < 40; if (!on) return; if (o.of !== c && !table) { o.of = c; (c.j.loose || []).forEach(([x, z], k) => { const w = this.to(o, x, 0, z); place(c.pm, 11 + k, [x, 0, z], Q1.identity(), 1, T2.set(0, this.ground(w.x / U, w.z / U) - o.y, 0)); }); } const e = c.j.sockets?.embers || [0, 3.2, -5], w = this.to(o, e[0], e[1] + .4, e[2]); u.lamp.value.set(w.x, w.y, w.z, .35); u.lampC.value.copy(o.glow).multiplyScalar(.9 * c.fire); if (o.pit?.visible) { o.pit.material.uniforms.fill.value = c.slam; o.pit.material.uniforms.fire.value = c.glow; this.calls++; this.tris += 160; } this.lair(o, c, t); this.dust(o, c.dust); }); for (const L of [this.hearts, this.pools, this.caves]) for (const o of L) if (o.body.visible) this.bundle(o);
     this.wake(t); this.towers(sim, t); for (const b of this.balls) { const n = b.flush(); if (n) { this.calls++; this.tris += n * b.tri; } } const n = this.cards.flush(); if (n) { this.calls++; this.tris += n * 2; } this.little = n;
   }
   /** half sizes in metres */
@@ -421,7 +476,7 @@ class View {
   away(o, b) { return Math.round((this.table ? Math.atan2(b.y, b.x) + TAU : Math.atan2(o.z - this.eye.z, o.x - this.eye.x) + 1 + TAU) % TAU * 10); }
   /** towers and barracks: damage in steps, thin smoke, and at the end a tower topples, barracks lean and sink, and both leave rubble */
   towers(sim, t) {
-    const k = this.table ? 1 : U, q = this.quality, near = .5 + .5 * q, size = this.size; for (const b of sim.builds) { if (b.kind !== K.TOWER && b.kind !== K.RAX) continue; const m = this.many[this.name(b)], h = this.life.houses.get(b); if (!m || !h) continue; const s = this.strength(b), o = this.tmp ||= {}; Object.assign(o, { x: b.x * k, z: b.y * k, r: this.facing(b), wide: s * size, tall: s * size }); let l = this.level(o, 6, 13 * near, 32 * near); if (l < 0) continue; if (l > 1 && (this.table || o.d > 55 * near)) l = 3; o.y = this.ground(b.x, b.y);
+    const k = this.table ? 1 : U, q = this.quality, near = .5 + .5 * q, size = this.size; for (const b of sim.builds) { if (b.kind !== K.TOWER && b.kind !== K.RAX) continue; const m = this.many[this.name(b)], h = this.life.houses.get(b); if (!m || !h) continue; const s = this.strength(b), o = this.tmp ||= { x: .5, y: .5, z: .5, r: .5, wide: .5, tall: .5, d: .5 }; o.x = b.x * k; o.z = b.y * k; o.r = this.facing(b); o.wide = o.tall = s * size; let l = this.level(o, 6, 13 * near, 32 * near); if (l < 0) continue; if (l > 1 && (this.table || o.d > 55 * near)) l = 3; o.y = this.ground(b.x, b.y);
       const hp = clamp(b.hpf ?? 1, 0, 1), rax = b.kind === K.RAX, put = (c, down, tl, own) => { const i = Math.min(l, c.lod.length - 1); c.lod[i].add(o.x, o.y - down * size, o.z, o.r, o.wide, own, 0, 0, h.crack, rax ? (b.arm || 1) + 1 : b.tier || 1, tl, h.flash); this.tris += c.tri[i]; }, f = h.fell;
       const w = h.broke, br = w && f < 0 && o.d < 60 && m.j.breaks?.[w.k]; if (br) { const z = w.t / 1.7, tone = DUST[b.team], fade = S(0, .08, z) * (1 - S(.35, 1, z));          // dust and a few stones where a part breaks off
         for (let i = 0; i < 7; i++) { const a = i / 7 * TAU + chance(i), r = .25 + .75 * ease(Math.min(1, z * 1.5)) * (.6 + .6 * chance(i + 3)); this.card(o, this.to(o, br[0] + Math.sin(a) * r, br[1] + .5 * chance(i + 5) - 1.5 * z * z, br[2] + Math.cos(a) * r), .34 + .55 * z, .30 + .5 * z, 2, chance(i + 9), z * .6, tone, .6 * fade); }

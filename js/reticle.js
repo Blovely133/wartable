@@ -59,7 +59,7 @@ void main(){
       if (e.kind === K.TOWER) { const cut = E - (e.rng + u.radius - e.radius); if (cut > 0 && gap < 4) this.paint(way(e), .15, .3, 2, cut * U); }          // it only counts from where it can answer: there the circle gives way
     }
     if (far) this.paint(way(far), .12, .5, 0, 1); if (t && t.team !== u.team) this.paint(way(t), .10, .45, 1, 1);
-    const n = this.now, k = this.k.array, s = dt * 3.5; for (let i = 0; i < N * 3; i++) n[i] = to(n[i], w[i], s); for (let i = 0; i <= N; i++) for (let e = 0; e < 2; e++) for (let c = 0; c < 3; c++) k[i * 6 + e * 3 + c] = n[i % N * 3 + c]; this.k.needsUpdate = true;
+    const n = this.now, k = this.k.array, s = dt * 3.5; let moved = false; for (let i = 0; i < N * 3; i++) if (n[i] !== w[i]) { n[i] = to(n[i], w[i], s); moved = true; } if (moved) { for (let i = 0; i <= N; i++) for (let e = 0; e < 2; e++) for (let c = 0; c < 3; c++) k[i * 6 + e * 3 + c] = n[i % N * 3 + c]; this.k.needsUpdate = true; }          // most of the time nothing about it changes: then nothing goes to the card
     const q = m.material.uniforms; q.at.value.set(pos.x, 0, pos.z, E * U); q.all.value = this.on; q.px.value = S.xr ? 1 / 620 : 3 / (cam.projectionMatrix.elements[5] * innerHeight);
   }
 }
