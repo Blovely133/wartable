@@ -143,7 +143,7 @@ export const look = L => {
     },
     fx: {
       fireball({ x, y, r, u }) {
-        const p = L.ground(x, y).clone(), g = p.y; if (!B.inView(p, r)) return; burst(x, y, r); crust(x, y, r * .74, { sec: .10, life: 3.4, heat: 1.8 }); L.light(p.x, g + 1.2, p.z, { r: 8.5, c: FULL, g: 1.2, hold: .05, life: .55 }); B.mark(p, r, .40, 4, [1.5, .55, .15]);
+        const p = L.ground(x, y).clone(), g = p.y; if (!B.inView(p, r)) return; L.soothe(x, y); burst(x, y, r); crust(x, y, r * .74, { sec: .10, life: 3.4, heat: 1.8 }); L.light(p.x, g + 1.2, p.z, { r: 8.5, c: FULL, g: 1.2, hold: .05, life: .55 }); B.mark(p, r, .40, 4, [1.5, .55, .15]);
         L.chips(p.x, g + .8, p.z, { n: 14, r: .5, out: 6.5, up: 7, size: .22 - .13 * close(x, y), c: EMBER, hot: 2.8, life: 1.6 }); L.chips(p.x, g, p.z, { n: 10, r: 1, out: 5, up: 5.5, size: .17 - .11 * close(x, y), c: clod(x, y) }); L.feel(x, y, 200, 1); scorch(x, y, r, u, 1.2);
       },
       pillar({ x, y, r, u }) {
