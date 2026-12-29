@@ -60,7 +60,7 @@ const { b, p } = await open({ w: 480, h: 480 }), rows = await p.evaluate(async (
       }, true);
       return out;
     }
-    scene('gold in the woods, and taking it', 6, (k, S, u, foe, at) => { if (k === 20) Object.assign(S.runes.find(r => r.gold), { x: at[0], y: at[1], kind: 3 }); if (k === 200) put(u, at); });
+    scene('gold in the woods, and taking it', 6, (k, S, u, foe, at) => { if (k === 20) Object.assign(S.runes.find(r => r.gold), { x: at[0], y: at[1], kind: 3 }); if (k === 200) put(u, [at[0] - 1.5 * q, at[1] + 1.5 * q]); /* a pace and a half before it: whoever walks there has it by then (1.8) */ });
     scene('a tower that falls before you', 10, (k, S, u, foe) => { if (k === 20) S.damage(foe, S.builds.find(b => b.team === 0 && b.kind === 7 && b.lane === 1 && b.tier === 1), 1e6, 2); }, true);
     scene('your own Heart breaking', 12, (k, S, u, foe) => { if (k === 20) { for (const b of S.builds) if (b.team === 0 && b.kind !== 9) b.invuln = 0; S.damage(foe, S.builds.find(b => b.team === 0 && b.kind === 9), 1e6, 2); } }, true, [-66, 66, -.785]);
     scene('the second life when Old Fenmaw falls', 6, (k, S, u, foe, at) => { if (k === 20) S.damage(u, S.boss = S.neutral(6, ...at, -2), 1e6, 2); });
