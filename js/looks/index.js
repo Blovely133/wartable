@@ -29,7 +29,7 @@ export class Looks {
       case 'fx': f = this.fx[e[1]]; if (!f) return false; f({ x: e[2], y: e[3], r: e[4], a: e[5], b: e[6], u: who(e[7]) }); return true;
       case 'blink': u = who(e[3]); f = u && this.all[u.hero].blink; if (!f) return false; f({ u, x: e[1], y: e[2], back: !!e[4] }); return true;
       case 'swing': f = e[3] === K.HERO && this.all[e[4]].swing; u = f && who(e[6]); if (u && this.kit.sees(u) && b.inView(b.at(u.x, u.y), 0)) f({ u, sec: e[7], own: this.kit.own(u) }); return false;
-      case 'struck': case 'graze': return this.blow(e, e[0] === 'graze');
+      case 'struck': this.kit.landed(e[7], e[8], e[2], HEROES[e[3]]?.key === 'bones' ? 2 : 1); return this.blow(e, false); case 'graze': return this.blow(e, true);
       case 'cleave': u = who(e[1]); if (!u) return true; f = this.all[u.hero].cleave; if (f && (!me || u.team === me.team || sim.seen(u, me.team)) && b.inView(b.at(u.x, u.y), 0)) f({ u, x: e[2], z: e[3], dx: e[4], dz: e[5], far: e[6], e: who(e[8]), ids: e[9].map(i => this.body(i)).filter(Boolean), own: this.kit.own(u) }); return true;
       case 'stick': this.kit.told.push([e[1], e[2]]); f = this.all[e[4]].stick; if (!f) return false; f({ x: e[1], y: e[3], z: e[2], dx: e[5], dy: e[7], dz: e[6] }); return true;
       case 'clink': this.kit.told.push([e[1], e[2]]); return false;

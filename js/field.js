@@ -1,6 +1,7 @@
 // The life-size battlefield: ground, forest, river, buildings, and every fighter on it. Metres; sim units times U.
 import { THREE, G, astcWorks, PALETTE } from './gfx.js';
 import { W, U, mat, quiet, Shadows, texture } from './world.js';
+import { Around } from './around.js';
 import { Actors, readActors, readCasts, CASTS, hull } from './actors.js';
 import { Thrown } from './thrown.js';
 import { K, TICK, HEROES, CAST, TALL, BUILD, HOP, tall, grown } from './data.js';
@@ -270,6 +271,8 @@ export class Field {
   warm(renderer, heroes) { const done = this.sent ||= new Set(), n = [...heroes.map(u => HEROES[u.hero].key), ...FOLK].find(n => !done.has(n) && this.D.chars[n]); if (!n) return false; done.add(n); renderer.initTexture(this.D.chars[n].map); if (this.D.chars[n].human) hull(this.D.chars[n]); return true; }
   /** 1 is everything, .5 keeps weaker headsets smooth */
   setQuality(q) { this.quality = q; this.gr.geometry.instanceCount = 2600 * clamp((q - .35) / .65, .2, 1) | 0; }
-  shade(renderer) { this.shadows.render(renderer, this.focus); }
+  shade(renderer) { this.shadows.render(renderer, this.focus); this.round(renderer); }
+  /** how bright it is round you, for the powers of a crowd (js/around.js). board: you stand at the war table. Made behind the loading screen, see rehearse() in js/main.js */
+  round(renderer, board) { (this.around ||= new Around(this, renderer)).turn(renderer, board); }
   reset() { this.actors.hot = 0; this.live.clear(); this.ghosts.length = 0; this.thrown.clear(); }
 }

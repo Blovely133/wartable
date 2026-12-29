@@ -98,7 +98,7 @@ const curls = () => { const P = [], I = []; for (let k = 0; k < 3; k++) { const 
 
 export const look = L => {
   const B = L.board, H = new Hands(B, { water: tide.WATER, wind: tide.WIND }), T = tide.look(L, H) || {}, flat = new THREE.PlaneGeometry(1, 1), rock = { rock: H.rock }; flat.deleteAttribute('normal');
-  const orbs = new Flock(B, 48, ball(), 3, 'orb', ORB, -.5, rock, true), tails = new Flock(B, 240, flat, 3, 'tail', TAIL, 6), coils = new Flock(B, 12, curls(), 3, 'coil', COIL, 6), sheet = new THREE.PlaneGeometry(2, 2, 9, 9).rotateX(-Math.PI / 2), rifts = (sheet.deleteAttribute('normal'), sheet.deleteAttribute('uv'), new Flock(B, 48, sheet, 3, 'rift', RIFT, 1.9, rock)), flocks = [rifts, orbs, tails, coils];
+  const orbs = new Flock(B, 48, ball(), 3, 'orb', ORB, -.5, rock, true), tails = new Flock(B, 240, flat, 3, 'tail', TAIL, 6), coils = new Flock(B, 12, curls(), 3, 'coil', COIL, 6), sheet = new THREE.PlaneGeometry(2, 2, 9, 9).rotateX(-Math.PI / 2), rifts = (sheet.deleteAttribute('normal'), sheet.deleteAttribute('uv'), new Flock(B, 48, sheet, 3, 'rift', RIFT, 1.9, rock)), flocks = [rifts, orbs, tails, coils]; orbs.m.material.defines.CALMS = '0.'; /* the ball in the hand and in the air stays as it is, see CALM in js/gfx.js */
   const palms = new Map(), last = new Map(), flying = new Map(), gaze = { x: 0, z: 1, t: -9 }; let warm = 0, blaze = null, landing = [];
   for (const f of flocks) f.m.onBeforeRender = (_, __, cam) => { const e = cam.matrixWorld.elements, l = Math.hypot(e[8], e[10]) || 1; gaze.x = -e[8] / l; gaze.z = -e[10] / l; gaze.t = L.now; };
   /** whoever looks out of these eyes is an enemy within r of the place, or a friend right in the middle of it: what would fill his view goes to its sides */

@@ -63,7 +63,7 @@ Garrun the Stone Warden, Wrenna the Longshot, Cindra the Ashcaller, Maelis the T
 
 Turning is smooth, or in steps if you set it so, and as long as you live nothing darkens, tints or narrows what you see. Smoke lies on the ground and ends at your knees. The view goes black for a moment when you die, come back or recall, and when you change to the war table or look at yourself from outside. An enemy can shove you or reel you in, and you see that happen. Your own creeps walk around you. A blink closes in colour and opens where the arc landed. Shadowstep sets Sable down behind somebody, and in that same moment you look at them: one step, nothing spins.
 
-Nothing strobes. Lightning brightens the view at most twice a second however many bolts fall, and big spells dim as they fill your view. A test measures every ability of every hero against the web's flashing limit (three a second). That is a measurement and not a medical promise, so take care if flashing light affects you.
+Nothing strobes. Lightning brightens the view at most twice a second however many bolts fall, and big spells dim as they fill your view. When many powers go off round you at once, each keeps its shape and its colour, and only the light in it grows calmer. Tests measure every ability of every hero, and whole fights of ten, against the web's flashing limit (three a second). That is a measurement and not a medical promise, so take care if flashing light affects you.
 
 ## Running it yourself
 
@@ -78,6 +78,7 @@ js/gfx.js                                light, shaders, and fetching every file
 js/field.js actors.js world.js           the life-size battlefield and its characters
 js/places.js                             hearts, fountains, caves, old camps, towers and barracks, on the field and on the war table
 js/ground.js afar.js beyond.js           the ground in pieces and levels, rocks and logs from afar, and the land behind the rim
+js/around.js                             how bright the world is all round you, painted small, so that the powers of a crowd can turn calm before it
 js/eye.js js/herd.js                      what every shader is told once a picture, and many kinds of things in one draw call
 js/marks.js woodlight.js                 the great things one steers by, and the light that falls through the crowns
 js/fps.js reticle.js thrown.js           eyes, hands, where you point, the blink arc, weapons in flight
@@ -128,6 +129,7 @@ tests/net.mjs                            the game starts although the Wi-Fi drop
 tests/headset.mjs tests/flat.mjs         plays through an emulated Quest 3, then mouse, keys and touch
 tests/heroes.mjs tests/light.mjs         every hero through every power, and how much each power, each ordinary attack and several of them at once flash
 tests/dead.mjs                           whoever has fallen lies still: no body lights up again after the last blow
+tests/flicker.mjs                        nothing flashes in a fight of ten, while a trembling hand aims, under a finger that hammers a button, or when a controller gets lost for a moment
 tests/hide.mjs tests/places.mjs          whom the woods hide, against what stands in the picture, and that nobody walks into a building
 tests/table.mjs                          the war table: a beam or a finger means the place it touches, and nobody fades away at its rim, also with no graphics
 tests/quick.mjs                          what a picture costs in the headset stays as little as it is, and nothing is built while somebody plays
