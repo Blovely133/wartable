@@ -69,7 +69,7 @@ const SWEEP = [/* glsl */`attribute vec4 iA, iB, iC, iD, iE; varying vec2 vQ; va
 void main(){ // position: along (0 where it was a picture ago, 1 where it is) and across (0 the tip, 1 towards the grip). iA, iB: the two places and their times. iC, iD: from tip to grip at both, how long it lasts, how bright. iE: its colour, and from how near it may be seen
   float u = position.x, k = (now - mix(iA.w, iB.w, u)) / iC.w; if (k >= 1. || now - iB.w >= iC.w) { ${GONE} } vec4 m = modelMatrix * vec4(mix(iA.xyz, iB.xyz, u) + mix(iC.xyz, iD.xyz, u) * position.y * (1. - .6 * k), 1.);
   vW = m.xyz; vQ = vec2(k, position.y); vG = iD.w * (1. - k) * (1. - k); vC = iE; gl_Position = projectionMatrix * viewMatrix * m; }`, /* glsl */`varying vec2 vQ; varying vec3 vW; varying float vG; flat varying vec4 vC;
-void main(){ float n = texture2D(map, vec2(vQ.y * .5, vQ.x * .25 + time * .1)).r, a = vG * fair(vW, vC.w, vC.w * 2.2) * pow(1. - vQ.y, 1.3) * smoothstep(.15, .6, n + .3 * (1. - vQ.y)); gl_FragColor = vec4(pow(mix(vC.rgb, vec3(1.), .55 * smoothstep(.75, 1., 1. - vQ.y) * vG) * a, vec3(2.2)), a * .25);
+void main(){ float n = texture2D(map, vec2(vQ.y * .5, vQ.x * .25 + time * .1)).r, a = max(vG, 0.) * fair(vW, vC.w, vC.w * 2.2) * pow(max(1. - vQ.y, 0.), 1.3) * smoothstep(.15, .6, n + .3 * (1. - vQ.y)); gl_FragColor = vec4(pow(mix(vC.rgb, vec3(1.), .55 * smoothstep(.75, 1., 1. - vQ.y) * vG) * a, vec3(2.2)), a * .25);
 #include <colorspace_fragment>
 }`];
 // ---------------------------------------------------------------- a bubble of which one sees nothing but the rim: it hides nobody, and from inside there is nothing of it

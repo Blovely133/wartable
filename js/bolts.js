@@ -1,6 +1,6 @@
 // Lightning. The crooked shape of a stroke is written once, as a few strips of light; from then on the graphics card alone brightens it, lets it drift and fades it out.
 // Built to be easy on the eyes: a stroke brightens once and softly, and strokes that come close together share one brightening, so that a crowd of them pulses twice a second at most.
-import { THREE, G, SOFT } from './gfx.js';
+import { THREE, G, SOFT, CALM } from './gfx.js';
 export const SEG = 12; const STRIPS = 224, F = 16, SKY = [.24, .50, 1.10], SEA = [.10, .92, .62], rnd = (a, b) => a + Math.random() * (b - a), clamp = v => v < 0 ? 0 : v > 1 ? 1 : v;
 /** seconds: how long a stroke takes to brighten, how long after it the next may begin, and how long any two of them must last. While one brightens others may join it: later than that the eye would see two */
 const RISE = .08, GAP = .35, PAIR = 1.05;
@@ -16,14 +16,14 @@ export function line(P, ax, ay, az, bx, by, bz, n, s, o = 0) {
   const i = o * 3, j = i + n * 3; P[i] = ax; P[i + 1] = ay; P[i + 2] = az; P[j] = bx; P[j + 1] = by; P[j + 2] = bz; bend(P, o, o + n, s * L); return L;
 }
 const VS = /* glsl */`
-attribute vec4 aP, aD, aK, aC; uniform vec4 clip; uniform float now, near, pale; varying vec2 vS; varying float vG; varying vec4 vC;
+attribute vec4 aP, aD, aK, aC; uniform vec4 clip; uniform float now, near, pale; varying vec2 vS; varying float vG; varying vec4 vC; varying vec3 vW;
 void main(){ // aP: where, and when it lights up. aD: which way it runs, as long as it may drift, and half its width. aK: how long it fades, how bright, which side and how soft, and when the whole strip is over. aC: its colour, and how long it stays before it fades (-1 less: with a dark core). A fading time below 0: it lights up quickly
   if (now > aK.w) { gl_Position = vec4(2., 2., 2., 1.); return; } float a = now - aP.w, rise = aK.x < 0. ? .025 : ${RISE.toFixed(3)}, soft = abs(aK.z) - 1., dark = step(aC.w, -.5), hold = mix(aC.w, -1. - aC.w, dark), head = exp(-pow((a - .045) / .035, 2.)) * (1. - soft * .6); vC = vec4(aC.rgb, dark); vec3 p = aP.xyz; p += length(aD.xyz) * (.3 + 2. * clamp(a, 0., .7)) * sin(p.yzx * 1.9 + now * vec3(2.3, 1.7, 2.9));
   vec4 w = modelMatrix * vec4(p, 1.); vec3 f = cameraPosition - w.xyz, r; float d = length(f), s = length(modelMatrix[0].xyz), want = min(aD.w * (1. + .9 * head) * s * (near > .5 ? 1. : 1.7), d * mix(.02, .4, soft)), wide = max(want, d * .0012); r = cross(normalize(mat3(modelMatrix) * aD.xyz), f / d); float side = length(r); r /= max(side, .25); // a line thinner than a pixel would shimmer: draw it wider and dimmer. And none is a pillar before your eyes
   vG = aK.y * mix(.45, 1., pale) * smoothstep(0., rise, a) * pow(1. - clamp((a - rise - hold) / abs(aK.x), 0., 1.), 1.5) * (1. + .5 * head) * want / wide * mix(1., smoothstep(.12, .62, side), soft); if (near > .5) vG *= mix(smoothstep(.2, .9, d), smoothstep(.9, 2.8, d), soft) * exp(-d * .010); if (clip.w > 0.) vG *= 1. - smoothstep(clip.w, clip.w + .1, distance(w.xz, clip.xz));
-  float fit = mix(1., .8, soft); /* further out the soft light is black */ vS = vec2(sign(aK.z) * fit, soft); gl_Position = projectionMatrix * viewMatrix * vec4(w.xyz + r * sign(aK.z) * wide * fit, 1.); gl_Position.z -= .0012 * gl_Position.w;
-}`, FS = /* glsl */`
-varying vec2 vS; varying float vG; varying vec4 vC; void main(){ float q = 1. - abs(vS.x), core = smoothstep(.40, .95, q); vec3 hot = mix(vC.rgb, vec3(.96,1.,1.04) * max(max(vC.r, vC.g), max(vC.b, 1.)), .88), c = mix(mix(vC.rgb, hot, core * (1. - vC.w)) * smoothstep(0., .75, q) * (1. - vC.w * core), vC.rgb * pow(q, 2.2), vS.y); gl_FragColor = vec4(pow(c * vG, vec3(2.2)), min(1., vG) * vC.w * (1. - vS.y) * smoothstep(.30, .75, q) * .9);
+  float fit = mix(1., .8, soft); /* further out the soft light is black */ vS = vec2(sign(aK.z) * fit, soft); vW = w.xyz + r * sign(aK.z) * wide * fit; gl_Position = projectionMatrix * viewMatrix * vec4(vW, 1.); gl_Position.z -= .0012 * gl_Position.w;
+}`, FS = CALM + /* glsl */`
+varying vec2 vS; varying float vG; varying vec4 vC; varying vec3 vW; void main(){ float q = max(0., 1. - abs(vS.x)), core = smoothstep(.40, .95, q); vec3 hot = mix(vC.rgb, vec3(.96,1.,1.04) * max(max(vC.r, vC.g), max(vC.b, 1.)), .88), c = mix(mix(vC.rgb, hot, core * (1. - vC.w)) * smoothstep(0., .75, q) * (1. - vC.w * core), vC.rgb * pow(q, 2.2), vS.y); gl_FragColor = vec4(pow(max(c * vG, 0.), vec3(2.2)), min(1., vG) * vC.w * (1. - vS.y) * smoothstep(.30, .75, q) * .9);
 #include <colorspace_fragment>
 }`;
 /** how long the light takes from one to the next in a chain */
