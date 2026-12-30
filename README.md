@@ -86,7 +86,7 @@ js/blows.js                              how maul and daggers land: with their s
 js/board.js js/diorama.js                the war table and its small world, plus sparks, marks and bars for both views
 js/bolts.js js/spells.js                 lightning, then fire, water and pages: everything Claudia, Marina and Gigi cast, and Sable's smoke
 js/grove.js                              the shapes of Rowan's thorns, leaves and stag
-js/looks/*.js                            how attacks and powers look and sound: a file for each hero, and what all of them are built from (kit.js more.js strike.js solids.js)
+js/looks/*.js                            how attacks and powers look and sound: a file for each hero, and what all of them are built from (kit.js more.js strike.js solids.js pieces.js)
 js/looks/bones*.js hands.js              the skeleton mage: his giant hands, his bolts, the wave, the whirlwind, and their sounds
 js/vfx.js hud.js sfx.js main.js          effects, panels, sound, and what ties it together
 js/cards.js js/facts.js                  the card of a power or a thing, and what is true about it, worked out with the rules themselves
@@ -118,6 +118,7 @@ tests/gold.mjs tests/damage.mjs          who is paid for what, what dying costs,
 tests/items.mjs                          every thing in the shop does what its card says, buying, selling and a full bag
 tests/shop.mjs                           every word on the page of the shop can be read, in every window, also with no graphics
 tests/names.mjs                          every name the game uses is declared, every import exists: run it after joining two versions
+tests/pieces.mjs                         the things powers throw: ten sculpts, as large as the simple shapes they take the place of, and those shapes if the files are missing
 tests/signs.mjs                          what comes up beside a hero when a thing from the shop does something: nine sculpts, their moving parts, and the simple shapes if the files are missing
 tests/runes.mjs                          the runes on the field: a sculpt for each kind, its light from afar, and gem and coin if the files are missing
 tests/goods.mjs                          the things of the shop hang before its page, turn, and take nothing from it
