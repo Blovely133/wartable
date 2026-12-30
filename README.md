@@ -118,6 +118,7 @@ tests/gold.mjs tests/damage.mjs          who is paid for what, what dying costs,
 tests/items.mjs                          every thing in the shop does what its card says, buying, selling and a full bag
 tests/shop.mjs                           every word on the page of the shop can be read, in every window, also with no graphics
 tests/names.mjs                          every name the game uses is declared, every import exists: run it after joining two versions
+tests/signs.mjs                          what comes up beside a hero when a thing from the shop does something: nine sculpts, their moving parts, and the simple shapes if the files are missing
 tests/runes.mjs                          the runes on the field: a sculpt for each kind, its light from afar, and gem and coin if the files are missing
 tests/goods.mjs                          the things of the shop hang before its page, turn, and take nothing from it
 tests/paint.mjs tests/fallen.mjs         every figure wears its own paint and keeps its head far away, and the fallen lie on the ground
