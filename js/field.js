@@ -3,7 +3,7 @@ import { THREE, G, astcWorks, PALETTE } from './gfx.js';
 import { W, U, mat, quiet, Shadows, texture } from './world.js';
 import { Around } from './around.js';
 import { Actors, readActors, readCasts, CASTS, hull } from './actors.js';
-import { Thrown, loadRunes } from './thrown.js';
+import { Thrown, loadRunes } from './thrown.js'; import { loadSigns } from './things.js';
 import { K, TICK, HEROES, CAST, TALL, BUILD, HOP, tall, grown, girth } from './data.js';
 import { O } from './sim.js';
 import { LAND, POOLS } from './land.js';
@@ -47,12 +47,13 @@ const fingers = (casts, clips) => { for (const h in casts) { const b = casts[h],
 const two = a => !!a.ch.clips.bonesair && a.ch.human && !/^(boss|troll|hog|wood)$/.test(a.ch.meta.weapon);
 const bent = (K, t, o) => { let i = 0; while (i < K.length - 2 && t >= K[i + 1][0]) i++; const a = K[i], b = K[Math.min(i + 1, K.length - 1)], k = b[0] > a[0] ? clamp((t - a[0]) / (b[0] - a[0]), 0, 1) : 0; for (let j = 0; j < 5; j++) { o.l[j] = a[1][j] + (b[1][j] - a[1][j]) * k; o.r[j] = a[2][j] + (b[2][j] - a[2][j]) * k; } return o; };
 export async function loadField(renderer, get) {
-  const astc = astcWorks(renderer), tx = (n, o) => texture(n, get, astc, o), [wj, wb, aj, ab, casts] = await Promise.all([get('fp/world.json', 'json'), get('fp/world.bin'), get('fp/actors.json', 'json'), get('fp/actors.bin'), readCasts(get)]), maps = {}, marks = loadMarks(get), runes = loadRunes(get, tx); let places;
+  const astc = astcWorks(renderer), tx = (n, o) => texture(n, get, astc, o), [wj, wb, aj, ab, casts] = await Promise.all([get('fp/world.json', 'json'), get('fp/world.bin'), get('fp/actors.json', 'json'), get('fp/actors.bin'), readCasts(get)]), maps = {}, marks = loadMarks(get), runes = loadRunes(get, tx), signs = loadSigns(get, (n, g) => texture(n, g, astc, { linear: true })); let places;
   const names = Object.keys(aj.chars); const [tiles, nature, builds, macro, splat, light, sky, tone] = await Promise.all([tx('tiles', { array: true, repeat: true, aniso: 4 }), tx('nature', { array: true, repeat: true, aniso: 2 }), tx('builds', { array: true, aniso: 4 }), tx('macro', { aniso: 4 }), tx('splat', { linear: true }), tx('light', { linear: true }), tx('sky', { webp: true, linear: true }), tx('sky_c', { webp: true }), ...names.map(async n => { maps[n] = await tx(n); }), loadPlaces(get, tx, renderer).then(p => { places = p; })]);
   for (const t of [tiles, nature, builds]) if (t.userData.fill) { renderer.initTexture(t); await t.userData.fill(renderer); } for (const n in aj.chars) aj.chars[n].cap = { footman: 44, husk: 44, acolyte: 24, priest: 24, boar: 40, brute: 24, siege_sun: 8, siege_dusk: 8, maelis: 3 + 3 * bare(aj.chars).length + (aj.chars.gigi ? 0 : 6), gigi: 10, treeling: 10 }[n] || 3;          // so many of a kind at each distance, the rest is not drawn. Gigi brings her echoes, and leaves herself behind; Rowan wakes five trees, and there can be a Rowan on each side
   sky.format = THREE.RedFormat; sky.anisotropy = tone.anisotropy = 1; tone.generateMipmaps = false; tone.minFilter = THREE.LinearFilter; for (const t of [sky, tone]) { renderer.initTexture(t); t.source.data.close(); }          // one byte for every point: 5.6 MB instead of 22
   const chars = readActors(aj, ab, maps, casts); fingers(casts, Object.values(chars).find(c => c.human).clips);
-  return { json: wj, bin: wb, chars, tiles, nature, builds, places, marks: await marks, macro, splat, light, sky, tone, runes: await Promise.race([runes, new Promise(r => setTimeout(r, 4000, null))]) };          // no rune is worth a game that does not start
+  const late = new Promise(r => setTimeout(r, 4000, null));
+  return { json: wj, bin: wb, chars, tiles, nature, builds, places, marks: await marks, macro, splat, light, sky, tone, runes: await Promise.race([runes, late]), signs: await Promise.race([signs, late]) };          // no rune and no sign is worth a game that does not start
 }
 // ---------------------------------------------------------------- shaders
 const TERRAIN = [MELT + ` varying vec3 vW; varying vec3 vN; void main(){ vW = ground(vN); gl_Position = projectionMatrix * viewMatrix * vec4(vW, 1.); }`, `
