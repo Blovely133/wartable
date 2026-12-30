@@ -81,7 +81,7 @@ js/ground.js afar.js beyond.js           the ground in pieces and levels, rocks 
 js/around.js                             how bright the world is all round you, painted small, so that the powers of a crowd can turn calm before it
 js/eye.js js/herd.js                      what every shader is told once a picture, and many kinds of things in one draw call
 js/marks.js woodlight.js                 the great things one steers by, and the light that falls through the crowns
-js/fps.js reticle.js thrown.js           eyes, hands, where you point, the blink arc, weapons in flight
+js/fps.js reticle.js thrown.js           eyes, hands, where you point, the blink arc, weapons in flight and the runes
 js/blows.js                              how maul and daggers land: with their striking part, on the body that is drawn there
 js/board.js js/diorama.js                the war table and its small world, plus sparks, marks and bars for both views
 js/bolts.js js/spells.js                 lightning, then fire, water and pages: everything Claudia, Marina and Gigi cast, and Sable's smoke
@@ -118,6 +118,7 @@ tests/gold.mjs tests/damage.mjs          who is paid for what, what dying costs,
 tests/items.mjs                          every thing in the shop does what its card says, buying, selling and a full bag
 tests/shop.mjs                           every word on the page of the shop can be read, in every window, also with no graphics
 tests/names.mjs                          every name the game uses is declared, every import exists: run it after joining two versions
+tests/runes.mjs                          the runes on the field: a sculpt for each kind, its light from afar, and gem and coin if the files are missing
 tests/goods.mjs                          the things of the shop hang before its page, turn, and take nothing from it
 tests/paint.mjs tests/fallen.mjs         every figure wears its own paint and keeps its head far away, and the fallen lie on the ground
 tests/woods.mjs                          the trees you see stand where the rules know them, and you can walk under them
