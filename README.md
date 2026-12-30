@@ -128,7 +128,7 @@ tests/sizes.mjs                          every figure, building and tree is as b
 tests/net.mjs                            the game starts although the Wi-Fi drops out for a moment
 tests/headset.mjs tests/flat.mjs         plays through an emulated Quest 3, then mouse, keys and touch
 tests/heroes.mjs tests/light.mjs         every hero through every power, and how much each power, each ordinary attack and several of them at once flash
-tests/dead.mjs                           whoever has fallen lies still: no body lights up again after the last blow
+tests/dead.mjs                           whoever has fallen lies still: no body lights up again after the last blow, none goes to and fro
 tests/flicker.mjs                        nothing flashes in a fight of ten, while a trembling hand aims, under a finger that hammers a button, or when a controller gets lost for a moment
 tests/hide.mjs tests/places.mjs          whom the woods hide, against what stands in the picture, and that nobody walks into a building
 tests/table.mjs                          the war table: a beam or a finger means the place it touches, and nobody fades away at its rim, also with no graphics
