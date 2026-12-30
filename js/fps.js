@@ -61,7 +61,7 @@ export class FirstPerson {
   }
   get u() { return this.g.S.sim && this.g.S.sim.player; }
   /** Puts you at your hero's feet, facing the fight. From here on only your own trigger throws: a swing begun on the war table is dropped */
-  enter(yaw) { const u = this.u; if (!u) return; u.fp = true; if (u.chan <= 0) u.order = 0; u.next.length = 0; u.target = u.path = u.fpT = u.fpP = u.fpO = null; if (u.wind >= 0) { u.wind = -1; u.cd = 0; } if (yaw === undefined) yaw = u.team === 0 ? 2.356 : -.785; this.yaw = this.body = yaw; this.pitch = 0; this.err.set(0, 0, 0); this.calib = true; this.act = null; this.dead = 0; this.held = false; this.an = u.an; this.cn = u.cn; this.hpWas = u.hp; this.lost = 0; this.blows = [null, null]; this.backV = +this.third; this.vel.x = this.vel.y = 0; this.at(true); }
+  enter(yaw) { const u = this.u; if (!u) return; u.fp = true; if (u.chan <= 0) u.order = 0; u.next.length = 0; u.target = u.path = u.fpT = u.fpP = u.fpO = null; if (u.wind >= 0) { u.wind = -1; u.cd = 0; } if (yaw === undefined) yaw = u.team === 0 ? 2.356 : -.785; this.yaw = this.body = yaw; this.pitch = 0; this.err.set(0, 0, 0); this.calib = true; this.act = null; this.dead = 0; this.held = false; this.an = u.an; this.cn = u.cn; this.hpWas = u.hp; this.lost = 0; this.blows = [null, null]; this.backV = +this.third; this.pend = undefined; this.vel.x = this.vel.y = 0; this.at(true); }
   /** true while you look out of your hero's own eyes */
   get inside() { return this.g.S.xr ? !(this.backV > .5) : !this.third && this.dead < .3; }
   /** a see-through copy of you, for showing where a blink ends */

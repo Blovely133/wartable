@@ -4,7 +4,7 @@ import { W, U, mat, quiet, Shadows, texture } from './world.js';
 import { Around } from './around.js';
 import { Actors, readActors, readCasts, CASTS, hull } from './actors.js';
 import { Thrown } from './thrown.js';
-import { K, TICK, HEROES, CAST, TALL, BUILD, HOP, tall, grown } from './data.js';
+import { K, TICK, HEROES, CAST, TALL, BUILD, HOP, tall, grown, girth } from './data.js';
 import { O } from './sim.js';
 import { LAND, POOLS } from './land.js';
 import { Ground, MELT } from './ground.js';
@@ -23,6 +23,10 @@ const FAR_OFF = 1e3, FADE = 2, SMALL = 21, PEOPLE = 96;
 /** metres. Where bushes and small plants change to their simpler model */
 const SOON = 8.5;
 export { CAST, TALL, BUILD, HOP, tall };
+/** 0 up to a, 1 from b on, and softly from one to the other */
+const soft = (a, b, x) => { const k = clamp((x - a) / (b - a), 0, 1); return k * k * (3 - 2 * k); };
+/** Whose own arm flies through the whole view with every blow, and how far a crowd calms it for that. Everybody else's own hands stay as they are */
+const HEAVY = { garrun: .6 };
 const V3 = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), V1 = V3(), V2 = V3(), V3_ = V3(), R1 = new THREE.Quaternion(), R2 = new THREE.Quaternion(), E1 = new THREE.Euler(), M1 = new THREE.Matrix4(), POLE = V3(.75, -.75, -.35), clamp = (v, a, b) => v < a ? a : v > b ? b : v, lerpA = (a, b, t) => { let d = (b - a) % 6.28319; if (d > Math.PI) d -= 6.28319; if (d < -Math.PI) d += 6.28319; return a + d * t; };
 export const WATER = -.56;
 /** how far the painted world reaches from the middle, how many heights it has in a row, and the last place one can ask for */
@@ -256,10 +260,11 @@ export class Field {
     for (let o = 0; o < m.length; o += 12) for (let c = 0; c < 4; c++) { const x = m[o + c], y = m[o + 4 + c], z = m[o + 8 + c], d = c === 3; m[o + c] = M[0] * x + M[4] * y + M[8] * z + (d ? X : 0); m[o + 4 + c] = M[1] * x + M[5] * y + M[9] * z + (d ? Y : 0); m[o + 8 + c] = M[2] * x + M[6] * y + M[10] * z + (d ? Z : 0); }
   }
   update(dt, sim, al, eye, fwd, opt = {}) {
-    this.dt = dt; W.time.value += dt; W.eye.value.copy(eye); this.eye.copy(eye); this.inside = !!opt.inside; this.fwd.copy(fwd).setY(0); if (this.fwd.lengthSq() < .05) this.fwd.set(0, 0, 0); else this.fwd.normalize(); const A = this.actors, now = this.frame = (this.frame || 0) + 1, me = sim.me, all = !sim.player || opt.all; A.begin(); this.thrown.begin(dt); this.me = null; this.close.length = 0; const c = opt.focus || eye;
+    this.dt = dt; W.time.value += dt; W.eye.value.copy(eye); this.eye.copy(eye); this.inside = !!opt.inside; this.fwd.copy(fwd).setY(0); if (this.fwd.lengthSq() < .05) this.fwd.set(0, 0, 0); else this.fwd.normalize(); const A = this.actors, now = this.frame = (this.frame || 0) + 1, me = sim.me, all = !sim.player || opt.all; A.begin(); this.thrown.begin(dt); { const n = soft(1, 2.5, this.fliers || 0), k = this.whirl || 0; this.whirl = k + (n - k) * (1 - Math.exp(-dt * (n > k ? 14 : 1.2))); this.fliers = 0; } this.me = null; this.close.length = 0; const c = opt.focus || eye;
     const show = (a, u, mine) => { const dx = a.x - eye.x, dz = a.z - eye.z, d = Math.hypot(dx, dz, (a.y + 1 - eye.y) * .5), big = u && u.kind === K.HERO || a.ch.name === 'fenmaw', q = this.quality, inV = d < 5 || (dx * this.fwd.x + dz * this.fwd.z) > d * .22 - 1.5, on = inV && d < PEOPLE && !(mine && opt.hideMe), beat = on ? d < 48 ? 2 : 3 : 5; a.near = mine || d < 8 ? 2 : d < 17 ? 1 : 0; a.lag = (a.lag || 0) + dt; const step = d < 16 || (now + (a.idn || 0)) % beat === 0 || a.fresh; if (step && a.hold === undefined) { if (mine && opt.pose) { opt.pose(a, a.lag); if (!a.ik && a.rein > 0 && a.rope && !opt.inside) a.ik = b => this.rein(b, a.rope); } a.update(Math.min(.1, a.lag)); a.lag = 0; if (a.toss) this.tumble(a); if (a.surf) apart(a, mine && opt.inside); a.split = a.surf && mine && opt.inside ? apart : null; } const keep = a.fade, kept = a.glass; a.soft = !!mine; if (opt.inside && !mine) { const h = Math.hypot(dx, dz) / Math.max(1, (a.unit ? a.unit.radius : .8) * 1.5); const k = clamp((h - .40) / .42, 0, 1); a.fade *= k; a.glass *= k; a.soft = k < 1; }          // nobody's face fills yours
+      if (opt.inside && !mine && a.unit) this.hush(a, dx, dz, dt); else { a.wind = 0; a.hush = mine && opt.inside ? W.crowd.value * (HEAVY[a.ch.name] || 0) : 0; if (a.hush) W.around.now = true; }
       let lod = mine ? 0 : d < (big ? 7 : 4.6) * q ? +!!a.ghost : d < (big ? 17 : 11) * q ? 1 : 2; if (!lod && !mine && inV) { this.close.push(Math.round(d * 100) * 1e5 + a.ch.lods[0].count / 3); if (d > this.fineD + (a.fine ? .5 : 0)) lod = 1; a.fine = !lod; }
-      const dark = keep > .6 && !a.ghost && Math.hypot(a.x - c.x, a.z - c.z) < 12.5; if ((on || dark) && (a.fade > .02 || a.glass > .02)) A.add(a, on ? lod : -1, dark); a.fade = keep; a.glass = kept; };
+      const dark = keep > .6 && !a.ghost && !(a.wind > .3) && Math.hypot(a.x - c.x, a.z - c.z) < 12.5; if ((on || dark) && (a.fade > .02 || a.glass > .02)) A.add(a, on ? lod : -1, dark); a.fade = keep; a.glass = kept; };
     for (const L of [sim.units, sim.corpses]) for (const u of L) { if (u.isBuilding) continue; const nm = CAST[u.model]; if (!nm || !this.D.chars[nm]) continue; let a = this.live.get(u.id); const vis = all || u.team === me || sim.seen(u, me) || !u.alive && a, hint = vis ? 0 : shimmer(sim, u); if (!vis && !a && !hint) continue; if (!a) { a = A.make(nm); a.scale *= grown(u); a.idn = u.id; a.fade = !vis ? 0 : sim.time < 1 || u.kind === K.HERO ? 1 : 0; a.hp = u.hp; a.unit = u; a.rise = u.pet && u.life > GROVE.life - .5 ? 0 : 1; if (!a.rise) { a.fade = 1; if (a.ch.clips.rise) { a.rise = 1; a.big = ''; a.play('rise', 0, .62, true, .001); } } this.live.set(u.id, a); } a.stamp = now; const mine = u === sim.player; if (mine && a.cuts !== u.an) { a.cuts = u.an; a.cut = sim.time; } const want = vis ? +(unseen(u) && !(mine && u.haze > 0 && sim.time - a.cut < 1.2)) /* in your own smoke the cloak closes after every blow: your hands wait until the fight pauses */ : hint; a.glass += clamp(want - a.glass, -dt * 2.5, dt * 2.5); if (vis) { if (want) a.faint = false; } else { if (a.glass < .05 || a.fade < .1) a.faint = true; if (!unseen(u)) a.fade -= dt * 3.5; if (a.fade <= 0 && a.glass <= 0) { this.live.delete(u.id); continue; } } a.going = !vis; this.drive(u, a, al, dt, mine && opt.mine, sim.lift(u, al) * HOP); if (mine) this.me = a; show(a, u, mine); }
     for (const [id, a] of this.live) if (a.stamp !== now) { this.live.delete(id); if (a.kind === 'death' || a.unit && (a.unit.echo || a.unit.pet)) { this.ghosts.push(a); if (a.kind !== 'death') a.gone = 1.2; } } this.ghosts = this.ghosts.filter(a => { a.gone = (a.gone || 0) + dt; a.speed = 0; a.flash = Math.max(0, a.flash - dt * 5); if (a.hold !== undefined) { a.hold -= dt; if (a.hold < 0) a.fade -= dt * 5; } else if (a.gone > (a.ch.name === 'fenmaw' ? 6 : 1.2)) { a.fade -= dt * .9; a.y -= dt * .05; } if (a.fade <= 0) return false; show(a); return true; }); for (const a of this.extra) show(a); A.end(); this.ration(); this.static(sim); this.focus = c; let n = 0; const G = this.gale.value; for (const u of sim.heroes) if (u.storm && n < 2) { const s = u.storm; G[n++].set((s.px + (s.x - s.px) * al) * U, (s.py + (s.y - s.py) * al) * U, s.r * U * 1.15, clamp((s.age - .2) * 3, 0, 1) * clamp(s.t * 3, 0, 1)); } while (n < 2) { const g = G[n++]; g.w = Math.max(0, g.w - dt * 2.5); }
   }
@@ -272,6 +277,13 @@ export class Field {
   /** 1 is everything, .5 keeps weaker headsets smooth */
   setQuality(q) { this.quality = q; this.gr.geometry.instanceCount = 2600 * clamp((q - .35) / .65, .2, 1) | 0; }
   shade(renderer) { this.shadows.render(renderer, this.focus); this.round(renderer); }
+  /** A whirlwind throws heroes round your head, or somebody moves right before your face while a crowd fights: whole bodies, light and dark, that cross your view many times a second. From near by they come close to the brightness of what lies behind them (HUSH in js/actors.js). Whoever flies lets half of it through besides, and throws no shadow: shadows that race over your own arms are a flicker too.
+      this.whirl: how many fly near you, 0 for one of them and 1 for three. a.wind: how far that calms this one, a.hush: how calm he is in all */
+  hush(a, dx, dz, dt) {
+    const u = a.unit, e = this.eye.y, y = clamp(e, a.y + .2, a.y + Math.max(.3, tall(u) - .2)) - e, r = Math.sqrt(dx * dx + y * y + dz * dz) - girth(u) * U, go = (from, to, back) => from + (to - from) * (1 - Math.exp(-dt * (to > from ? 14 : back))); let wind = 0;
+    if (u.high > .15) { this.fliers += 1 - soft(5, 8, r); wind = this.whirl * (1 - soft(2.5, 6.5, r)); } a.wind = go(a.wind || 0, wind, 5); a.hush = go(a.hush || 0, Math.max(a.wind, W.crowd.value * (1 - soft(.8, 2.2, r))), 2.5);
+    if (a.wind > .02) { const k = 1 - a.wind * (.5 + .2 * (1 - soft(.8, 2, r))); a.fade *= k; a.glass *= k; a.soft = true; } if (a.hush > .02) W.around.now = true; else a.hush = 0;
+  }
   /** how bright it is round you, for the powers of a crowd (js/around.js). board: you stand at the war table. Made behind the loading screen, see rehearse() in js/main.js */
   round(renderer, board) { (this.around ||= new Around(this, renderer)).turn(renderer, board); }
   reset() { this.actors.hot = 0; this.live.clear(); this.ghosts.length = 0; this.thrown.clear(); }
