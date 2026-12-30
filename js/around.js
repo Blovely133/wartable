@@ -3,7 +3,7 @@
 // First sky, ground and river, made of the same pictures as the world itself. Then all that is tall and stands before the sky, as plain dark shapes: a crown for every tree, and little boxes for rocks, landmarks, towers and hearts.
 import { THREE, G } from './gfx.js';
 import { W, U, mat } from './world.js';
-/** the picture: so many points from left to right and from bottom to top. The edge of a box, metres, and how dark a thing before the sky is, in linear light */
+/** the picture: so many points from left to right and from bottom to top. It has smaller copies of itself (mipmaps), one of which a giant looks at (HUSH in js/actors.js). The edge of a box, metres, and how dark a thing before the sky is, in linear light */
 const WIDE = 128, HIGH = 64, BOX = 1.1, CROWN = .22, STONE = .28;
 const OPEN = [`varying vec2 vU; void main(){ vU = position.xy * 2.; gl_Position = vec4(vU, 0., 1.); }`, `
 varying vec2 vU; uniform sampler2D map, tone, macro, heights; uniform mat4 boardInv; uniform vec4 clip; uniform vec3 at; uniform float calm, foot, top; float lum(vec3 c){ return dot(c, vec3(.2126, .7152, .0722)); }
@@ -34,7 +34,7 @@ const TALL = [`attribute vec4 iA; attribute vec3 iB; varying vec3 vU; varying fl
 export class Around {
   /** field: js/field.js, whose pictures, heights, trees and landmarks it uses */
   constructor(field, renderer) {
-    this.field = field; const D = field.D, S = this.scene = new THREE.Scene(), T = this.rt = new THREE.WebGLRenderTarget(WIDE, HIGH, { depthBuffer: false, generateMipmaps: false, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, wrapS: THREE.RepeatWrapping }), opt = { depthTest: false, depthWrite: false, side: THREE.DoubleSide }; S.matrixWorldAutoUpdate = false; this.cam = new THREE.Camera();
+    this.field = field; const D = field.D, S = this.scene = new THREE.Scene(), T = this.rt = new THREE.WebGLRenderTarget(WIDE, HIGH, { depthBuffer: false, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter, magFilter: THREE.LinearFilter, wrapS: THREE.RepeatWrapping }), opt = { depthTest: false, depthWrite: false, side: THREE.DoubleSide }; S.matrixWorldAutoUpdate = false; this.cam = new THREE.Camera();
     const add = (g, m, n) => { const o = new THREE.Mesh(g, m); o.frustumCulled = o.matrixAutoUpdate = false; o.renderOrder = n; S.add(o); return o; }, all = new THREE.PlaneGeometry(1, 1), its = { map: { value: D.sky }, tone: { value: D.tone }, macro: { value: D.macro }, heights: { value: field.heights } }; this.foot = { value: 0 }; this.at = { value: new THREE.Vector3() }; this.top = { value: -999 };
     add(all, mat('around', ...OPEN, { ...its, foot: this.foot, boardInv: G.boardInv, clip: G.clip, at: this.at, top: this.top }, opt), 0);
     /** seven numbers for each shape, as in TALL */ const L = [], put = (...v) => L.push(...v);
