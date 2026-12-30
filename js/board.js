@@ -22,7 +22,9 @@ const VIS = { 1: [1, .9, .6, .5, 0], 2: [.95, 1, .55, .42, 2.4], 3: [1.6, .7, .2
 const rnd = (a = 1, b) => b === undefined ? Math.random() * a : a + Math.random() * (b - a), V = (x, y, z) => new THREE.Vector3(x, y, z), m4 = new THREE.Matrix4(), q4 = new THREE.Quaternion(), s3 = V(1, 1, 1), p3 = V(0, 0, 0), eu = new THREE.Euler();
 const lerpA = (a, b, t) => { let d = (b - a) % 6.28319; if (d > Math.PI) d -= 6.28319; if (d < -Math.PI) d += 6.28319; return a + d * t; };
 
-/** the gold rune: a thick coin that stands on its edge. Nothing lights it, so its rim is painted on */
+/** the light of the four runes: glow and ring. Haste, fury, renewal, gold */
+const RUNE = [[.4, .8, 1.6], [1.7, .35, .2], [.4, 1.5, .5], [1.7, 1.15, .3]], HALO = RUNE.map(c => [...c, .45]), HOOP = RUNE.map(c => [...c, 1]), NEAR = [.7, .45, .45, .45], GLINT = [1.6, 1.2, .4], tilt = new THREE.Euler(0, 0, 0, 'YXZ');
+/** the gold rune at the war table: a thick coin that stands on its edge. Nothing lights it, so its rim is painted on */
 function coin() {
   const P = [[0, .1, 1, .6, .13], [.46, .1, .9, .5, .09], [.52, .17, .4, .2, .03], [.70, .17, 1, .82, .32], [.77, .1, .62, .34, .06]], L = [...P, ...P.map(([r, y, ...c]) => [r, -y, ...c]).reverse()], g = new THREE.LatheGeometry(L.map(p => new THREE.Vector2(p[0], p[1])), 28).rotateX(Math.PI / 2), n = g.attributes.position.count, c = new Float32Array(n * 3); for (let i = 0; i < n; i++) c.set(L[i % L.length].slice(2), i * 3); g.setAttribute('color', new THREE.BufferAttribute(c, 3)); return g;
 }
@@ -236,6 +238,16 @@ export class Board extends THREE.Group {
       const near = this.fp ? Math.hypot(x - E.x, y - E.y, z - E.z) * U : 9, tall = Math.min(k, .056 * near) * e.size, seen = al * Math.min(1, Math.max(0, (near - .35) / .45));          // rushing past somebody, their number may not fill the view
       for (const c of e.s) { const i = c.charCodeAt(0) - 32, g = this.gw[i] || .4; o += g / 2; if (i > 0) this.glyphs.add(x, y, z, 0, (i % 16) / 16, (i >> 4) / 6, o, tall, e.c[0], e.c[1], e.c[2], seen); o += g / 2; } }
   }
-  drawRunes(S) { this.coinM[0].scale.setScalar(S.tick < 4 ? 1e-4 : 1); this.drawRise(S); S.runes.forEach((r, i) => { const gold = r.kind === 3, m = (gold ? this.coinM : this.runeM)[i], on = r.kind >= 0, y = this.hAt(r.x, r.y); (gold ? this.runeM : this.coinM)[i].visible = false; m.visible = on && this.inView({ x: r.x, z: r.y }, 0); if (!m.visible) return; const c = [[.4, .8, 1.6], [1.7, .35, .2], [.4, 1.5, .5], [1.7, 1.15, .3]][r.kind]; if (gold && rnd() < .02) this.spark(r.x + rnd(-1, 1), y + rnd(.6, 2.3), r.y + rnd(-1, 1), 0, .4, 0, .8, .34, [1.6, 1.2, .4], 0, 1); m.position.set(r.x, y + 1.5 + Math.sin(this.t * 2) * .2, r.y); m.rotation.y = this.t * 1.6; m.updateMatrixWorld(); if (!gold) m.material.color.setRGB(...c); this.glow(r.x, y + 1.5, r.y, 2, [...c, .45]); this.decal(r.x, y, r.y, 1.7, [...c, 1], 5); }); if (S.tick < 4) { this.coinM[0].visible = true; this.coinM[0].updateMatrixWorld(); }          // drawn once at the very start, too small to see, so that the picture does not halt when the first gold appears
+  /** On the field each is a sculpt (tools/art/runes.py, drawn by js/thrown.js) with a little life of its own: the hare leaps, its nose up as it rises and down as it sinks, the skull nods, the acorn sways, the coin only turns. Their glow stands BEHIND them, seen from your eye: before them it would wash them out. Seen from above it goes down only half as far, or the ground would cut it off in a straight line. From afar it grows, because there it is what one sees first */
+  drawRunes(S) {
+    this.coinM[0].scale.setScalar(S.tick < 4 ? 1e-4 : 1); this.drawRise(S); const real = this.fp && this.thrown.runes, t = this.t, E = this.eye;
+    for (let i = 0; i < S.runes.length; i++) {
+      const r = S.runes[i], k = r.kind, gold = k === 3; this.coinM[i].visible = this.runeM[i].visible = false; if (k < 0 || !this.inView(p3.set(r.x, 0, r.y), 0)) continue; const y = this.hAt(r.x, r.y), h = y + 1.5 + Math.sin(t * 2) * .2, turn = t * 1.6; let gx = r.x, gy = y + 1.5, gz = r.y, far = 0;
+      if (gold && rnd() < .02) this.spark(r.x + rnd(-1, 1), y + rnd(.6, 2.3), r.y + rnd(-1, 1), 0, .4, 0, .8, .34, GLINT, 0, 1);
+      if (real) { if (k === 0) tilt.set(-.20 * Math.cos(t * 2), turn, 0); else if (k === 1) tilt.set(.05 + .10 * Math.sin(t * 1.1), turn, 0); else if (k === 2) tilt.set(.07 * Math.sin(t * 1.3), turn, .09 * Math.sin(t * .9)); else tilt.set(0, turn, 0); this.thrown.rune(k, p3.set(r.x * U, h * U, r.y * U), q4.setFromEuler(tilt)); const x = gx - E.x, u = gy - E.y, z = gz - E.z, d = Math.hypot(x, u, z) || 1, b = 1.1 / d; gx += x * b; gy += (u > 0 ? 1 : .5) * u * b; gz += z * b; far = Math.min(1, Math.max(0, (d - 6) / 28)); }
+      else { const m = (gold ? this.coinM : this.runeM)[i], c = RUNE[k]; m.visible = true; m.position.set(r.x, h, r.y); m.rotation.y = turn; m.updateMatrixWorld(); if (!gold) m.material.color.setRGB(c[0], c[1], c[2]); }
+      /* the hare is slim, from the front above all, and blue is dark: it needs more */ HALO[k][3] = NEAR[k] + .3 * far; this.glow(gx, gy, gz, 2 + .6 * far, HALO[k]); this.decal(r.x, y, r.y, 1.7, HOOP[k], 5);
+    }
+    if (S.tick < 4) { this.coinM[0].visible = true; this.coinM[0].updateMatrixWorld(); }          // drawn once at the very start, too small to see, so that the picture does not halt when the first gold appears
   }
 }
