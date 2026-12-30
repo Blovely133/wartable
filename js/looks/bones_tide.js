@@ -168,7 +168,7 @@ const strip = (n, m) => { const P = [], I = []; for (let i = 0; i <= n; i++) for
 
 export const look = (L, H) => {
   const B = L.board, clear_ = { transparent: true, depthWrite: false, ...SOFT }, rock = H.rock, floor = new Crowd(B, 24, sheet(26, 4), 3, 'floor', FLOOR, 1.5, { rock }), drops = new Crowd(B, 240, new THREE.PlaneGeometry(2, 2), 3, 'drops', DROP, 6.2); L.crowds.push(floor, drops);
-  const sea = copies(B, sheet(36, 38, 5), 3, new Array(24).fill(0), 'wave', WAVE, 5.9, { rock }, { ...clear_, depthWrite: true }, true), S4 = k => ({ value: Array.from({ length: MANY }, () => new THREE.Vector4(...k)) }), un = { sA: S4([0, 0, 0, 0]), sB: S4([0, 0, 0, 0]), sC: S4([0, 0, 0, 0]), sD: S4([0, 0, 0, 0]), rock };
+  const sea = copies(B, sheet(36, 38, 5), 3, new Array(24).fill(0), 'wave', WAVE, 5.9, { rock }, { ...clear_, depthWrite: true, defines: { CALMS: '(.5 + .5 * all_twins)' } }, true), S4 = k => ({ value: Array.from({ length: MANY }, () => new THREE.Vector4(...k)) }), un = { sA: S4([0, 0, 0, 0]), sB: S4([0, 0, 0, 0]), sC: S4([0, 0, 0, 0]), sD: S4([0, 0, 0, 0]), rock };
   const rows = [], bits = []; let seed = 5; const q = () => (seed = seed * 16807 % 2147483647) / 2147483647, r = (a, b) => a + q() * (b - a);
   for (let j = 0; j < MANY; j++) {
     for (let i = 0; i < 3; i++) rows.push(j, 6, i * 2.0944 + .9, r(0, 1), 1.55, .3, HIGH * .96, 1.9); for (let i = 0; i < 3; i++) rows.push(j, 1, i * 2.0944 + .5, r(0, 1), 1.42, .03, r(8, 11), .98); for (let i = 0; i < 5; i++) rows.push(j, 0, i * 1.2566 + r(-.10, .10), (i * .37 + .11) % 1, 1.55 + r(-.08, .08), .02, HIGH * r(.93, 1.02), r(.62, .80)); for (let i = 0; i < 3; i++) rows.push(j, 2, i * 2.0944 + 1.547, r(0, 1), 1.42, .3, r(8.5, 11.5), .84);
