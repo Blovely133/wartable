@@ -55,6 +55,6 @@ for (const d of M.kinds) if (d.lod[2][1] / 3 > 900) ok('from afar a mark is simp
 
 // ---------------------------------------------------------------- what has to be loaded
 const size = f => fs.statSync(at(f)).size, all = fs.readdirSync(at('fp/')), sum = no => all.filter(f => !no(f)).reduce((a, f) => a + size('fp/' + f), 0) / 1e6, astc = sum(f => f.endsWith('.webp') && all.includes(f.replace('.webp', '.astc.gz'))), webp = sum(f => f.endsWith('.astc.gz') && all.includes(f.replace('.astc.gz', '.webp')));
-ok('the field and everybody on it stay small to load', astc < 50.2 && webp < 40.3 /* the ten things powers throw are 0.7 of it; the nine signs are 0.9 of it; the four runes are .5 of it */, `headset ${astc.toFixed(1)} MB, everything else ${webp.toFixed(1)} MB`);
+ok('the field and everybody on it stay small to load', astc < 57.2 && webp < 44.1 /* the ten things powers throw are 0.7 of it; the nine signs are 0.9 of it; six beasts of the camps are 6.6 and 3.5 of it, the four runes .5 */, `headset ${astc.toFixed(1)} MB, everything else ${webp.toFixed(1)} MB`);
 for (const f of ['macro', 'light', 'splat', 'places.a', 'places.b']) { const b = zlib.gunzipSync(fs.readFileSync(at(`fp/${f}.astc.gz`))), h = JSON.parse(b.subarray(4, 4 + b.readUInt32LE(0)).toString()); if (!h.lean) ok(`${f} has been through tools/art/lean.py`, false); }
 console.log(bad ? `${bad} wrong` : `all good (${good} checks)`); process.exit(bad ? 1 : 0);

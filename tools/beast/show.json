@@ -1,0 +1,9 @@
+{
+ "big":    { "size": [2600, 1022], "half": 0, "turn": -0.3 },
+ "side":   { "turn": 1.45, "fov": 40 },
+ "behind": { "turn": 2.6, "fov": 40 },
+ "blow":   { "turn": -0.5, "clip": "atk1", "t": 0.3 },
+ "roar":   { "turn": -0.2, "half": 1, "clip": "roar", "t": 0.5 },
+ "beside": { "turn": -0.2, "who": [["gloamcap", -3.4, -0.6, 0.25], ["solenne", 2.0, 0.2, -0.1]], "dist": 7.5, "look": 1.4 },
+ "film":   { "dist": 5, "turn": 0.9, "long": 5.5, "fps": 12 }
+}

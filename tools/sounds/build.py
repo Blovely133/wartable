@@ -1,6 +1,6 @@
 # Turns the chosen takes (picks.json) into the files the game plays: cut to start at once, levelled, loops joined, encoded. Then writes the "sfx" and "music" parts of assets/sfx/list.json.
 # py -3.12 tools/sounds/build.py [names...]       needs ffmpeg, numpy and scipy, and the raw takes in tools/sounds/raw (not in git)
-# A loop is { file, from, to, fade } in seconds, a whole number of bars for music (then with its bpm, for check.py), and where needed: even (s, holds a restless background at one level), stereo. Or it has a span (s) and layers, each a loop of its own that fits into the span a whole number of times, with db, low, high (Hz), and turn: { every (s), db, late (s), bend (s) } for what goes round and comes past once in so many seconds, that much louder and brighter than on its far side. A one-shot is { file, a, b } and, where needed: low (Hz cut away below), hit (where the blow falls, s), keep and fade (s), rise (dB it must grow by until it ends), squeeze (dB the limiter may take off its peaks instead of 6: gives a bang more body), warm (dB of overtones for a sound that is all bass), or layers: several cuts laid over each other, each with at (s), db, low, high (Hz), in and out (s), swell (the in goes up late: 2, 3) and back (it runs backwards: what falls apart flies together).
+# A loop is { file, from, to, fade } in seconds, a whole number of bars for music (then with its bpm, for check.py), and where needed: even (s, holds a restless background at one level), stereo. Or it has a span (s) and layers, each a loop of its own that fits into the span a whole number of times, with db, low, high (Hz), and turn: { every (s), db, late (s), bend (s) } for what goes round and comes past once in so many seconds, that much louder and brighter than on its far side. A one-shot is { file, a, b } and, where needed: low (Hz cut away below), hit (where the blow falls, s), keep and fade (s), rise (dB it must grow by until it ends), squeeze (dB the limiter may take off its peaks instead of 6: gives a bang more body), warm (dB of overtones for a sound that is all bass), or layers: several cuts laid over each other, each with at (s), db, low, high (Hz), in and out (s), swell (the in goes up late: 2, 3), back (it runs backwards: what falls apart flies together) and rate (played so many times as fast: .5 is an octave lower and twice as long; two numbers, [1, .6]: it slows down on the way). a and b are seconds in the take, at, in and out seconds in the finished sound.
 # Every effect is brought to TARGET (loudest 400 ms, LUFS) as far as its peaks allow. A snap or a click is too short to get there, and also sounds louder than a 400 ms meter says, so for those the player is asked to add half of what is missing ("db").
 import sys, json, subprocess, numpy as np; from concurrent.futures import ThreadPoolExecutor; from scipy.ndimage import maximum_filter1d, uniform_filter1d, map_coordinates; from scipy.signal import butter, sosfiltfilt
 from audio import *; from plan import *
@@ -22,13 +22,17 @@ def encode(x, path, kbps):
         g -= over + .05
     return y
 
+def tape(y, r):
+    """The same stretch at another speed, as from a tape: .5 is half as fast and an octave lower, so a goat's bleat becomes that of a great old ram. Two numbers: it begins at the first speed and ends at the second, so a hum sinks and dies."""
+    a, b = r if isinstance(r, list) else (r, r); n = int(2 * len(y) / (a + b)); i = np.arange(n); y = lowpass(y, .45 * SR / max(a, b)) if max(a, b) > 1 else y; return map_coordinates(y, [a * i + (b - a) * i * i / (2 * n)], order=3).astype(np.float32)
+
 def cut(n, c):
     """The stretch of the take the pick names. Layers are first made equally loud, so their db says how they stand to each other."""
     low = c.get('low', LOW.get(n, 35))
     if 'layers' not in c: return highpass(mono(read(RAW / c['file'])), low)[int(c['a'] * SR):int(c['b'] * SR)]
     L = []
     for k in c['layers']:
-        y = highpass(mono(read(RAW / k['file'])), k.get('low', low))[int(k['a'] * SR):int(k['b'] * SR)]; y = y[::-1] if k.get('back') else y; y = lowpass(y, k['high']) if 'high' in k else y; y = y * amp(TARGET - loudest(y) + k.get('db', 0)); i, o = int(k.get('in', .003) * SR), int(k.get('out', .05) * SR); y[:i] *= ramp(i) ** k.get('swell', 1); y[-o:] *= ramp(o)[::-1] ** 1.5; L.append((int(k.get('at', 0) * SR), y))
+        y = highpass(mono(read(RAW / k['file'])), k.get('low', low))[int(k['a'] * SR):int(k['b'] * SR)]; y = tape(y, k['rate']) if 'rate' in k else y; y = y[::-1] if k.get('back') else y; y = lowpass(y, k['high']) if 'high' in k else y; y = y * amp(TARGET - loudest(y) + k.get('db', 0)); i, o = int(k.get('in', .003) * SR), int(k.get('out', .05) * SR); y[:i] *= ramp(i) ** k.get('swell', 1); y[-o:] *= ramp(o)[::-1] ** 1.5; L.append((int(k.get('at', 0) * SR), y))
     m = np.zeros(max(i + len(y) for i, y in L), np.float32)
     for i, y in L: m[i:i + len(y)] += y
     return m

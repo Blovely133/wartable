@@ -1,0 +1,3 @@
+"""a light copy of the generated body (about 110,000 triangles) for everything that only needs places: tmp/light.npz"""
+import numpy as np, time, fast_simplification as fs; t0 = time.time(); z = np.load('tmp/raw.npz'); V, F = z['V'], z['F']; v, f = fs.simplify(V.astype(np.float32), F.astype(np.int32), target_count=110000, agg=4); print(len(v), len(f), round(time.time()-t0, 1))
+from scipy.spatial import cKDTree; t = cKDTree(V); d, i = t.query(v); m = np.load('tmp/masks.npz'); print('off by', d.max().round(4)); np.savez('tmp/light.npz', V=v, F=f, green=m['green'][i], horn=m['horn'][i], col=m['col'][i], i=i); print(round(time.time()-t0, 1))

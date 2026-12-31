@@ -167,7 +167,9 @@ JH, PH = J, 1.
 def on(name=None):
     """whose joints hands and feet are solved with from here on. Without a name: everybody else's"""
     global J, PH, OWN; OWN = name is not None; J = JH if name is None else np.asarray(pickle.load(open(f'{_P.OUT}/{name}.pkl', 'rb'))['J'][:NB], float); PH = J[0][1]/JH[0][1]
-def beast(name, c, *a, **k): add(name, (c[0], c[1]/PH), *a, **k)          # the game makes the hip's way longer for long legs, so it is stored for short ones
+def beast(name, c, *a, **k):
+    h = c[1]; o = h[:, 3:].reshape(len(h), -1, 3) if h.shape[1] > 3 else None; own = [] if o is None else [i for i in range(o.shape[1]) if abs(o[:, i]).max() > 5e-5]; add(name, (c[0], h[:, :3]/PH)+(() if o is None else (([i+1 for i in own], o[:, own]),)), *a, **k)          # 66 numbers a picture: bones that are also pushed off their place (loose stones, be16)
+beast.__doc__ = 'one motion of a beast'          # the game makes the hip's way longer for long legs, so it is stored for short ones
 def mir(d):
     """the same pose with left and right exchanged"""
     x = lambda v: (-v[0], v[1], v[2]); o = {}
@@ -245,7 +247,7 @@ def unroll(c, at=0, first=0):
         L[:, f] = qmul(L[:, f], T(d/2)); L[:, h] = qmul(T(d/2), L[:, h])
 unroll('tr_atkA', 13); unroll('tr_atkB', 13, 6)
 even(('tr_atkA', 'tr_atkB'), ('clavicle_r', 'upperarm_r', 'lowerarm_r', 'hand_r'), 0, 6)
-beast('tr_death', keyed([(0, TR), (.18, dict(hip=(-.02, -.08, -.14), hr=(-4, -8, -3), sp=(8, -12, -8), nk=(-10, -16, 8), rh=(-1.05, 1.35, .10), lh=(1.30, 1.55, .20), lw=(.5, .4, .7))), (.55, dict(hip=(.0, -.24, .10), hr=(0, 12, 0), sp=(0, 18, 0), nk=(0, 10, 0), rh=(-.92, 1.05, .42), rw=(-.2, -.75, .62), lh=(1.10, .85, .52), lw=(.1, -.6, .78), rf=(-.40, .20, -.36), rfr=(-6, 48), lf=(.38, .20, -.30), lfr=(6, 44), rk=(-.2, -.6, 1), lk=(.2, -.6, 1))), (.80, dict(hip=(.01, -.25, .12), sp=(3, 14, 3), nk=(6, 14, 6))), (1.22, dict(hip=(.04, -.11, .62), hr=(4, 76, 2), sp=(2, 8, 2), nk=(8, -26, 4), rh=(-1.06, .36, 1.58), rg=(.6, .8, 0), rw=(-.15, .0, .99), rp=(-.7, .7, 0), rc=(0, 10), lh=(1.30, .14, 1.55), lg=(-.3, .95, 0), lw=(.35, .05, .93), lp=(.7, .7, 0), rf=(-.40, .22, -.42), rfr=(-14, 80), lf=(.42, .22, -.34), lfr=(18, 78), rk=(-.2, -1, .2), lk=(.2, -1, .2))), (1.32, dict(hip=(.04, -.07, .62), nk=(8, -22, 4))), (1.44, dict(hip=(.04, -.11, .62), nk=(8, -26, 4))), (1.9, dict(hold=True))]), False)
+beast('tr_death', keyed([(0, TR), (.16, dict(hip=(-.02, -.08, -.14), hr=(-4, -8, -3), sp=(8, -12, -8), nk=(-10, -16, 8), rh=(-1.05, 1.35, .10), lh=(1.30, 1.55, .20), lw=(.5, .4, .7))), (.40, dict(hip=(-.06, -.12, -.38), hr=(-20, -4, 4), sp=(4, 2, 3), nk=(10, 4, 0), rh=(-1.02, 1.24, -.22), rw=(-.55, -.78, .20), lh=(1.34, 1.36, .22), lw=(.70, -.20, .62), rf=(-.50, .192, -.64), rfr=(-34, 0), lfr=(12, 0))), (.68, dict(hip=(-.02, -.28, -.66), hr=(-37, -30, 1), sp=(-2, 8, 0), nk=(4, 12, 0), rh=(-.78, 1.18, -.62), rw=(-.62, -.35, .50), lh=(1.30, 1.34, .24), lw=(.66, .14, .72), lf=(.34, .20, 0), lfr=(0, -24))), (1.02, dict(hip=(0, -.158, -.84), hr=(-54, -83, -5), sp=(-4, 2, -4), nk=(0, 4, 0), rh=(.18, .60, -2.24), rw=(-.55, .30, -.72), rg=(.10, .90, .10), rp=(.2, -1, -.2), rc=(0, 0), lh=(1.62, .50, -.56), lw=(.70, .30, .60), lg=(-.1, .9, -.1), lp=(-.2, -1, .2), lc=(0, 0), rf=(-.52, .56, -.88), rfr=(-62, -52), lf=(-.18, .70, -.36), lfr=(-44, -70), rk=(-.3, 1, .2), lk=(-.3, 1, .3))), (1.12, dict(hip=(0, -.132, -.85), hr=(-54, -80.5, -5))), (1.26, dict(hip=(0, -.158, -.84), hr=(-54, -83, -5), rh=(.16, .255, -2.30), rw=(-.58, -.14, -.76), lh=(1.70, .172, -.52), lw=(.72, -.10, .66), rf=(-.52, .185, -.94), rfr=(-74, -30), lf=(-.24, .20, -.28), lfr=(-30, -72), rk=(-.4, 1, .1), lk=(-.2, 1, .4))), (1.36, dict(hip=(0, -.140, -.84), rh=(.16, .29, -2.30))), (1.46, dict(hip=(0, -.158, -.84), rh=(.16, .255, -2.30))), (1.9, dict(hold=True))]), False)          # he reels back, turns away and falls on his back, across the view: forward his chest came .21 m from the eye of whoever killed him
 # The Thicket Boar: he stands on two legs, scrapes the ground, and charges on all fours with his thorns in front
 on('boar')
 HG = dict(hip=(0, -.045, 0), hr=(0, 6, 0), sp=(0, 13, 0), nk=(0, -12, 0), rh=(-.52, .555, .15), rg=(.45, .1, .88), rw=(-.10, -.86, .48), rp=(-1, .1, -.6), rc=(-6, 0), lh=(.52, .555, .15), lg=(-.45, .1, .88), lw=(.10, -.86, .48), lp=(1, .1, -.6), lc=(-6, 0), rf=(-.215, .112, -.07), rfr=(-16, 0), lf=(.215, .112, .05), lfr=(18, 0), rk=(-.3, 0, 1), lk=(.3, 0, 1))
@@ -294,6 +296,15 @@ def felled(a, lift=0., **k):
     R = lambda v: tuple(qrot(aa((1, 0, 0), -a), np.array(v, float))); at = np.array([0, 0, -.15]); T = lambda v: tuple(np.array(R(np.array(v)-at))+at+[0, lift, 0]); W = up(WD, sp=(0, 0, 0), nk=(0, 0, 0), **k); pv = J[0]+np.array(W['hip']); return {**W, 'hip': tuple(np.array(T(pv))-J[0]), 'hr': (0, -a, 0), **{q: T(W[q]) for q in ('rh', 'lh', 'rf', 'lf')}, **{q: R(W[q]) for q in ('rg', 'rw', 'rp', 'rk', 'lg', 'lw', 'lp', 'lk')}, 'rfr': (-14, -a), 'lfr': (16, -a)}
 SP_ = two_(rh=(-.560, .800, .060), rw=(-.90, .40, .10), rg=(.1, .1, 1), rp=(-1, -.5, -.3), rc=(10, 0)); LI = two_(rh=(-.560, .620, -.100), rw=(-.90, -.10, -.35), rg=(.1, .3, .9), rp=(-1, -.3, .4), rc=(4, -6))
 beast('wd_death', keyed([(0, WD), (.14, dict(up(WD, hip=(0, -.05, .05), sp=(6, 16, 4), nk=(-8, 6, 0), **SP_))), (.34, felled(12, **SP_)), (.52, felled(34, **SP_)), (.66, felled(66, .02, **SP_)), (.75, felled(88, .06, **LI)), (.85, felled(80, .085, **LI)), (.95, felled(88, .06, **LI)), (1.4, dict(hold=True))]), False)
+# the beasts of the camps have a file each in tools/art/moves. One made with two_legs.py stands on its own and hands over its finished clips; any other goes on where this one stops, with everything that is known here
+import os, runpy
+for f_ in sorted(os.listdir(_P.ART+'/moves')) if os.path.isdir(_P.ART+'/moves') else ():
+    if not f_.endswith('.py'): continue
+    if not os.path.exists(f'{_P.OUT}/{f_[:-3]}.pkl'): print('no figure yet for the motions of', f_[:-3]); continue
+    t_ = open(f'{_P.ART}/moves/{f_}', encoding='utf8').read()
+    if 'two_legs' not in t_: exec(compile(t_, f_, 'exec')); continue
+    g_ = runpy.run_path(f'{_P.ART}/moves/{f_}')['b'].clips; on(f_[:-3])
+    for k_, (c_, l_, h_, v_) in g_.items(): beast(k_, c_, l_, h_, speed=round(v_/PH, 3))
 on()
 if __name__ == '__main__':
     pickle.dump((CL, META, J), open((_P.OUT+'/clips.pkl'), 'wb')); print(len(CL), 'clips', round(sum(len(v[0]) for v in CL.values())/30, 1), 's')
@@ -301,7 +312,7 @@ if __name__ == '__main__':
     def sheet(names, fn):
         rows = (len(names)+1)//2; im = np.full((rows*(cell*2+4), cols*(nf*cell+8), 3), 24, np.uint8)
         for n, k in enumerate(names):
-            L, h = CL[k]; D, P = fk(L, h, J); x0 = (n % 2)*(nf*cell+8); y0 = (n//2)*(cell*2+4)
+            L, h = CL[k][:2]; D, P = fk(L, h, J); x0 = (n % 2)*(nf*cell+8); y0 = (n//2)*(cell*2+4)
             for f in range(nf):
                 i = int(round(f*(len(L)-1)/(nf-1))); p = P[i]
                 for v, (ax, sg) in enumerate(((2, 1), (0, -1))):
