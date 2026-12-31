@@ -1,0 +1,9 @@
+"""how much of the player's eye every triangle of the thin body gets, in the stance: many looks from where a hero stands in the fight (2.1 to 3.4 m before him, up to 75 degrees to the side), a few from 6 m all round. Writes r/share.npz: points of a headset (25 a degree) on a metre, for every triangle: the best quarter of what it gets"""
+from base import *; from parts import *; import time; t0 = time.time(); d = np.load('r/low.npz'); R, F = d['R'].astype(float), d['F']; SC = 3.40/R[:, 1].max(); M = Mesh(R, F); n = len(F); best = np.zeros((n, 0)); PX = 25*180/np.pi/2          # every second point
+looks = [(y, D, 1.67) for D in (2.1, 2.6, 3.4) for y in (-75, -50, -25, 0, 25, 50, 75)]+[(y, 6., 1.67) for y in range(0, 360, 30)]
+A = np.linalg.norm(np.cross(R[F[:, 1]]-R[F[:, 0]], R[F[:, 2]]-R[F[:, 0]]), axis=1)/2*SC*SC; out = []
+for y, D, h in looks:
+    a = np.radians(y); e = np.array([np.sin(a)*D, h, np.cos(a)*D])/SC; f = unit(np.array([0, 1.75/SC, 0])-e); r = unit(np.cross(f, [0, 1, 0])); u = np.cross(r, f); W = int(2*np.tan(np.radians(50))*PX); X, Y = np.meshgrid((np.arange(W)+.5-W/2)/PX, (W/2-np.arange(W)-.5)/PX); v = unit(f+X[..., None]*r+Y[..., None]*u).reshape(-1, 3); p = np.array(M.cast(np.broadcast_to(e, v.shape), v)['primID']); k = np.bincount(p[p >= 0], minlength=n); out.append(np.sqrt(k*4/np.maximum(A, 1e-7))*(1 if D < 5 else .8))
+S = np.sort(np.stack(out, 1), 1)[:, ::-1]; s = S[:, 4]; np.savez('r/share.npz', s=s.astype(np.float32), A=A.astype(np.float32)); part = d['part'][F[:, 0]]; print('points a metre, 5 25 50 75 95 %:', np.percentile(s, [5, 25, 50, 75, 95]).round(), 'area', A.sum().round(1), 'never seen', (S[:, 0] == 0).mean().round(2))
+for i, q in enumerate(PARTS): m = part == i; print(q, m.sum(), 'area', A[m].sum().round(2), 'wants', np.percentile(s[m], [25, 50, 75]).round() if m.any() else '')
+print(round(time.time()-t0, 1), 's')

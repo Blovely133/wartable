@@ -138,7 +138,7 @@ def halves(s, f):
         for e in s.edge[f[t]].tolist():
             for o in of[e]:
                 if side[o] < 0: side[o] = side[t]; q.append(o)
-    return f[side != 1], f[side == 1]
+    k = side != 1; return (f[k], f[~k]) if k.any() and not k.all() else (f[:len(f)//2], f[len(f)//2:])
 
 def unfold(P, I, size=1024, gap=8, weight=None, stretch=1.75, wild=.04, say=lambda *a: 0):
     s = Skin(P, I); l = _scraps(P, I); F_, flat = join(s, l, stretch, wild, lambda *a: say(f'{l.max()+1} scraps,', *a)); O = []; cut = 0; todo = [(f, flat.get(c)) for c, f in F_.items()]; weight = np.ones(len(I)) if weight is None else weight

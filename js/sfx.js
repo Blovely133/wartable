@@ -27,6 +27,9 @@ export const MIX = {
   gold: [-16, .35, 4, .10], buy: [-10, .1, 4, .03], level_up: [-9, .3, 4, 0], learn: [-10, .1, 4, .02], denied: [-13, .15, 3, .02], press: [-11, .04, 3, .02], touch: [-21, .05, 3, .03], war_horn: [-8, 2, 20, 0, 3], rune: [-10, .1, 6, .02], recall: [-13, 0, 5, 0], arrive: [-10, .1, 6, .02], respawn: [-10, .1, 6, .02], self_death: [-4, .5, 5, 0, 8], hero_kill: [-6, .2, 6, .01, 4], ally_death: [-11, .2, 6, .01],
   step_grass: [-23, .09, 2.5, .08], step_stone: [-23, .09, 2.5, .07], step_water: [-21, .09, 2.5, .08], amb_forest: [-22], amb_dusk: [-22], amb_river: [-19], amb_fountain: [-16],          // these four after being evened out by their average, not by their loudest bird
 };
+/** The beasts of the camps with a voice of their own (VOICE in vfx.js), and how much softer than the great ones each is: the small come in threes and fours. CRIES: what they say, [dB, least seconds between two, metres before it fades, how far the pitch wanders] */
+export const VOICED = { barkram: 0, gloamcap: 0, hummock: 0, ramlet: -4, bramblehare: -4, cairnling: -4 }, CRIES = { notice: [-10, .1, 6, .03], blow: [-9, .15, 5.5, .05], blow_b: [-9, .15, 5.5, .05], deed: [-7, .3, 7, .03], hurt: [-14, .25, 4.5, .06], death: [-7, .15, 6.5, .04] };
+for (const n in VOICED) for (const w in CRIES) { const [db, gap, m, wander] = CRIES[w]; MIX[n + '_' + w] = [db + VOICED[n], gap, VOICED[n] ? m * .75 : m, wander]; }
 /** music, and how loud people talk: the herald, your own hero, everyone else */
 const TUNE = { menu: -12, battle: -15, peril: -13, victory: -6, defeat: -6 }, TALK = { herald: -5, own: -6, other: -4 };
 const REST = [-9, .06, 5, .04], NONE = {}, MOST = 26, NEAR3D = 6, FAINT = -44, amp = d => 10 ** (d / 20), clamp = (v, a, b) => v < a ? a : v > b ? b : v;
@@ -62,7 +65,7 @@ export class Sfx {
   async work() {
     this.busy++; while (!this.muted && this.jobs.length && (this.ctx || this.jobs[0].r < 6)) { const j = this.jobs.shift(); try {
       const r = await fetch(at(j.f + '.mp3')); if (!r.ok) throw r.status; const a = await r.arrayBuffer(); if (j.k === 'music') { this.score[j.n] = a; continue; } const quiet = j.k === 'voice' || j.n.startsWith('amb_'), b = await decode(a, quiet ? 32000 : 48000); if (j.k === 'voice') { this.words[j.id] = b; continue; }
-      const { db = 0, loop } = this.list.sfx[j.n], t = { b, db, loop }, f = j.n.replace(/_(\d|[a-z])$/, ''); (this.pool[j.n] ||= []).push(t); if (f !== j.n) (this.pool[f] ||= []).push(t); const L = this.late; this.late = []; for (const l of L) this.play(...l);
+      const { db = 0, loop } = this.list.sfx[j.n], t = { b, db, loop }, f = j.n.replace(/_(\d|[a-z])$/, ''); (this.pool[j.n] ||= []).push(t); if (f !== j.n && !this.list.sfx[f] /* what has a file of its own is no family */) (this.pool[f] ||= []).push(t); const L = this.late; this.late = []; for (const l of L) this.play(...l);
     } catch { if (!j.again) { j.again = true; this.jobs.push(j); } } }          // one more try at the very end
     this.busy--;
   }
@@ -72,11 +75,12 @@ export class Sfx {
 
   // ---------------------------------------------------------------- one sound
   /** pos: where in the world, or nothing for a sound in your own ears. o: { own: yours, so it is never dropped, rate, gap, wait: seconds it may come late when its file is still on the way,
-      land: its loudest moment falls then, by starting late or skipping ahead. by: it is over by then } */
+      land: its loudest moment falls then, by starting late or skipping ahead. by: it is over by then. crowd: the first letters of all who make a crowd with it } */
   play(n, db = 0, pos = null, o = NONE) {
     const c = this.ctx; if (!c || this.muted) return; const t = c.currentTime, m = MIX[n] || REST, T = this.pool[n]; if (!T) { const u = o.until || o.wait && t + o.wait; if (u > t) this.late.push([n, db, pos, { ...o, until: u }]); return; }
     const own = !pos || o.own, L = this.last[n] ||= { t: -9, v: 0, i: -1 }, E = this.ear; let lv = m[0] + db, d = 0, v = lv; if (pos) { d = Math.hypot(pos.x - E.x, pos.y - E.y, pos.z - E.z); const r = m[2] * this.size; lv -= 1.2 * Math.max(0, d / r - 5); v = lv + 20 * Math.log10(r / (r + this.roll * Math.max(0, d - r))); if (!(v >= FAINT)) return; }          // nor anything whose place makes no sense. Past five times its reach a sound dies away faster, so the other lanes stay out of your ears
     if (t - L.t < (o.gap ?? m[1]) && v < L.v + 4) return;          // not twice at once, unless the new one is much nearer
+    if (o.crowd) { let q = 1; for (const e of this.live) if (t < e.t + e.d * .8 && e.n.startsWith(o.crowd)) q += 10 ** ((e.v - v) / 10); q = 10 * Math.log10(q); lv -= q; v -= q; }          // each finds the others sounding and is softer by what they already give: four together are 2 or 3 dB louder than one, not 6
     if (this.live.length >= MOST) { let q = null, w = 1e9; for (const e of this.live) if (!e.own) { const s = e.v - 14 * (t - e.t) / e.d; if (s < w) { w = s; q = e; } } if (q && (own || w < v)) this.cut(q); else if (!own) return; }
     let i = Math.random() * T.length | 0; if (i === L.i && T.length > 1) i = (i + 1) % T.length; L.t = t; L.v = v; L.i = i; const k = T[i], rate = (o.rate || 1) * (1 + (Math.random() * 2 - 1) * m[3]); let wait = 0, from = 0; const mark = o.land ?? o.by; if (mark !== undefined) { const h = loud(k)[0] / rate; if (h > mark) from = (h - mark) * rate; else if (o.by === undefined) wait = mark - h; }
     const near = !!pos && this.vr && this.warm && t > this.warm && d < 14 && this.live3d() < NEAR3D, q = this.chain(pos ? near ? 2 : 1 : 0), G = q.g.gain, lvl = amp(lv + k.db - (near ? 3.5 : 0)), s = c.createBufferSource(), a = t + wait; s.buffer = k.b; s.playbackRate.value = rate; G.cancelScheduledValues(0); G.setValueAtTime(from ? 0 : lvl, t); if (from) G.linearRampToValueAtTime(lvl, t + .006); if (o.by !== undefined) G.setTargetAtTime(0, t + o.by, .05);

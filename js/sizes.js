@@ -18,12 +18,12 @@
 export default {
   "tall": {
     "garrun": 1.96, "wrenna": 1.77, "cindra": 2.03, "maelis": 1.89, "sable": 1.67, "solenne": 2.0, "tamaya": 1.89, "zeus": 1.93, "claudia": 1.84, "marina": 1.81, "gigi": 1.73, "rowan": 2.18, "bones": 2.16,
-    "footman": 1.55, "acolyte": 1.64, "husk": 1.45, "priest": 1.75, "siege_sun": 1.63, "siege_dusk": 1.75, "boar": 1.79, "brute": 2.77, "fenmaw": 4.5, "treeling": 1.7,
+    "footman": 1.55, "acolyte": 1.64, "husk": 1.45, "priest": 1.75, "siege_sun": 1.63, "siege_dusk": 1.75, "boar": 1.79, "brute": 2.77, "barkram": 3.72, "hummock": 2.98, "cairnling": 1.3, "ramlet": 1.28, "bramblehare": 1.95, "gloamcap": 3.2, "fenmaw": 4.5, "treeling": 1.7,
     "tower_sun": 4.5, "tower_dusk": 4.8, "rax_sun": 3.8, "rax_dusk": 4.0, "core_sun": 8.3, "core_dusk": 8.3, "fountain_sun": 6.5, "fountain_dusk": 6.5
   },
   "size": { "husk": 1.16, "treeling": 1.16, "fenmaw": 1.09 },
   "strong": 1.2, "strongest": 1.4,
-  "circle": { "hero": 0.8, "echo": 0.7, "soldier": 0.62, "catapult": 1, "treeling": 0.55, "boar": 0.75, "brute": 1, "fenmaw": 2, "tower": 1.8, "rax": 2.7, "core": 4.6, "fountain": 0.1 },
+  "circle": { "hero": 0.8, "echo": 0.7, "soldier": 0.62, "catapult": 1, "treeling": 0.55, "boar": 0.75, "brute": 1, "barkram": 1.5, "hummock": 1.5, "cairnling": 0.8, "ramlet": 0.8, "bramblehare": 1, "gloamcap": 1.5, "fenmaw": 2, "tower": 1.8, "rax": 2.7, "core": 4.6, "fountain": 0.1 },
   "blocked": { "tower": 1.75, "rax": 3.6, "core": 4.55, "fountain": 2.9 }, "beside": { "core": [2.2, 3.35] }, "behind": { "fountain": 4.2 },
   "wall": { "tower_sun": 0.72, "tower_dusk": 0.89, "rax_sun": 1.45, "rax_dusk": 1.82, "core_sun": 2.4, "core_dusk": 1.6, "fountain_sun": 2.2, "fountain_dusk": 2.2 },
   "shot": { "tower": 6.2, "fountain": 8 },
@@ -62,6 +62,6 @@ export default {
   },
   "table": {
     "house": 1.28, "heart": 1, "tree": 0.7, "low": 0.78, "rock": 0.62, "lamp": 0.8,
-    "pieces": { "footman": 2.3, "acolyte": 2.5, "husk": 2.2, "priest": 2.6, "siege_sun": 2.42, "siege_dusk": 2.42, "boar": 2.75, "brute": 4.1, "fenmaw": 6.1, "treeling": 2.45 }
+    "pieces": { "footman": 2.3, "acolyte": 2.5, "husk": 2.2, "priest": 2.6, "siege_sun": 2.42, "siege_dusk": 2.42, "boar": 2.75, "brute": 4.1, "barkram": 4.4, "hummock": 4.5, "cairnling": 2.1, "ramlet": 2.2, "bramblehare": 2.9, "gloamcap": 4.6, "fenmaw": 6.1, "treeling": 2.45 }
   }
 };

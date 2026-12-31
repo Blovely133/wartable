@@ -231,19 +231,25 @@ export const DASH = [1, 1, 2, -1, 0, 1, -1, 2, 2, -1, 2, 1, 1];
 /** RUSH: how many paces a second those go who charge, roll or dart along the ground, by the number of the hero. LEAP: the same for a leap, and how many seconds it takes at least */
 export const RUSH = { 0: 24, 1: 20, 8: 26 }, LEAP = { speed: 24, least: .45 };
 
-/** The beasts of the woods. kind: what they are to the rules. model, size: whose figure they wear, and so many times as big (room and height go with it). hp, dmg: at the start, and more with every minute. worth: the part of a wave's gold and of its experience that each of them brings, see WAVE. The boar and the Mossback stand in for those whose own bodies are still to come */
+/** The beasts of the woods. kind: what they are to the rules. model, size: whose figure they wear, and so many times as big (room and height go with it). hp, dmg: at the start, and more with every minute. worth: the part of a wave's gold and of its experience that each of them brings, see WAVE. Every crew of a level of camps is worth about the same and as hard as the others there: the new ones have the mean of what stood there before them, and the giants the numbers of the Elder Mossback, whose place they take */
 export const BEASTS = {
   young: { kind: K.BOAR, model: 21, size: .8, name: 'Young Boar', hp: [330, 12], dmg: [18, 1], bat: 1.2, armor: 0, mres: 0, worth: [.117, .123] },
   boar: { kind: K.BOAR, model: 21, size: 1.1, name: 'Thicket Boar', hp: [480, 16], dmg: [22, 1], bat: 1.2, armor: 1, mres: 0, worth: [.157, .177] },
   mossback: { kind: K.BRUTE, model: 22, size: .9, name: 'Mossback', hp: [920, 30], dmg: [46, 1.7], bat: 1.6, armor: 4, mres: 0, worth: [.3, .36] },
   elder: { kind: K.BRUTE, model: 22, size: 1.12, name: 'Elder Mossback', hp: [1700, 64], dmg: [62, 2.6], bat: 1.6, armor: 6, mres: .3, worth: [.656, .946] },
+  cairnling: { kind: K.BOAR, model: 63, size: 1, name: 'Cairnling', hp: [248, 9], dmg: [13.5, .75], bat: 1.2, armor: 4, mres: .2, worth: [.0878, .0923] },
+  bramblehare: { kind: K.BOAR, model: 64, size: 1, name: 'Bramblehare', hp: [485, 16.7], dmg: [23.7, 1.17], bat: 1.2, armor: 0, mres: 0, worth: [.1632, .1795] },
+  ramlet: { kind: K.BOAR, model: 62, size: 1, name: 'Ramlet', hp: [330, 12], dmg: [18, 1], bat: 1.2, armor: 0, mres: 0, worth: [.117, .123] },
+  barkram: { kind: K.BRUTE, model: 61, size: 1, name: 'Barkram', hp: [1050, 33], dmg: [45, 1.22], bat: 1.6, armor: 6, mres: 0, worth: [.333, .417] },
+  gloamcap: { kind: K.BRUTE, model: 65, size: 1, name: 'Gloamcap', hp: [1700, 64], dmg: [62, 2.6], bat: 1.6, armor: 7.5, mres: .3, worth: [.656, .946] },
+  hummock: { kind: K.BRUTE, model: 66, size: 1, name: 'Hummock', hp: [1700, 64], dmg: [62, 2.6], bat: 1.6, armor: 7.5, mres: .3, worth: [.656, .946] },
 };
 /** The four levels of camps, by the word the map gives them. box: paces from where the beasts stand; as long as anybody is in there no new crew comes. crews: one of them comes at a time, never the same twice running. Each beast with its place: paces towards the mouth of the clearing, paces to the side */
 export const CAMPS = {
-  small: { box: 6, crews: [[['young', -.9, 0], ['young', .7, 1.3], ['young', .7, -1.3]]] },
-  medium: { box: 6, crews: [[['boar', -1, 0], ['boar', .8, 1.6], ['boar', .8, -1.6]], [['boar', 1, 0], ['young', -.2, 1.8], ['young', -.2, -1.8], ['young', -1.4, 0]]] },
-  large: { box: 7, crews: [[['mossback', 0, 0], ['young', .9, 2.1], ['young', .9, -2.1]], [['mossback', 0, 1.4], ['mossback', 0, -1.4]]] },
-  ancient: { box: 9, crews: [[['elder', 0, 0], ['boar', 1.1, 2.4], ['boar', 1.1, -2.4]], [['elder', 0, 1.2], ['mossback', .6, -1.8]]] },
+  small: { box: 6, crews: [[['young', -.9, 0], ['young', .7, 1.3], ['young', .7, -1.3]], [['cairnling', -1.6, .9], ['cairnling', -.7, -1.7], ['cairnling', 1, 2], ['cairnling', 1.7, -.7]]] },
+  medium: { box: 6, crews: [[['boar', -1, 0], ['boar', .8, 1.6], ['boar', .8, -1.6]], [['boar', 1, 0], ['young', -.2, 1.8], ['young', -.2, -1.8], ['young', -1.4, 0]], [['bramblehare', -1.1, .1], ['bramblehare', .9, 1.7], ['bramblehare', .7, -1.8]]] },
+  large: { box: 7, crews: [[['mossback', 0, 0], ['young', .9, 2.1], ['young', .9, -2.1]], [['mossback', 0, 1.4], ['mossback', 0, -1.4]], [['barkram', -.3, 0], ['ramlet', 1.5, 2.2], ['ramlet', 1.7, -2.1]]] },
+  ancient: { box: 9, crews: [[['elder', 0, 0], ['boar', 1.1, 2.4], ['boar', 1.1, -2.4]], [['elder', 0, 1.2], ['mossback', .6, -1.8]], [['gloamcap', -.2, 0], ['boar', 1.3, 2.7], ['boar', 1.3, -2.7]], [['hummock', -.1, 1.6], ['mossback', .7, -2.5]]] },
 };
 /** how near a hero may come before the beasts of a camp wake by themselves, in paces, and how many seconds they growl before they come */
 export const WAKE = 4, GROWL = .8;
@@ -265,7 +271,7 @@ export const SWING = .32, HEFT = { [K.BRUTE]: .42, [K.BOSS]: .5 };
 /** Metres in one pace. The rules count in paces, everything you see is in metres */
 export const U = .7;
 /** which model number is whom (13 to 20 are buildings, 28 is Rowan, and 28 to 59 are kept for heroes: their number and 17) */
-export const CAST = ['garrun', 'wrenna', 'cindra', 'maelis', 'sable', 'solenne', 'tamaya', 'footman', 'acolyte', 'husk', 'priest', 'siege_sun', 'siege_dusk', , , , , , , , , 'boar', 'brute', 'fenmaw', 'zeus', 'claudia', 'marina', 'gigi', 'rowan', 'bones']; CAST[60] = 'treeling';
+export const CAST = ['garrun', 'wrenna', 'cindra', 'maelis', 'sable', 'solenne', 'tamaya', 'footman', 'acolyte', 'husk', 'priest', 'siege_sun', 'siege_dusk', , , , , , , , , 'boar', 'brute', 'fenmaw', 'zeus', 'claudia', 'marina', 'gigi', 'rowan', 'bones']; CAST[60] = 'treeling'; CAST[61] = 'barkram'; CAST[66] = 'hummock'; CAST[63] = 'cairnling'; CAST[62] = 'ramlet'; CAST[64] = 'bramblehare'; CAST[65] = 'gloamcap';
 /** buildings by their model number */
 export const BUILD = { 13: 'tower_sun', 14: 'tower_dusk', 15: 'rax_sun', 16: 'rax_dusk', 17: 'core_sun', 18: 'core_dusk', 19: 'fountain_sun', 20: 'fountain_dusk' };
 /** how tall they stand, in metres (see sizes.js). grown: strong soldiers are larger than the others, and beasts have a size of their own, to every eye and every throw */

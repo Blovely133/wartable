@@ -5,7 +5,7 @@ sys.path.insert(0, _P.ART)
 from lie import rest
 from own import own as inside
 OUT = _P.OUT; WEB = _P.WEB; os.makedirs(WEB, exist_ok=True); ASTC = _P.ASTC
-CHARS = ['garrun', 'wrenna', 'cindra', 'maelis', 'sable', 'solenne', 'tamaya', 'zeus', 'claudia', 'marina', 'gigi', 'footman', 'acolyte', 'husk', 'priest', 'badger', 'fox', 'goblin', 'hexer', 'boar', 'brute', 'fenmaw', 'siege_sun', 'siege_dusk', 'rowan', 'treeling', 'bones']
+CHARS = ['garrun', 'wrenna', 'cindra', 'maelis', 'sable', 'solenne', 'tamaya', 'zeus', 'claudia', 'marina', 'gigi', 'footman', 'acolyte', 'husk', 'priest', 'badger', 'fox', 'goblin', 'hexer', 'boar', 'brute', 'fenmaw', 'siege_sun', 'siege_dusk', 'rowan', 'treeling', 'barkram', 'hummock', 'cairnling', 'ramlet', 'bramblehare', 'gloamcap', 'bones']
 HEROES = ['garrun', 'wrenna', 'cindra', 'maelis', 'sable', 'solenne', 'tamaya', 'zeus', 'claudia', 'marina', 'gigi', 'rowan', 'bones']
 TIPB = dict(siege_sun='shot', siege_dusk='shot')          # the catapults: the ball in the bowl
 class Bin:
@@ -25,6 +25,17 @@ def texture(img, name, block='8x8', q=86, amask=True, quality='-medium'):
         if w <= 4 and h <= 4: break
         lin = cv2.resize(lin, (max(1, w//2), max(1, h//2)), interpolation=cv2.INTER_AREA).reshape(max(1, h//2), max(1, w//2), 3); rest = cv2.resize(rest, (max(1, w//2), max(1, h//2)), interpolation=cv2.INTER_AREA).reshape(max(1, h//2), max(1, w//2), -1) if rest.shape[2] else rest.reshape(h, w, 0)[:max(1, h//2), :max(1, w//2)]
     head = json.dumps(dict(block=block, levels=lv)).encode(); head += b' '*((4-len(head) % 4) % 4); open(f'{WEB}/{name}.astc', 'wb').write(struct.pack('<I', len(head))+head+bytes(data)); return os.path.getsize(f'{WEB}/{name}.webp'), len(data)
+HALF = ('gloamcap', 'hummock', 'barkram')          # the relief of the great ones is packed at half its size: at 3 m nobody can see it, and it saves 1.3 MB (compared on 28 December)
+def slopes(im, name, block='6x6', q=90, half=False):
+    """the relief of a beast (live.py: slopes), x to the right, y down, z away from the skin. Its smaller versions are means of the slopes, not of colours. In the .astc x lies in red and y in alpha, in the .webp in red and green: js/actors.js, SLOPE"""
+    f = im.astype(np.float32)/127.5-1; s = f[..., :2]/np.maximum(f[..., 2:], .2); lv = []; data = bytearray(); p = _P.TMP+'/lean.png'
+    if half: s = cv2.resize(s, (s.shape[1]//2, s.shape[0]//2), interpolation=cv2.INTER_AREA); z = 1/np.sqrt(1+(s*s).sum(-1, keepdims=True)); im = np.uint8(np.clip(np.round((np.dstack([s*z, z])*.5+.5)*255), 0, 255))
+    cv2.imwrite(f'{WEB}/{name}.webp', cv2.cvtColor(im, cv2.COLOR_RGB2BGR), [cv2.IMWRITE_WEBP_QUALITY, q])
+    while True:
+        h, w = s.shape[:2]; z = 1/np.sqrt(1+(s*s).sum(-1, keepdims=True)); cv2.imwrite(p, np.uint8(np.clip(np.round((np.dstack([s*z, z])*.5+.5)*255), 0, 255))[..., ::-1]); subprocess.run([ASTC, '-cl', p, _P.TMP+'/lean.astc', block, '-thorough', '-normal', '-silent'], check=True); b = open(_P.TMP+'/lean.astc', 'rb').read()[16:]; lv.append([w, h, len(data), len(b)]); data += b
+        if w <= 4 and h <= 4: break
+        s = cv2.resize(s, (max(1, w//2), max(1, h//2)), interpolation=cv2.INTER_AREA)
+    head = json.dumps(dict(block=block, levels=lv)).encode(); head += b' '*((4-len(head) % 4) % 4); open(f'{WEB}/{name}.astc', 'wb').write(struct.pack('<I', len(head))+head+bytes(data)); return os.path.getsize(f'{WEB}/{name}.webp'), len(data)
 def pack_mesh(o, B, skinned=True):
     L = [np.asarray(l, np.int64) for l in o['lods']]; used = np.zeros(len(o['V']), bool); order = []; pos = {}
     allI = np.concatenate(L); _, first = np.unique(allI, return_index=True); vs = allI[np.sort(first)]; mp = np.full(len(o['V']), -1); mp[vs] = np.arange(len(vs)); n = len(vs); assert n < 65536, n
@@ -43,14 +54,15 @@ def main(which=None, tex=True):
     # shapes are packed for everybody, paint only for those named. The stamps tell tests/paint.mjs whether the two still belong together
     PF = f'{WEB}/paint.json'; stamps = json.load(open(PF)) if os.path.exists(PF) else {}; sha = lambda f: hashlib.sha1(open(f, 'rb').read()).hexdigest()[:12]
     B = Bin(); J = dict(chars={}, clips={}); CL, META, J0 = pickle.load(open(OUT+'/clips.pkl', 'rb'))
-    for k, (L, h) in CL.items(): m = META[k]; J['clips'][k] = dict(n=len(L), q=B.add(np.round(L*32767).astype(np.int16)), h=B.add(np.round(np.clip(h, -4, 4)*8000).astype(np.int16)), loop=int(m['loop']), hit=m['hit'], speed=m['speed'])
+    for k, (L, h, *o_) in CL.items(): m = META[k]; J['clips'][k] = dict(n=len(L), q=B.add(np.round(L*32767).astype(np.int16)), h=B.add(np.round(np.clip(h, -4, 4)*8000).astype(np.int16)), loop=int(m['loop']), hit=m['hit'], speed=m['speed'], **(dict(ob=[int(i) for i in o_[0][0]], o=B.add(np.round(np.clip(o_[0][1], -4, 4)*8000).astype(np.int16))) if o_ else {}))          # ob, o: stones that are also pushed (be16)
     for c in CHARS:
         if not os.path.exists(f'{OUT}/{c}.pkl') or c in os.environ.get('WARTABLE_SKIP', '').split(): print('left out', c); continue
         o = pickle.load(open(f'{OUT}/{c}.pkl', 'rb')); d = pack_mesh(o, B); ix = {n: i for i, n in enumerate(o['names'])}; own = o.get('clips'); clip = lambda L, h, m: dict(n=len(L), q=B.add(np.round(np.clip(L, -1, 1)*32767).astype(np.int16)), h=B.add(np.round(np.clip(h, -4, 4)*8000).astype(np.int16)), loop=int(m['loop']), hit=round(float(m['hit']), 4), speed=round(float(m['speed']), 4))
         if own: d['clips'] = {k: clip(*v) for k, v in own.items()}; d['nb0'] = len(o['names'])
-        d['tb'] = ix.get(TIPB.get(c), ix.get('weapon', ix.get('hand_r', 13))); d.update(par=[int(x) for x in o['par']], J=np.round(o['J'], 4).ravel().tolist(), names=[] if own else o['names'][22:], size=o['size'], meta=o['meta'], ph=1 if own else round(float(o['J'][0][1]/J0[0][1]), 4), chains=[dict(b=[ix[b] for b in q['bones']], end=np.round(q['end'], 4).tolist(), k=q['stiff'], d=q['drag'], g=q['grav'], r=q['rad'], t=q['kind']) for q in o['chains']], paint='%08x' % zlib.crc32(np.ascontiguousarray(o['tex']))); J['chars'][c] = d
-        if not own and o['meta'].get('weapon') not in ('boss', 'troll', 'hog', 'wood'): d['meta'] = dict(o['meta'], lie=lying(c, o, CL['death'], d['ph']))          # the beasts have falls of their own
+        d['tb'] = ix.get(TIPB.get(c), ix.get('weapon', ix.get('hand_r', 13))); d.update(par=[int(x) for x in o['par']], J=np.round(o['J'], 4).ravel().tolist(), names=[] if own else o['names'][22:], size=o['size'], meta=o['meta'], ph=1 if own else round(float(o['J'][0][1]/J0[0][1]), 4), chains=[dict(b=[ix[b] for b in q['bones']], end=np.round(q['end'], 4).tolist(), k=q['stiff'], d=q['drag'], g=q['grav'], r=q['rad'], t=q['kind']) for q in o['chains']], paint='%08x' % zlib.crc32(np.ascontiguousarray(o['tex']), 0 if o.get('slope') is None else zlib.crc32(np.ascontiguousarray(o['slope'])))); J['chars'][c] = d
+        if not own and not o['meta'].get('wild') and o['meta'].get('weapon') not in ('boss', 'troll', 'hog', 'wood', 'ram'): d['meta'] = dict(o['meta'], lie=lying(c, o, CL['death'], d['ph']))          # the beasts have falls of their own
         if c in HEROES: d['meta'] = dict(d['meta'], own=inside(o))          # what they see of themselves
         if tex and (which is None or c in which): print(c, 'verts', d['n'], 'lods', [l[1]//3 for l in d['lod']], 'tex', texture(o['tex'], c)); stamps[c] = [d['paint'], sha(f'{WEB}/{c}.webp'), sha(f'{WEB}/{c}.astc')]
+        if tex and (which is None or c in which) and o.get('slope') is not None: print(c, 'relief', slopes(o['slope'], c+'_n', half=c in HALF)); stamps[c] += [sha(f'{WEB}/{c}_n.webp'), sha(f'{WEB}/{c}_n.astc')]
     json.dump(stamps, open(PF, 'w'), indent=0); open(f'{WEB}/actors.bin', 'wb').write(B.b); json.dump(J, open(f'{WEB}/actors.json', 'w'), separators=(',', ':')); print('actors', len(B.b)//1024, 'KB', os.path.getsize(f'{WEB}/actors.json')//1024, 'KB')
 if __name__ == '__main__': main([a for a in sys.argv[1:] if a[0] != '-'] or None, '-m' not in sys.argv)
