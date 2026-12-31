@@ -2,7 +2,7 @@
 
 A five-a-side hero battle you fight from inside your hero, in a VR headset's browser. It also plays on a computer or a phone.
 
-**Play it:** open the site in the Quest browser and press **Enter VR**.
+**Play it:** open the site in the Quest browser and press **Enter VR**. When a new version comes out, an open page loads it by itself as soon as you are in the menu, outside VR.
 
 Three lanes with three towers and two barracks each, creeps every 30 seconds, a shop with 24 things, woods full of beasts, a boss with two caves, and thirteen heroes. You start in the fountain at home, with half a minute to shop before the first creeps march. You come back to life in it, and its water heals you. Recall takes you home from anywhere. To tower opens the map: shoot one of your own towers that still stands, stay for three seconds, and you are there, once in eighty seconds. You may look round and lean while you wait, only walking off, a blow of your own or a stun breaks it. It works from anywhere, also out of the fountain. When one of your towers is struck and you are far away, a horn sounds from over there and a line says which one it is. Stay out of the enemy's fountain: it kills in a moment. Break the enemy Heart to win. The other nine heroes are bots with three skill levels, the easiest unless you choose otherwise.
 

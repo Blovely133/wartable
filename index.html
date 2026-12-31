@@ -84,6 +84,7 @@ select{width:100%;min-height:46px;padding:0 10px;font:500 18px/1.2 BarlowM,sans-
   <p id="unarmed" role="alert" hidden>No button attacks now. Give one of them Attack, or you cannot fight.</p><button id="usual" type="button">Back to usual</button>
 </dialog>
 <div id="load"><h1>Wartable</h1><div id="track"><div id="fill"></div></div><div id="pct">0%</div></div>
-<script>/* a script that got lost on the way is never asked for again, so the page starts over, three times at most */ addEventListener('error', e => { if (e.target.tagName !== 'SCRIPT') return; let n = 3; try { n = +sessionStorage.tries || 0; sessionStorage.tries = n + 1; } catch { } if (n < 3) setTimeout(() => location.reload(), 700 * (n + 1)); else document.getElementById('pct').textContent = 'Could not load the game. Refresh to try again.'; }, true);</script>
+<script>/* a script that got lost on the way is never asked for again, so the page starts over, three times at most. js/main.js needs every one of them, so it is the one that counts */ addEventListener('error', e => { if (!/main\.js/.test(e.target.src)) return; let n = 3; try { n = +sessionStorage.tries || 0; sessionStorage.tries = n + 1; } catch { } if (n < 3) setTimeout(() => location.reload(), 700 * (n + 1)); else document.getElementById('pct').textContent = 'Could not load the game. Refresh to try again.'; }, true);</script>
+<script type="module" src="js/newer.js"></script><!-- first of all, before the large downloads: is there a newer version? -->
 <script type="module" src="js/main.js"></script>
 </body></html>
