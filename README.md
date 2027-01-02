@@ -126,6 +126,7 @@ tests/paint.mjs tests/fallen.mjs         every figure wears its own paint and ke
 tests/woods.mjs                          the trees you see stand where the rules know them, and you can walk under them
 tests/river.mjs                          what is laid on the ground lies on the river, not on its bed
 tests/keys.mjs tests/walk.mjs            what each button does, and that nothing holds you up when you walk backwards
+tests/stick.mjs                          a push of the left stick: full speed at once, straight back, and the hand steers
 tests/behind.mjs                         seen from outside: your eyes never stand in rock, a trunk or a hill, also with no graphics
 tests/sizes.mjs                          every figure, building and tree is as big as js/sizes.js says
 tests/net.mjs                            the game starts although the Wi-Fi drops out for a moment
