@@ -1,0 +1,37 @@
+<!DOCTYPE html>
+<html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Multiplayer</title><meta name="robots" content="noindex">
+<link rel="icon" href="../assets/icon.png"><meta name="theme-color" content="#0f0d17">
+<style>
+@font-face{font-family:Grenze;src:url(../assets/grenze.woff2);font-weight:600;font-display:swap}
+@font-face{font-family:BarlowM;src:url(../assets/barlow_m.woff2);font-weight:500;font-display:swap}
+*{box-sizing:border-box;margin:0}
+body{min-height:100vh;min-height:100dvh;display:grid;place-items:center;padding:24px;background:#0f0d17;color:#f1e6cc;font:500 22px/1.4 BarlowM,"Barlow Condensed",system-ui,sans-serif;text-align:center;color-scheme:dark}
+main{max-width:32em}h1{font:600 54px/1.1 Grenze,serif;margin-bottom:14px}#say{min-height:4.4em}
+a{display:inline-block;padding:13px 26px;color:#f1e6cc;background:#2b2740;border:2px solid #c4913f;border-radius:8px;text-decoration:none}a:hover,a:focus-visible{background:#3a3456}
+</style></head><body>
+<main><h1>Multiplayer</h1><p id="say" role="status">Looking for your game…</p><a href="../">Back to the game</a></main>
+<script type="module">
+// The button Multiplayer in the menu leads here, and from here into the game that is open right now.
+// Where that is changes every time: the machine that hosts writes the address of its door into now.json on the branch "tonight". The door decides who comes in and answers with the link; the link itself stands nowhere in public.
+// Nobody has to type or press anything here. If no game is open, the page keeps looking and goes in by itself as soon as there is one.
+const NOW = ['https://api.github.com/repos/Blovely133/wartable/contents/now.json?ref=tonight', 'https://raw.githubusercontent.com/Blovely133/wartable/tonight/now.json']; // the first is always fresh but answers 60 times an hour and house, the second may be five minutes old
+const DOOR = /^https:\/\/[a-z0-9-]+\.trycloudflare\.com$/, LINK = /^(https:\/\/[a-z0-9-]+\.trycloudflare\.com\/)(#[a-z]+)$/; // nothing else is ever followed
+const light = /[?&]light\b/.test(location.search) ? '?light' : '', wait = ms => new Promise(r => setTimeout(r, ms)), say = t => { document.getElementById('say').textContent = t; };
+/** The same headset is let in again, also from another network: a number thrown once, which says nothing about anybody. */
+let me = ''; try { me = localStorage.getItem('wartable-door') || ''; if (!/^[0-9a-f]{32}$/.test(me)) localStorage.setItem('wartable-door', me = [...crypto.getRandomValues(new Uint8Array(16))].map(b => b.toString(16).padStart(2, '0')).join('')); } catch { }
+const get = async (url, o) => { const r = await fetch(url, { cache: 'no-store', signal: AbortSignal.timeout(8000), ...o }); if (!r.ok) throw Error(r.status); return r.json(); };
+async function door() { for (const url of NOW) try { const n = await get(url, url === NOW[0] ? { headers: { accept: 'application/vnd.github.raw+json' } } : {}); if (DOOR.test(n.door)) return n.door; } catch { /* then the other one */ } return ''; }
+async function ask() {
+  const d = await door(); if (!d) return '';
+  for (let i = 0; i < 3; i++) { if (i) await wait(1500); try { const a = await get(d + '/in', { method: 'POST', body: me }); if (!a.open) return ''; const m = LINK.exec(a.link || ''); return m ? m[1] + light + m[2] : 'full'; } catch { /* once more: an address is sometimes only known a moment later */ } }
+  return '';
+}
+for (;;) {
+  const a = await ask(); if (a.startsWith('https://')) { say('Found it. Going in…'); location.replace(a); await wait(15000); continue; }
+  say(a ? 'This game is for invited friends, and all places are taken. If you belong to it, ask for the link.' : 'No game is open right now. You can leave this page open: it goes in by itself as soon as one starts.');
+  await wait(30000); while (document.hidden) await wait(1000);
+}
+</script>
+</body></html>

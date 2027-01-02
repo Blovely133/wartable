@@ -135,6 +135,7 @@ npx http-server . -a 127.0.0.1 -p 8099 -c-1        # then http://127.0.0.1:8099
 | `node tests/dead.mjs` | whoever has fallen lies still: no soldier, beast or hero lights up again after the blow that killed him, none goes to and fro where he lies, and nobody alive lights up more than three times in a second (section 3). Under a minute | 10 of 10 |
 | `node tests/lost.mjs` | the graphics card lets go of the page (too little memory, the computer woke up), in a match, while it loads, in a headset. All that lay on it is gone, and until release 31 the world stayed black: now the page starts anew by itself, once a minute at most, else it says what to do (`anew` at the top of `js/main.js`). Whoever writes a test that takes the card away on purpose sets `sessionStorage.lost` first, as `tests/goods.mjs` does. Half a minute | 9 of 9 |
 | `node tests/newer.mjs` | an open page gets the new version by itself, and never when it should not: 66 rows with an invented server and clock, in which days go by in a moment, in every state of the game, on slow lines and before servers that answer nonsense or have no page to give; then the real page, on a screen, in a headset and brought back by the browser after it was closed. A minute and a half; `dry` behind it takes one second and needs no browser | 85 of 85 |
+| `node tests/play.mjs` | the button Multiplayer and the page behind it, with stand-ins for everything outside: finding the open game, every way that can fail, and that nobody can lead it elsewhere |
 | `node tests/lean.mjs` | in a headset the view goes with the real head, picture by picture: free, stunned, held fast, fallen, while the match waits, beside a tree and right before an enemy (section 3). And your fall is seen from outside again in the next match, whatever you press while you fall. Half a minute | 19 of 19 |
 | `node tests/hide.mjs` | 500 pairs of places in the drawn game, 200 of them 12 to 25 paces apart, body against leaves, trunks, rocks and hills: whoever shows more than a third and is in sight is never hidden, and whoever goes out of sight fades within .4 s. `node tests/hide.mjs 3000` takes four minutes and finds one or two whose arm and hammer show beside a trunk that hides the rest of them | 9 of 9 |
 
@@ -154,6 +155,16 @@ The browser tests need `playwright-core`, Chrome and a local server (`GAME`, por
 - **What it costs, and a simpler way.** GitHub gives every file a new date with every release, so every new start loads the whole game again, about 45 MB. Its pages have a soft limit of 100 GB a month: nothing for a few players, but the first thing to look at with a hundred of them and several releases a day. Unseen and sleeping pages load nothing. And should all this ever be built anew: with a folder of its own for every release, which `index.html` names in one line (`<base href="r43/">`), no new page could ever get old scripts. The twenty minutes, the dates and the half pages would be gone, and all that is left is to look whether the name is another one. The folder before has to stay online for a while.
 - **If `js/newer.js` itself gets lost on the way,** `js/main.js` does not start either, because it needs it too, and the page loads again as for any other script, three times at most (`index.html`). On a server that does not have the file at all the game starts for nobody, so it goes up with the others. Only the error of `js/main.js` counts there, or one lost file would use up two of the three.
 - A page that was opened before release 42 knows nothing of all this and has to be loaded once more by hand.
+
+### The button Multiplayer (play/)
+
+The game for playing together does not run on GitHub: somebody hosts it, and its address is a new one every time. So that nobody has to type it, the button in the menu leads to `play/index.html`, and that page finds the game:
+
+1. It reads `now.json` on the branch `tonight` (one file, nothing else lives there), which names a door: `{"door":"https://….trycloudflare.com"}`. First from api.github.com, which is fresh within a minute but answers only 60 questions an hour, then from raw.githubusercontent.com, which may be five minutes old.
+2. It asks the door, `POST <door>/in`, and shows it a number this browser once threw for itself. The door is a small program on the machine that hosts. It knows who may come in and answers `{"open":true,"link":"…"}`, `{"open":true,"link":null}` when all places are taken, or `{"open":false}`. The link itself stands nowhere in public.
+3. It follows the link, and only one of the form `https://….trycloudflare.com/#word`. `?light` is handed on.
+
+If no game is open, the page says so, looks again every half minute and goes in by itself. A new note on the branch is no release: the site is not built again for it, and no open page takes it for a new version. Once the game has a server of its own, the button can lead straight there, and `play/`, the branch and the door can go. `node tests/play.mjs` plays all of it with stand-ins.
 
 ## 3. Light: the one rule that is not up for discussion
 
@@ -399,6 +410,7 @@ A headset asks for 72 pictures a second, so everything has to be done in 13.9 ms
 ```
 js/sim.js abilities.js bots.js data.js    the match: pure data, 20 steps a second, no graphics
 js/roam.js                                what the heroes nobody plays do with a big field: ways to a tower, help, gold, camps, the cave, pushes
+play/index.html                           the page behind the button Multiplayer: finds the game that is open right now and goes in
 js/sizes.js                               how big everything is beside a hero: the one list that rules, pictures, war table and packers read
 js/land.js                                how large the field is and where its great places lie, read once from assets/map.json
 js/gfx.js                                 light, shaders, and fetching every file, again and again if it must

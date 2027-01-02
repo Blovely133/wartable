@@ -60,6 +60,7 @@ body:not(.has-vr) #play{background:var(--brass);color:var(--ink);font-size:24px;
 select{width:100%;min-height:46px;padding:0 10px;font:500 18px/1.2 BarlowM,sans-serif;color:var(--pale);background:var(--slate2);border:2px solid var(--brass);border-radius:8px;cursor:pointer;text-overflow:ellipsis}option{background:var(--slate)}#unarmed{position:sticky;bottom:-10px;z-index:1;box-shadow:0 0 0 14px var(--ink);margin:14px 0 0;padding:10px 14px;border:2px solid #e2553f;border-radius:8px;color:#ffd9cf!important;background:#3a1a1c}#usual{display:block;margin:16px 0 0 auto}
 @media(max-width:760px){#jobs{grid-template:none/1fr;grid-auto-flow:row}#flick{line-height:1.35}}@media(max-width:480px){#jobs label{grid-template-columns:1fr;gap:3px}#set .seg label{padding:0 12px}#set #speed{display:grid;grid-template-columns:repeat(3,1fr);width:100%}}
 @media(max-height:760px) and (min-width:761px){#menu>div{padding-block:10px}#keys{margin-top:4px}}@media(max-height:800px) and (min-height:561px) and (min-width:761px){#heroes>*{height:clamp(84px,13.7vh,158px)}#keys{margin-top:4px}}@media(max-height:760px) and (min-height:561px) and (min-width:761px){h1{font-size:44px}}
+/* Multiplayer: one button more, and still one row of them on a wide screen, two on a phone */body:not(.has-vr) #friends{font-size:24px}@media(min-width:761px){.row:has(#friends:not([hidden])){width:max-content;max-width:calc(100vw - 2*clamp(18px,4vw,56px))}}@media(max-width:480px){.row:has(#friends:not([hidden])) :is(#play,#friends){flex:1 1 auto;font-size:21px;padding:0 14px}#friends:not([hidden])~.opts{padding:0 14px}#friends:not([hidden])~.seg label{padding:0 10px}}
 </style></head><body>
 <div id="stage"><canvas id="view"></canvas><div id="panes"></div></div>
 <div id="cross" hidden><i></i></div><div id="pad" hidden></div><div id="stick" hidden><i></i></div>
@@ -69,7 +70,7 @@ select{width:100%;min-height:46px;padding:0 10px;font:500 18px/1.2 BarlowM,sans-
   <p>Fight from inside your hero. Five a side, three lanes: push with your creeps, bring down the towers, break the enemy Heart.</p>
   <fieldset id="heroes" aria-label="Choose a hero"></fieldset>
   <h2 id="who"></h2><p id="blurb"></p><ul id="skills"></ul>
-  <div class="row"><button class="vr" type="button">Enter VR</button><button id="play" type="button">Play</button><button class="opts" type="button">Settings</button>
+  <div class="row"><button class="vr" type="button">Enter VR</button><button id="play" type="button">Play</button><button id="friends" type="button">Multiplayer</button><button class="opts" type="button">Settings</button>
     <fieldset class="seg" aria-label="Enemy skill"><label><input type="radio" name="diff" id="diff0" value="0">Novice</label><label><input type="radio" name="diff" id="diff1" value="1">Veteran</label><label><input type="radio" name="diff" id="diff2" value="2">Warlord</label></fieldset></div>
   <p id="keys"><span class="mouse">W A S D walk, mouse looks, click attacks. Hold Q E R F to aim, let go to cast. After a level-up the next you press is the power you pick. Space blinks. B shop, C stats, H recall, T tower, M war table.</span><span class="touch">Left thumb walks, right thumb looks. Hold an ability, drag to aim, let go to cast. After a level-up, tap the one you want to raise. Tap your picture for your stats.</span></p>
   <p id="novr" hidden>For VR, open this page in your headset's browser.</p><p id="note" role="status" hidden></p>
@@ -85,6 +86,7 @@ select{width:100%;min-height:46px;padding:0 10px;font:500 18px/1.2 BarlowM,sans-
 </dialog>
 <div id="load"><h1>Wartable</h1><div id="track"><div id="fill"></div></div><div id="pct">0%</div></div>
 <script>/* a script that got lost on the way is never asked for again, so the page starts over, three times at most. js/main.js needs every one of them, so it is the one that counts */ addEventListener('error', e => { if (!/main\.js/.test(e.target.src)) return; let n = 3; try { n = +sessionStorage.tries || 0; sessionStorage.tries = n + 1; } catch { } if (n < 3) setTimeout(() => location.reload(), 700 * (n + 1)); else document.getElementById('pct').textContent = 'Could not load the game. Refresh to try again.'; }, true);</script>
+<script>/* playing together: play/ finds the game that is open right now and goes in */ document.getElementById('friends').onclick = () => { location.href = 'play/' + (/[?&]light\b/.test(location.search) ? '?light' : ''); };</script>
 <script type="module" src="js/newer.js"></script><!-- first of all, before the large downloads: is there a newer version? -->
 <script type="module" src="js/main.js"></script>
 </body></html>
